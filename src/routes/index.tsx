@@ -144,7 +144,11 @@ function SignInPage() {
     }
     try {
       if (await resolveAgentAccount()) return "/agent-portal";
-    } catch (agentLookupError) {\n      // Agent classification must not block a valid password sign-in.\n      // Server-side Supabase URL validation reports configuration faults separately.\n      console.error("[Kalexi agent workspace lookup failed; using staff workspace]", agentLookupError);\n    }
+    } catch (agentLookupError) {
+      // Agent classification must not block a valid password sign-in.
+      // Server-side Supabase URL validation reports configuration faults separately.
+      console.error("[Kalexi agent workspace lookup failed; using staff workspace]", agentLookupError);
+    }
     const saved = window.localStorage.getItem("kalexi:last-workspace");
     if (saved && saved.startsWith("/") && !saved.startsWith("//") &&
       !["/", "/maintenance", "/reset-password"].includes(saved) &&
