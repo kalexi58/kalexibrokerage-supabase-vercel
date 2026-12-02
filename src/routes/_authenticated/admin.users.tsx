@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const Route = createFileRoute("/_authenticated/admin/users")({
   head: () => ({
@@ -33,6 +34,18 @@ export const Route = createFileRoute("/_authenticated/admin/users")({
   }),
   component: UsersPage,
 });
+
+interface AgentRow {
+  id: string;
+  agent_code: string;
+  full_name: string;
+  phone: string;
+  email: string;
+  designation: string;
+  status: string;
+  user_id: string | null;
+  referral_code: string;
+}
 
 interface StaffRow {
   id: string;
@@ -61,6 +74,7 @@ function UsersPage() {
   const [tempPassword, setTempPassword] = useState<{ email: string; password: string } | null>(null);
   const [deleting, setDeleting] = useState<StaffRow | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [directoryTab, setDirectoryTab] = useState("employees");
 
   const staff = useQuery({
     queryKey: ["staff"],
@@ -79,6 +93,30 @@ function UsersPage() {
         byUser.set(r.user_id, list);
       }
       return ((profiles ?? []) as StaffRow[]).map((p) => ({ ...p, roles: byUser.get(p.id) ?? [] }));
+    },
+  });
+
+  const agents = useQuery({
+    queryKey: ["admin-agent-directory"],
+    enabled: allows(access, "agents.view"),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("agents")
+        .select("id, agent_code, full_name, phone, email, designation, status, user_id, referral_code")
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (error) throw error;
+      const userIds = [...new Set((data ?? []).map((agent) => agent.user_id).filter((id): id is string => Boolean(id)))];
+      const profileRows = userIds.length
+        ? await supabase.from("profiles").select("id, status, last_login_at").in("id", userIds)
+        : { data: [], error: null };
+      if (profileRows.error) throw profileRows.error;
+      const profilesById = new Map((profileRows.data ?? []).map((profile) => [profile.id, profile]));
+      return (data ?? []).map((agent) => ({
+        ...agent,
+        login_status: agent.user_id ? profilesById.get(agent.user_id)?.status ?? "No employee profile" : "No login linked",
+        last_login_at: agent.user_id ? profilesById.get(agent.user_id)?.last_login_at ?? null : null,
+      })) as (AgentRow & { login_status: string; last_login_at: string | null })[];
     },
   });
 
@@ -165,111 +203,105 @@ function UsersPage() {
         ))}
       </div>
 
-      <div className="space-y-4">
-        {(staff.data ?? []).map((u) => (
-          <Card key={u.id} className="shadow-[var(--shadow-panel)]">
-            <CardContent className="p-5">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <StaffAvatar photoUrl={u.photo_url} name={u.full_name} />
-                  <div>
-                  <p className="font-medium">{u.full_name}</p>
-                  <p className="text-sm text-muted-foreground">{u.email}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {u.job_title ?? "No title"} · {u.department ?? "No department"} ·{" "}
-                    {u.last_login_at
-                      ? `Last login ${new Date(u.last_login_at).toLocaleString()}`
-                      : "Never signed in"}
-                  </p>
+      <div className="mb-4 grid gap-3 sm:grid-cols-2">
+        <Card><CardContent className="p-4">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">Employees</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">{staff.data?.length ?? "—"}</p>
+          <p className="text-xs text-muted-foreground">Internal staff profiles with workspace roles</p>
+        </CardContent></Card>
+        <Card><CardContent className="p-4">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">Agents</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums">{agents.data?.length ?? "—"}</p>
+          <p className="text-xs text-muted-foreground">Separate agent directory and commission identities</p>
+        </CardContent></Card>
+      </div>
+
+      <Tabs value={directoryTab} onValueChange={setDirectoryTab} className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="employees">Employees ({staff.data?.length ?? 0})</TabsTrigger>
+          <TabsTrigger value="agents">Agents ({agents.data?.length ?? 0})</TabsTrigger>
+        </TabsList>
+        <TabsContent value="employees" className="space-y-4">
+          {(staff.data ?? []).map((u) => (
+            <Card key={u.id} className="shadow-[var(--shadow-panel)]">
+              <CardContent className="p-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <StaffAvatar photoUrl={u.photo_url} name={u.full_name} />
+                    <div>
+                      <p className="font-medium">{u.full_name}</p>
+                      <p className="text-sm text-muted-foreground">{u.email}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {u.job_title ?? "No title"} · {u.department ?? "No department"} ·{" "}
+                        {u.last_login_at ? `Last login ${new Date(u.last_login_at).toLocaleString()}` : "Never signed in"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${u.status === "active" ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>{u.status}</span>
+                    {u.id !== session?.userId ? (
+                      <>
+                        <Button size="sm" variant="outline" onClick={() => setStatus.mutate({ userId: u.id, status: u.status === "active" ? "disabled" : "active" })}>{u.status === "active" ? "Disable" : "Enable"}</Button>
+                        <Button size="sm" variant="outline" onClick={() => setEditing(u)}>Edit identity</Button>
+                        <Button size="sm" variant="outline" onClick={() => resetPassword.mutate({ userId: u.id, email: u.email })}>Reset password</Button>
+                        <Button size="sm" variant="outline" onClick={() => terminate.mutate({ userId: u.id })}>Terminate sessions</Button>
+                        <Button size="sm" variant="destructive" onClick={() => setDeleting(u)}>Delete access</Button>
+                      </>
+                    ) : <span className="text-xs text-muted-foreground">Your account</span>}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                      u.status === "active"
-                        ? "bg-success/15 text-success"
-                        : "bg-destructive/15 text-destructive"
-                    }`}
-                  >
-                    {u.status}
-                  </span>
-                  {u.id !== session?.userId ? (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          setStatus.mutate({
-                            userId: u.id,
-                            status: u.status === "active" ? "disabled" : "active",
-                          })
-                        }
-                      >
-                        {u.status === "active" ? "Disable" : "Enable"}
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => setEditing(u)}>
-                        Edit identity
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => resetPassword.mutate({ userId: u.id, email: u.email })}
-                      >
-                        Reset password
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => terminate.mutate({ userId: u.id })}
-                      >
-                        Terminate sessions
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => {
-                          setDeleting(u);
-                          setDeleteConfirmation("");
-                        }}
-                      >
-                        Delete user
-                      </Button>
-                    </>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">Your account</span>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-4 flex flex-wrap gap-3 border-t pt-4">
-                {ALL_ROLES.map((role) => {
-                  const checked = u.roles.includes(role);
-                  const locked = u.id === session?.userId && role === "super_admin";
-                  return (
-                    <label
-                      key={role}
-                      className="flex items-center gap-2 text-xs"
-                      title={locked ? "You cannot remove your own Super Admin role" : undefined}
-                    >
-                      <Checkbox
-                        checked={checked}
-                        disabled={locked}
-                        onCheckedChange={(v) => {
-                          const next = v
-                            ? [...u.roles, role]
-                            : u.roles.filter((r) => r !== role);
+                <div className="mt-4 flex flex-wrap gap-3 border-t pt-4">
+                  {ALL_ROLES.map((role) => {
+                    const checked = u.roles.includes(role);
+                    const locked = u.id === session?.userId && role === "super_admin";
+                    return (
+                      <label key={role} className="flex items-center gap-2 text-xs" title={locked ? "You cannot remove your own Super Admin role" : undefined}>
+                        <Checkbox checked={checked} disabled={locked} onCheckedChange={(v) => {
+                          const next = v ? [...u.roles, role] : u.roles.filter((r) => r !== role);
                           setRoles.mutate({ userId: u.id, roles: next });
-                        }}
-                      />
-                      {ROLE_LABEL[role]}
-                    </label>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+                        }} />
+                        {ROLE_LABEL[role]}
+                      </label>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+          {!staff.isLoading && !staff.isError && (staff.data ?? []).length === 0 ? (
+            <Card><CardContent className="p-6 text-sm text-muted-foreground">No employee profiles found.</CardContent></Card>
+          ) : null}
+        </TabsContent>
+        <TabsContent value="agents" className="space-y-4">
+          {agents.isError ? (
+            <Card><CardContent className="p-5 text-sm text-destructive">Agent directory could not be loaded: {(agents.error as Error).message}</CardContent></Card>
+          ) : null}
+          {(agents.data ?? []).map((agent) => (
+            <Card key={agent.id} className="shadow-[var(--shadow-panel)]">
+              <CardContent className="flex flex-wrap items-start justify-between gap-4 p-5">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-medium">{agent.full_name}</p>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${agent.status === "active" ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"}`}>{agent.status}</span>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">{agent.agent_code} · {agent.designation}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{agent.phone} · {agent.email}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">Referral code: {agent.referral_code || "Not assigned"}</p>
+                </div>
+                <div className="text-right text-xs text-muted-foreground">
+                  <p className="font-medium text-foreground">{agent.user_id ? "Linked login" : "No login linked"}</p>
+                  <p>{agent.login_status}</p>
+                  <p>{agent.last_login_at ? `Last login ${new Date(agent.last_login_at).toLocaleString()}` : "No login recorded"}</p>
+                  <Link to="/agents" className="mt-2 inline-block text-primary underline underline-offset-4">Open agent management</Link>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+          {!agents.isLoading && !agents.isError && (agents.data ?? []).length === 0 ? (
+            <Card><CardContent className="p-6 text-sm text-muted-foreground">No agent records found.</CardContent></Card>
+          ) : null}
+        </TabsContent>
+      </Tabs>
 
       <CreateUserDialog
         open={creating}
