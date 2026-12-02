@@ -1,6 +1,5 @@
 import { createFileRoute, redirect, Outlet } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { getMaintenanceAccess } from "@/lib/maintenance.functions";
 import { BrandedLoadingScreen } from "@/components/LoadingStates";
 import { fetchSession } from "@/hooks/useSession";
 
@@ -20,18 +19,8 @@ export const Route = createFileRoute("/_authenticated")({
     });
     if (!session) throw redirect({ to: "/" });
 
-    let maintenanceAccess: Awaited<ReturnType<typeof getMaintenanceAccess>>;
-    try {
-      maintenanceAccess = await getMaintenanceAccess({ data: undefined });
-    } catch (error) {
-      console.error("[maintenance] Could not verify protected route access.", error);
-      if (!session.access.isSuperAdmin) throw redirect({ to: "/maintenance" });
-      return { user: data.user };
-    }
-    if (maintenanceAccess.maintenanceEnabled && !maintenanceAccess.isSuperAdmin) {
-      throw redirect({ to: "/maintenance" });
-    }
-
+    // Maintenance routing is handled by the isolated root maintenance guard.
+    // Keep this authentication gate focused on validating the Supabase session.
     return { user: data.user };
   },
   component: () => <Outlet />,
