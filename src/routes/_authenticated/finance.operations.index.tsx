@@ -241,7 +241,7 @@ function FinanceOperationsPage() {
     },
   });
   const paymentBatches = useQuery({
-    queryKey: ["finance-payment-batches"], ["finance-payment-batch-items"], ["tax-obligation-payments"], ["payroll-journal-statuses"],
+    queryKey: ["finance-payment-batches"],
     enabled: canPaymentsView,
     queryFn: async () => {
       const { data, error } = await supabase.from("finance_payment_batches")
@@ -257,7 +257,7 @@ function FinanceOperationsPage() {
       ["finance-disbursements"], ["finance-journals"], ["finance-approval-journals"],
       ["finance-account-balances"], ["finance-management-metrics", "month-to-date"],
       ["finance-asset-register"], ["finance-liability-register"], ["payroll-runs"],
-      ["payroll-employee-settings"], ["tax-obligations"], ["finance-payment-batches"],
+      ["payroll-employee-settings"], ["tax-obligations"], ["finance-payment-batches"], ["finance-payment-batch-items"], ["tax-obligation-payments"], ["payroll-journal-statuses"],
     ]) void qc.invalidateQueries({ queryKey: key });
   };
 
