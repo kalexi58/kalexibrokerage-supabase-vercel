@@ -1535,3 +1535,76 @@ export const registerReferredClient = createServerFn({ method: "POST" })
     }
     return { reference: row.client_ref };
   });
+
+
+/**
+ * District agents receive a strictly read-only catalogue of verified,
+ * currently available properties. Owner/client records and legal documents
+ * are deliberately excluded from this response.
+ */
+export const getAgentAvailableProperties = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await admin();
+    const { data: agent, error: agentError } = await db
+      .from("agents")
+      .select("id, status, expires_at")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+
+    if (agentError) throw new Error("Could not verify your district-agent access.");
+    if (!agent || !validAgent(agent.status, agent.expires_at)) {
+      throw new Error("An active district-agent account is required to view properties.");
+    }
+
+    const { data: properties, error } = await db
+      .from("properties")
+      .select("id, property_ref, name, category, description, location, asking_price, currency, status, verification_status, created_at")
+      .eq("status", "available")
+      .eq("verification_status", "verified")
+      .is("archived_at", null)
+      .order("created_at", { ascending: false })
+      .limit(200);
+
+    if (error) {
+      console.error("[agent property catalogue] Could not load verified properties.", error);
+      throw new Error("Verified property listings could not be loaded.");
+    }
+
+    const rows = properties ?? [];
+    if (!rows.length) return [];
+
+    const { data: files, error: filesError } = await db
+      .from("property_files")
+      .select("id, property_id, display_name, storage_path, mime_type, category")
+      .in("property_id", rows.map((property) => property.id))
+      .is("archived_at", null)
+      .in("category", ["photo", "video"])
+      .limit(1000);
+
+    if (filesError) {
+      console.error("[agent property catalogue] Media metadata could not be loaded.", filesError);
+    }
+
+    const mediaByProperty = new Map<string, Array<{ id: string; name: string; mimeType: string; url: string }>>();
+    for (const file of files ?? []) {
+      if (!file.mime_type?.startsWith("image/") && !file.mime_type?.startsWith("video/")) continue;
+      const { data: signed, error: signedError } = await db.storage
+        .from("property-files")
+        .createSignedUrl(file.storage_path, 600);
+      if (signedError || !signed) continue;
+      const list = mediaByProperty.get(file.property_id) ?? [];
+      list.push({
+        id: file.id,
+        name: file.display_name,
+        mimeType: file.mime_type,
+        url: signed.signedUrl,
+      });
+      mediaByProperty.set(file.property_id, list);
+    }
+
+    return rows.map((property) => ({
+      ...property,
+      media: mediaByProperty.get(property.id) ?? [],
+    }));
+  });
