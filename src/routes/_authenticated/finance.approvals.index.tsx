@@ -99,6 +99,23 @@ function FinanceApprovalsPage() {
   });
 
 
+  const journals = useQuery({
+    queryKey: ["finance-approval-journals"],
+    enabled: canView,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("finance_journal_entries")
+        .select("id, journal_ref, entry_date, description, base_currency, base_total, created_by, created_at")
+        .eq("status", "pending_approval")
+        .order("created_at", { ascending: true })
+        .limit(300);
+      if (error) throw error;
+      return (data ?? []) as JournalEntry[];
+    },
+  });
+  const journalIds = (journals.data ?? []).map((entry) => entry.id);
+
+
   const journalLines = useQuery({
     queryKey: ["finance-approval-journal-lines", journalIds.join(",")],
     enabled: canView && journalIds.length > 0,
@@ -115,6 +132,7 @@ function FinanceApprovalsPage() {
     },
   });
 
+
   const journalAccounts = useQuery({
     queryKey: ["finance-approval-accounts"],
     enabled: canView && journalIds.length > 0,
@@ -126,22 +144,6 @@ function FinanceApprovalsPage() {
       return data ?? [];
     },
   });
-
-  const journals = useQuery({
-    queryKey: ["finance-approval-journals"],
-    enabled: canView,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("finance_journal_entries")
-        .select("id, journal_ref, entry_date, description, base_currency, base_total, created_by, created_at")
-        .eq("status", "pending_approval")
-        .order("created_at", { ascending: true })
-        .limit(300);
-      if (error) throw error;
-      return (data ?? []) as JournalEntry[];
-    },
-  });
-  const journalIds = (journals.data ?? []).map((entry) => entry.id);
 
   const roles = useQuery({
     queryKey: ["finance-approver-roles"],
