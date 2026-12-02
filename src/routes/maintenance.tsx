@@ -19,6 +19,7 @@ import {
   getMaintenanceHealth,
   getMaintenanceSettings,
   getMaintenanceStatus,
+  getDatabaseStorageUsage,
   saveMaintenanceSettings,
 } from "@/lib/maintenance.functions";
 import { lookupLoginIdentity, signInWithPhone, type LoginIdentity } from "@/lib/auth.functions";
@@ -32,6 +33,12 @@ export const Route = createFileRoute("/maintenance")({
   }),
   component: () => <MaintenanceRoute />,
 });
+
+function formatStorageBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "Unavailable";
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 function toLocalDateTime(value: string | null | undefined): string {
   if (!value) return "";
@@ -111,6 +118,13 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     enabled: admin,
     queryFn: () => getMaintenanceHealth({ data: undefined }),
     refetchInterval: admin ? 60_000 : false,
+  });
+  const storageQuery = useQuery({
+    queryKey: ["database-storage-usage"],
+    enabled: admin,
+    queryFn: () => getDatabaseStorageUsage({ data: undefined }),
+    refetchInterval: admin ? 30_000 : false,
+    refetchIntervalInBackground: false,
   });
   const activityMessage = signingIn
     ? "Verifying sign-in details…"
@@ -482,12 +496,67 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
             </p>
           ) : null}
         </section>
-        <p className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-muted-foreground">
-          Only application/database reachability and database response time are currently
-          measured. Storage consumption, query-error rates, Vercel deployments, traffic analytics,
-          CPU, and RAM are unavailable from the configured integrations; they are not zero-valued
-          measurements.
-        </p>
+        <section className="mt-4 rounded-xl border bg-background p-4" aria-label="Live database storage">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Live database storage</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Actual PostgreSQL database size against the current Free plan database quota of 500 MB.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={storageQuery.isFetching}
+              onClick={() => void storageQuery.refetch()}
+            >
+              {storageQuery.isFetching ? "Refreshing…" : "Refresh now"}
+            </Button>
+          </div>
+          {storageQuery.data ? (
+            <>
+              <div className="mt-4 flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="text-3xl font-semibold tabular-nums">
+                    {formatStorageBytes(Number(storageQuery.data.used_bytes))}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    of {formatStorageBytes(Number(storageQuery.data.quota_bytes))} database quota used
+                  </p>
+                </div>
+                <p className="text-2xl font-semibold tabular-nums">
+                  {Number(storageQuery.data.used_percent).toFixed(2)}%
+                </p>
+              </div>
+              <div
+                className="mt-3 h-3 overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-label="Database storage used"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Number(storageQuery.data.used_percent)}
+              >
+                <div
+                  className={`h-full rounded-full transition-all ${Number(storageQuery.data.used_percent) >= 90 ? "bg-destructive" : Number(storageQuery.data.used_percent) >= 75 ? "bg-amber-500" : "bg-emerald-600"}`}
+                  style={{ width: `${Math.min(100, Math.max(0, Number(storageQuery.data.used_percent)))}%` }}
+                />
+              </div>
+              <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+                <span>{formatStorageBytes(Number(storageQuery.data.remaining_bytes))} remaining</span>
+                <span>Measured {new Date(storageQuery.data.measured_at).toLocaleString()}</span>
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Refreshes every 30 seconds while this page is open. This measures live PostgreSQL database size, not the separate physical disk/WAL allocation shown in Supabase reports.
+              </p>
+            </>
+          ) : (
+            <p className="mt-4 text-sm text-muted-foreground">
+              {storageQuery.isError
+                ? "Live database storage could not be read. Refresh to retry."
+                : "Measuring database storage…"}
+            </p>
+          )}
+        </section>
 
         <div className="mt-6 grid gap-5">
           <div className="space-y-1.5">
