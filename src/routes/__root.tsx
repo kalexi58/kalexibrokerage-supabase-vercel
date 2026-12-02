@@ -228,6 +228,8 @@ function FeatureDevelopmentOverlay() {
     retry: 1,
     refetchInterval: 30_000,
   });
+  if (pathname === "/maintenance" || pathname.startsWith("/admin/")) return null;
+
   const feature = (features.data ?? []).find((item: {
     route_path: string;
     status: string;
