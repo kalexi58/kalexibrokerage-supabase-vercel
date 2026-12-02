@@ -3290,8 +3290,8 @@ export type Database = {
         Relationships: [];
       };
       tax_obligations: {
-        Row: { id:string; obligation_ref:string; obligation_type:string; jurisdiction:string; period_start:string; period_end:string; due_on:string; currency:string; amount:number; amount_paid:number; status:string; source_payroll_run_id:string|null; recognition_journal_entry_id:string|null; breakdown:Json; notes:string|null; created_by:string|null; created_at:string; updated_at:string };
-        Insert: { id?:string; obligation_ref?:string; obligation_type:string; jurisdiction?:string; period_start:string; period_end:string; due_on:string; currency:string; amount:number; amount_paid?:number; status?:string; source_payroll_run_id?:string|null; recognition_journal_entry_id?:string|null; breakdown?:Json; notes?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
+        Row: { id:string; obligation_ref:string; obligation_type:string; jurisdiction:string; period_start:string; period_end:string; due_on:string; currency:string; amount:number; amount_paid:number; status:string; source_payroll_run_id:string|null; recognition_journal_entry_id:string|null; liability_account_id:string|null; counter_account_id:string|null; breakdown:Json; notes:string|null; created_by:string|null; created_at:string; updated_at:string };
+        Insert: { id?:string; obligation_ref?:string; obligation_type:string; jurisdiction?:string; period_start:string; period_end:string; due_on:string; currency:string; amount:number; amount_paid?:number; status?:string; source_payroll_run_id?:string|null; recognition_journal_entry_id?:string|null; liability_account_id?:string|null; counter_account_id?:string|null; breakdown?:Json; notes?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
         Update: { id?:string; obligation_ref?:string; obligation_type?:string; jurisdiction?:string; period_start?:string; period_end?:string; due_on?:string; currency?:string; amount?:number; amount_paid?:number; status?:string; source_payroll_run_id?:string|null; recognition_journal_entry_id?:string|null; breakdown?:Json; notes?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
         Relationships: [];
       };
@@ -3577,7 +3577,7 @@ export type Database = {
         Returns: Database["public"]["Tables"]["finance_payment_batches"]["Row"];
       };
       record_tax_obligation: {
-        Args: { _obligation_type: string; _period_start: string; _period_end: string; _due_on: string; _currency: string; _amount: number; _notes?: string | null };
+        Args: { _obligation_type: string; _period_start: string; _period_end: string; _due_on: string; _currency: string; _amount: number; _notes: string | null; _liability_account_id: string; _counter_account_id: string };
         Returns: Database["public"]["Tables"]["tax_obligations"]["Row"];
       };
       record_tax_obligation_payment: {
