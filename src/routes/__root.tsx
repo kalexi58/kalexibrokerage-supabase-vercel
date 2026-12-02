@@ -1,4 +1,5 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
+import { Component, type ErrorInfo } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -57,7 +58,10 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           This page didn't load
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          The application hit an error while starting this page. You can retry or return to sign in.
+        </p>
+        <p className="mt-3 break-words rounded-md bg-muted p-3 text-left text-xs text-muted-foreground">
+          {error instanceof Error ? error.message : String(error ?? "Unknown application error")}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
@@ -132,20 +136,40 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+class RootFeatureBoundary extends Component<
+  { name: string; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error, _info: ErrorInfo) {
+    console.error(`[Kalexi startup] Optional root feature "${this.props.name}" failed and was isolated.`, error);
+  }
+
+  render() {
+    if (this.state.failed) return null;
+    return this.props.children;
+  }
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
-      <InterfaceThemeSync />
-      <BrandingIconSync />
-      <PwaInstallRegistration />
-      <PwaInstallPrompt />
-      <CalendarNotificationListener />
-      <MaintenanceClientGuard />
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <RootFeatureBoundary name="interface theme"><InterfaceThemeSync /></RootFeatureBoundary>
+      <RootFeatureBoundary name="company branding"><BrandingIconSync /></RootFeatureBoundary>
+      <RootFeatureBoundary name="PWA registration"><PwaInstallRegistration /></RootFeatureBoundary>
+      <RootFeatureBoundary name="PWA install prompt"><PwaInstallPrompt /></RootFeatureBoundary>
+      <RootFeatureBoundary name="calendar notifications"><CalendarNotificationListener /></RootFeatureBoundary>
+      <RootFeatureBoundary name="maintenance guard"><MaintenanceClientGuard /></RootFeatureBoundary>
+      {/* The sign-in and route content must remain available if an optional global feature fails. */}
       <Outlet />
-      <FeatureDevelopmentOverlay />
+      <RootFeatureBoundary name="feature release overlay"><FeatureDevelopmentOverlay /></RootFeatureBoundary>
       <Toaster position="top-right" richColors />
     </QueryClientProvider>
   );
