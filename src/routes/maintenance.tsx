@@ -89,6 +89,8 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
   const [preview, setPreview] = useState(false);
   const [message, setMessage] = useState("");
   const [estimatedCompletionTime, setEstimatedCompletionTime] = useState("");
+  const [appVersion, setAppVersion] = useState("1.0.0");
+  const [releaseNotes, setReleaseNotes] = useState("");
   const [saving, setSaving] = useState(false);
 
   const admin = session.data?.access.isSuperAdmin ?? false;
@@ -127,6 +129,8 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     if (!settings) return;
     setMessage(settings.maintenance_message ?? "");
     setEstimatedCompletionTime(toLocalDateTime(settings.estimated_completion_time));
+    setAppVersion(settings.appVersion ?? "1.0.0");
+    setReleaseNotes(settings.releaseNotes ?? "");
   }, [settingsQuery.data]);
 
   useEffect(() => {
@@ -220,6 +224,8 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
           estimatedCompletionTime: estimatedCompletionTime
             ? new Date(estimatedCompletionTime).toISOString()
             : null,
+          appVersion: appVersion.trim(),
+          releaseNotes: releaseNotes.trim() || null,
         },
       });
       queryClient.setQueryData(["maintenance-settings"], (current: typeof settingsQuery.data) =>
@@ -227,9 +233,10 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
       );
       await queryClient.invalidateQueries({ queryKey: ["maintenance-status"] });
       await queryClient.invalidateQueries({ queryKey: ["maintenance-settings"] });
+      await queryClient.invalidateQueries({ queryKey: ["maintenance-health"] });
       toast.success(
         enabled === currentEnabled
-          ? "Maintenance announcement and estimate saved."
+          ? "Maintenance settings and release version saved."
           : enabled
             ? "Maintenance mode enabled."
             : "Maintenance mode disabled.",
@@ -512,6 +519,39 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
             </p>
           </div>
         </div>
+
+        <section className="mt-6 rounded-xl border bg-background p-4">
+          <div className="mb-3">
+            <h2 className="font-semibold">System release information</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Update the version label and release notes displayed inside Kalexi. This does not deploy new code; publish a deployment separately.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="app-version">Displayed system version</Label>
+              <Input
+                id="app-version"
+                value={appVersion}
+                maxLength={32}
+                onChange={(event) => setAppVersion(event.target.value)}
+                placeholder="e.g. 1.2.0"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="release-notes">Release notes (optional)</Label>
+              <textarea
+                id="release-notes"
+                maxLength={2000}
+                rows={3}
+                className="w-full rounded-md border bg-background p-3 text-sm"
+                value={releaseNotes}
+                onChange={(event) => setReleaseNotes(event.target.value)}
+                placeholder="What changed in this release?"
+              />
+            </div>
+          </div>
+        </section>
 
         <div className="mt-6 flex flex-wrap gap-2">
           {settings?.maintenance_enabled ? (
