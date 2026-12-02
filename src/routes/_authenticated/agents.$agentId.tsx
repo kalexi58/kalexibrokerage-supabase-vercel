@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { AgentIdCard } from "@/components/AgentIdCard";
 import { AgentIdentityEditor } from "@/components/AgentIdentityEditor";
+import { AgentMessages } from "@/components/AgentMessages";
 import { Input } from "@/components/ui/input";
 import { NoAccess, StatusPill } from "@/components/records";
 import { Button } from "@/components/ui/button";
@@ -206,6 +207,12 @@ function AgentCard() {
       ) : null}
 
       {canManage ? <AgentIdentityEditor key={a.updated_at} agent={a} /> : null}
+
+      {canManage && a.user_id ? (
+        <div className="no-print mt-6 max-w-3xl rounded-xl border bg-card p-5">
+          <AgentMessages owner={a.user_id} />
+        </div>
+      ) : null}
     </AppShell>
   );
 }
