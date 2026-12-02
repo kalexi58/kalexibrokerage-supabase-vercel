@@ -86,9 +86,9 @@ export function BrandAppearanceSettings() {
   return (
     <section className="mb-6 rounded-xl border bg-card p-5 shadow-[var(--shadow-panel)]">
       <div>
-        <h2 className="font-display text-lg font-semibold">Company logo and theme</h2>
+        <h2 className="font-display text-lg font-semibold">Company logo, app icon and theme</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Update the shared application mark and brand colors. Only Super Admins can save changes.
+          This logo is used across the system, browser tab and installable app icon. Use a square PNG, JPEG or WebP image for the best app icon result. Only Super Admins can save changes.
         </p>
       </div>
 
@@ -135,8 +135,8 @@ export function BrandAppearanceSettings() {
                 className="h-14 w-14 rounded-md object-contain"
               />
               <div>
-                <p className="text-sm font-medium">Shared application logo</p>
-                <p className="text-xs text-muted-foreground">Preview of the logo used in navigation.</p>
+                <p className="text-sm font-medium">System and app icon</p>
+                <p className="text-xs text-muted-foreground">Used for navigation, browser branding and new app installations.</p>
               </div>
             </div>
             <div className="space-y-2">
