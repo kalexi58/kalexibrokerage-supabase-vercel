@@ -195,6 +195,7 @@ function PwaInstallRegistration() {
     if (!("serviceWorker" in navigator)) return;
 
     let refreshing = false;
+    let updateInterval: number | undefined;
     const hadController = Boolean(navigator.serviceWorker.controller);
     const onControllerChange = () => {
       // Reload an already-installed app once when a newly deployed worker
@@ -207,13 +208,18 @@ function PwaInstallRegistration() {
     navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
     void navigator.serviceWorker
       .register("/sw.js", { scope: "/", updateViaCache: "none" })
-      .then((registration) => registration.update())
+      .then((registration) => {
+        void registration.update();
+        // Keep long-running installed sessions aware of new deployments too.
+        updateInterval = window.setInterval(() => void registration.update(), 15 * 60 * 1000);
+      })
       .catch((error) => {
         console.error("[Kalexi PWA] Service worker update check failed.", error);
       });
 
     return () => {
       navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+      if (updateInterval !== undefined) window.clearInterval(updateInterval);
     };
   }, []);
   return null;
