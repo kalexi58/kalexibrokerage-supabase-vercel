@@ -1,7 +1,6 @@
 import { isNativePlatform } from "@capacitor/core";
 import { BiometricAuth } from "@aparajita/capacitor-biometric-auth";
 import { KeychainAccess, SecureStorage } from "@aparajita/capacitor-secure-storage";
-import { supabase } from "@/integrations/supabase/client";
 
 const KEY_PREFIX = "kalexi_auth_";
 const ENABLED_KEY = "biometric_unlock_enabled";
@@ -42,19 +41,16 @@ async function authenticateDevice(): Promise<void> {
   });
 }
 
-export async function enableNativeBiometricUnlock(): Promise<void> {
+export async function enableNativeBiometricUnlock(refreshToken: string): Promise<void> {
   if (!isNativePlatform()) throw new Error("Device unlock is available only in the installed mobile app.");
   await configureStorage();
-  const { data, error } = await supabase.auth.getSession();
-  if (error) throw error;
-  const refreshToken = data.session?.refresh_token;
   if (!refreshToken) throw new Error("Sign in with your password before enabling device unlock.");
   await authenticateDevice();
   await SecureStorage.set(REFRESH_TOKEN_KEY, refreshToken);
   await SecureStorage.set(ENABLED_KEY, true);
 }
 
-export async function unlockWithNativeBiometrics(): Promise<void> {
+export async function unlockWithNativeBiometrics(): Promise<string> {
   if (!isNativePlatform()) throw new Error("Device unlock is available only in the installed mobile app.");
   await configureStorage();
   if ((await SecureStorage.get(ENABLED_KEY)) !== true) {
@@ -65,14 +61,7 @@ export async function unlockWithNativeBiometrics(): Promise<void> {
   if (typeof refreshToken !== "string" || !refreshToken) {
     throw new Error("Saved device credentials are missing. Sign in with your password.");
   }
-  const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
-  if (error) {
-    await SecureStorage.remove(REFRESH_TOKEN_KEY);
-    await SecureStorage.set(ENABLED_KEY, false);
-    throw new Error("Your saved session has expired. Sign in with your password again.");
-  }
-  if (!data.session?.refresh_token) throw new Error("Kalexi could not restore your session. Sign in with your password.");
-  await SecureStorage.set(REFRESH_TOKEN_KEY, data.session.refresh_token);
+  return refreshToken;
 }
 
 export async function disableNativeBiometricUnlock(): Promise<void> {
