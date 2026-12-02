@@ -340,3 +340,56 @@ export const processAgentCommissionPayout = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
       return { success: true };
     });
+
+
+export const getAgentCommissionLedger = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const permissions = await Promise.all(
+      ["finance.view", "agents.view"].map((permission) =>
+        context.supabase.rpc("has_permission", {
+          _user_id: context.userId,
+          _perm: permission,
+        }),
+      ),
+    );
+    if (permissions.some(({ error }) => error)) {
+      throw new Error("Could not verify access to the agent commission ledger.");
+    }
+    if (!permissions.some(({ data }) => Boolean(data))) {
+      throw new Error("Finance or agent-view permission is required.");
+    }
+
+    const db = await admin();
+    const { data: rows, error } = await db
+      .from("agent_commission_ledger")
+      .select("id, agent_id, client_id, fee_transaction_id, currency, eligible_fee_amount, commission_rate, gross_commission, withholding_tax, net_payable, agreement_reference, status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(500);
+
+    if (error) {
+      console.error("[agent commissions] Ledger register failed:", error.message, error.code);
+      throw new Error("Agent commission records could not be loaded.");
+    }
+
+    const agentIds = [...new Set((rows ?? []).map((row) => row.agent_id))];
+    const clientIds = [...new Set((rows ?? []).flatMap((row) => row.client_id ? [row.client_id] : []))];
+    const feeIds = [...new Set((rows ?? []).map((row) => row.fee_transaction_id))];
+
+    const [agentsResult, clientsResult, feesResult] = await Promise.all([
+      agentIds.length ? db.from("agents").select("id, full_name, agent_code").in("id", agentIds) : Promise.resolve({ data: [], error: null }),
+      clientIds.length ? db.from("clients").select("id, full_name, client_ref").in("id", clientIds) : Promise.resolve({ data: [], error: null }),
+      feeIds.length ? db.from("transactions").select("id, transaction_ref").in("id", feeIds) : Promise.resolve({ data: [], error: null }),
+    ]);
+
+    if (agentsResult.error || clientsResult.error || feesResult.error) {
+      throw new Error("Agent commission references could not be loaded.");
+    }
+
+    return (rows ?? []).map((row) => ({
+      ...row,
+      agent: agentsResult.data?.find((agent) => agent.id === row.agent_id) ?? null,
+      client: clientsResult.data?.find((client) => client.id === row.client_id) ?? null,
+      fee: feesResult.data?.find((fee) => fee.id === row.fee_transaction_id) ?? null,
+    }));
+  });
