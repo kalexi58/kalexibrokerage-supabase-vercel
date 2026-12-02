@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { createAgentCommission } from "@/lib/agent-commission.functions";
 import { groupAmountsByCurrency } from "@/lib/finance-accounting";
+import { getDevelopmentFeatureStatus } from "@/lib/maintenance.functions";
 
 export const Route = createFileRoute("/_authenticated/finance/")({
   head: () => ({
@@ -136,12 +137,25 @@ function FinancePage() {
   const createAgentCommissionFn = useServerFn(createAgentCommission);
 
   const canView = allows(access, "finance.view");
+  const featureRelease = useQuery({
+    queryKey: ["public-feature-release-status"],
+    queryFn: () => getDevelopmentFeatureStatus({ data: undefined }),
+    staleTime: 30_000,
+    retry: 1,
+  });
+  const financeUnderDevelopment = (featureRelease.data ?? []).some(
+    (feature: { route_path: string; status: string }) =>
+      feature.status === "under_development" &&
+      (feature.route_path === "/finance" || feature.route_path === "/finance/"),
+  );
+  const canLoadFinance = !featureRelease.isLoading && !financeUnderDevelopment;
+
   const canCreate = allows(access, "finance.create");
   const canEdit = allows(access, "finance.edit");
 
   const overview = useQuery({
     queryKey: ["finance-overview", from, to],
-    enabled: canView,
+    enabled: canView && canLoadFinance,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("finance_overview_totals", {
         _from: from || null,
@@ -170,7 +184,7 @@ function FinancePage() {
 
   const transactions = useQuery({
     queryKey: ["transactions", transactionStatus, from, to],
-    enabled: canView,
+    enabled: canView && canLoadFinance,
     queryFn: async () => {
       let query = supabase
         .from("transactions")
@@ -191,7 +205,7 @@ function FinancePage() {
 
   const invoices = useQuery({
     queryKey: ["invoices", invoiceStatus, from, to],
-    enabled: canView,
+    enabled: canView && canLoadFinance,
     queryFn: async () => {
       let query = supabase
         .from("invoices")
@@ -213,7 +227,7 @@ function FinancePage() {
 
   const commissions = useQuery({
     queryKey: ["commissions", commissionStatus],
-    enabled: canView,
+    enabled: canView && canLoadFinance,
     queryFn: async () => {
       let query = supabase
         .from("commissions")
@@ -313,6 +327,29 @@ function FinancePage() {
       </AppShell>
     );
   }
+
+  if (financeUnderDevelopment) {
+    return (
+      <AppShell>
+        <PageHeader title="Finance & Accounts" description="Financial operations are being prepared for release." />
+        <div className="relative isolate min-h-[420px] overflow-hidden rounded-xl border bg-card">
+          <div aria-hidden="true" className="pointer-events-none select-none space-y-5 p-5 blur-md opacity-60">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[1, 2, 3, 4].map((item) => <div key={item} className="h-24 rounded-lg border bg-muted" />)}</div>
+            <div className="h-12 rounded-lg bg-muted" />
+            <div className="space-y-3">{[1, 2, 3, 4, 5].map((item) => <div key={item} className="h-12 rounded-md border bg-muted" />)}</div>
+          </div>
+          <div className="absolute inset-0 flex items-center justify-center bg-background/55 p-5 backdrop-blur-sm">
+            <div className="max-w-md rounded-xl border bg-card/95 p-6 text-center shadow-lg">
+              <p className="text-xs font-semibold uppercase tracking-widest text-primary">Module status</p>
+              <h2 className="mt-2 text-xl font-semibold">Finance is under development</h2>
+              <p className="mt-2 text-sm text-muted-foreground">The Finance module is temporarily unavailable while it is being prepared. Financial records remain protected and are not loaded into this preview.</p>
+            </div>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
+
 
   const txRows = transactions.data ?? [];
   const invRows = invoices.data ?? [];
