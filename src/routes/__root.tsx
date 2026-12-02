@@ -15,7 +15,11 @@ import { Toaster } from "../components/ui/sonner";
 import { CalendarNotificationListener } from "@/components/CalendarNotificationListener";
 import { useQuery } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
-import { getMaintenanceAccess, getMaintenanceStatus } from "@/lib/maintenance.functions";
+import {
+  getDevelopmentFeatureStatus,
+  getMaintenanceAccess,
+  getMaintenanceStatus,
+} from "@/lib/maintenance.functions";
 import { useInterfaceTheme } from "@/hooks/useInterfaceTheme";
 
 function NotFoundComponent() {
@@ -136,6 +140,7 @@ function RootComponent() {
       <MaintenanceClientGuard />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <FeatureDevelopmentOverlay />
       <Toaster position="top-right" richColors />
     </QueryClientProvider>
   );
@@ -212,4 +217,65 @@ function PwaInstallRegistration() {
     };
   }, []);
   return null;
+}
+
+
+function FeatureDevelopmentOverlay() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const features = useQuery({
+    queryKey: ["public-feature-release-status"],
+    queryFn: () => getDevelopmentFeatureStatus({ data: undefined }),
+    retry: 1,
+    refetchInterval: 30_000,
+  });
+  const feature = (features.data ?? []).find((item: {
+    route_path: string;
+    status: string;
+  }) => item.status === "under_development" &&
+    (pathname === item.route_path || pathname.startsWith(`${item.route_path}/`)));
+
+  if (!feature) return null;
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-5 backdrop-blur-md">
+      <section
+        className="w-full max-w-md rounded-2xl border border-white/20 bg-[#101b33]/95 p-7 text-center text-white shadow-2xl"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-amber-300/40 bg-amber-300/10 text-amber-200">
+          <span className="text-xl">⚙</span>
+        </div>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-200">
+          Under development
+        </p>
+        <h2 className="mt-2 text-2xl font-semibold">{feature.name}</h2>
+        <p className="mt-3 text-sm leading-6 text-white/75">
+          {feature.description || "This feature is being prepared and is not fully available yet."}
+        </p>
+        <div className="mt-7 text-left">
+          <div className="mb-2 flex items-center justify-between text-xs text-white/75">
+            <span>Development progress</span>
+            <strong className="text-white">{feature.progress}%</strong>
+          </div>
+          <div
+            className="h-2.5 overflow-hidden rounded-full bg-white/15"
+            role="progressbar"
+            aria-label={`${feature.name} development progress`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={feature.progress}
+          >
+            <div
+              className="h-full rounded-full bg-amber-300 transition-all duration-500"
+              style={{ width: `${feature.progress}%` }}
+            />
+          </div>
+        </div>
+        <p className="mt-5 text-xs text-white/55">
+          Progress is updated by the Kalexi system administrator.
+        </p>
+      </section>
+    </div>
+  );
 }
