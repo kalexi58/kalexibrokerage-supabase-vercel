@@ -28,6 +28,7 @@ export const Route = createFileRoute("/_authenticated/finance/operations/")({
 });
 
 const today = new Date().toISOString().slice(0, 10);
+const currentMonthStart = today.slice(0,7) + "-01";
 const nextMonthPayDate = (() => {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth() + 1, 5).toISOString().slice(0, 10);
@@ -119,8 +120,30 @@ function FinanceOperationsPage() {
         currency: string; revenue: number; expenses: number; net_profit: number;
         profit_margin_pct: number | null; cash_balance_ledger: number; cash_inflows: number;
         cash_outflows: number; net_cash_flow: number; cash_runway_months_ledger: number | null;
+        monthly: { month:string; revenue:number; expenses:number; net_profit:number; cash_inflows:number; cash_outflows:number; net_cash_flow:number }[];
         cash_basis_warning: string; profit_basis_warning: string;
       };
+    },
+  });
+  const postedJournals = useQuery({
+    queryKey: ["finance-posted-month-journals", currentMonthStart, today],
+    enabled: canView,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("finance_journal_entries")
+        .select("id").eq("status","posted").gte("entry_date",currentMonthStart).lte("entry_date",today).limit(2000);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const postedJournalLines = useQuery({
+    queryKey: ["finance-posted-month-lines", (postedJournals.data ?? []).map((j) => j.id)],
+    enabled: canView && (postedJournals.data ?? []).length>0,
+    queryFn: async () => {
+      const ids = (postedJournals.data ?? []).map((j) => j.id);
+      const { data, error } = await supabase.from("finance_journal_lines")
+        .select("journal_id,account_id,base_debit,base_credit").in("journal_id",ids).limit(10000);
+      if (error) throw error;
+      return data ?? [];
     },
   });
   const services = useQuery({
@@ -258,7 +281,7 @@ function FinanceOperationsPage() {
       ["finance-disbursements"], ["finance-journals"], ["finance-approval-journals"],
       ["finance-account-balances"], ["finance-management-metrics", "month-to-date"],
       ["finance-asset-register"], ["finance-liability-register"], ["payroll-runs"],
-      ["payroll-employee-settings"], ["tax-obligations"], ["finance-payment-batches"], ["finance-payment-batch-items"], ["tax-obligation-payments"], ["payroll-journal-statuses"],
+      ["payroll-employee-settings"], ["tax-obligations"], ["finance-payment-batches"], ["finance-payment-batch-items"], ["tax-obligation-payments"], ["payroll-journal-statuses"], ["finance-posted-month-journals"], ["finance-posted-month-lines"],
     ]) void qc.invalidateQueries({ queryKey: key });
   };
 
@@ -503,6 +526,22 @@ function FinanceOperationsPage() {
   const outstandingLiabilities = (liabilities.data ?? []).filter((l) => ["active","partially_paid"].includes(l.status))
     .reduce((sum,l) => sum + Number(l.original_amount) - Number(l.amount_paid),0);
 
+  const accountById = new Map((accounts.data ?? []).map((account) => [account.id,account]));
+  const driverMap = new Map<string,{name:string;type:string;amount:number}>();
+  for (const line of postedJournalLines.data ?? []) {
+    const account = accountById.get(line.account_id);
+    if (!account || !["income","expense"].includes(account.account_type)) continue;
+    const amount = account.account_type==="income"
+      ? Number(line.base_credit)-Number(line.base_debit)
+      : Number(line.base_debit)-Number(line.base_credit);
+    if (amount<=0) continue;
+    const current = driverMap.get(account.id) ?? {name:account.name,type:account.account_type,amount:0};
+    current.amount += amount;
+    driverMap.set(account.id,current);
+  }
+  const revenueDrivers = [...driverMap.values()].filter((d)=>d.type==="income").sort((a,b)=>b.amount-a.amount);
+  const expenseDrivers = [...driverMap.values()].filter((d)=>d.type==="expense").sort((a,b)=>b.amount-a.amount);
+
   return (
     <AppShell>
       <PageHeader
@@ -654,6 +693,13 @@ function FinanceOperationsPage() {
 
         <TabsContent value="performance" className="space-y-4">
           {metrics.data ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Posted revenue · month to date" value={formatMoney(Number(metrics.data.revenue),metrics.data.currency)} /><Metric label="Posted expenses · month to date" value={formatMoney(Number(metrics.data.expenses),metrics.data.currency)} /><Metric label="Net profit / (loss)" value={formatMoney(Number(metrics.data.net_profit),metrics.data.currency)} /><Metric label="Profit margin" value={metrics.data.profit_margin_pct===null?"Not available":metrics.data.profit_margin_pct.toFixed(2)+"%"} /><Metric label="Ledger cash balance" value={formatMoney(Number(metrics.data.cash_balance_ledger),metrics.data.currency)} /><Metric label="Cash inflows" value={formatMoney(Number(metrics.data.cash_inflows),metrics.data.currency)} /><Metric label="Cash outflows" value={formatMoney(Number(metrics.data.cash_outflows),metrics.data.currency)} /><Metric label="Cash runway" value={metrics.data.cash_runway_months_ledger===null?"Not available":metrics.data.cash_runway_months_ledger.toFixed(2)+" months"} /></div> : <Notice text={metrics.isError?"Management metrics could not be loaded. Check finance reporting permissions and the ledger.":"Loading posted-ledger performance…"} />}
+          <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Monthly performance trend</h2>
+            {(metrics.data.monthly ?? []).length===0 ? <Notice text="No monthly posted-journal trend is available yet." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Month</th><th className="p-2 text-right">Revenue</th><th className="p-2 text-right">Expenses</th><th className="p-2 text-right">Net profit</th><th className="p-2 text-right">Net cash flow</th></tr></thead><tbody>{metrics.data.monthly.map((m)=><tr key={m.month} className="border-b"><td className="p-2">{m.month}</td><td className="p-2 text-right">{formatMoney(Number(m.revenue),metrics.data.currency)}</td><td className="p-2 text-right">{formatMoney(Number(m.expenses),metrics.data.currency)}</td><td className="p-2 text-right">{formatMoney(Number(m.net_profit),metrics.data.currency)}</td><td className="p-2 text-right">{formatMoney(Number(m.net_cash_flow),metrics.data.currency)}</td></tr>)}</tbody></table></div>}
+          </CardContent></Card>
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Revenue drivers this month</h2>{revenueDrivers.length===0?<Notice text="No posted revenue journal lines were found for this month."/>:<div className="space-y-2">{revenueDrivers.map((d)=><div key={d.name} className="flex justify-between gap-3 border-b py-2"><span>{d.name}</span><span className="font-medium">{formatMoney(d.amount,metrics.data.currency)}</span></div>)}</div>}</CardContent></Card>
+            <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Expense drivers this month</h2>{expenseDrivers.length===0?<Notice text="No posted expense journal lines were found for this month."/>:<div className="space-y-2">{expenseDrivers.map((d)=><div key={d.name} className="flex justify-between gap-3 border-b py-2"><span>{d.name}</span><span className="font-medium">{formatMoney(d.amount,metrics.data.currency)}</span></div>)}</div>}</CardContent></Card>
+          </div>
           {metrics.data ? <Card><CardContent className="space-y-3 p-5"><h2 className="font-semibold">How to interpret this report</h2><p className="text-sm text-muted-foreground">{metrics.data.profit_basis_warning}</p><p className="text-sm text-muted-foreground">{metrics.data.cash_basis_warning}</p><p className="text-sm">The report is based on posted journal entries only. Pending approvals, draft payroll, invoices that have not been journaled and unrecorded payments do not count as recognized revenue or expense.</p></CardContent></Card> : null}
           <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Balance-sheet accounts</h2>{(balances.data ?? []).filter((b)=>["asset","liability","equity"].includes(b.account_type)).length===0?<Notice text="No posted asset, liability or equity balances are available yet."/>:<div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Code</th><th className="p-2">Account</th><th className="p-2">Type</th><th className="p-2 text-right">Balance</th></tr></thead><tbody>{(balances.data ?? []).filter((b)=>["asset","liability","equity"].includes(b.account_type)).map((b)=><tr key={b.account_id} className="border-b"><td className="p-2">{b.account_code}</td><td className="p-2">{b.account_name}</td><td className="p-2 capitalize">{b.account_type}</td><td className="p-2 text-right">{formatMoney(Number(b.balance),b.base_currency)}</td></tr>)}</tbody></table></div>}</CardContent></Card>
         </TabsContent>
