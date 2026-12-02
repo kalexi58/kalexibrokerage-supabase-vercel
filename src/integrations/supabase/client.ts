@@ -42,7 +42,7 @@ function createSupabaseClient() {
     throw new Error(message);
   }
 
-  return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  const client = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     global: {
       fetch: createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY),
     },
@@ -52,6 +52,23 @@ function createSupabaseClient() {
       autoRefreshToken: true,
     }
   });
+
+  if (typeof window !== "undefined") {
+    client.auth.onAuthStateChange((event, session) => {
+      if ((event === "TOKEN_REFRESHED" || event === "SIGNED_IN") && session?.refresh_token) {
+        void import("@/lib/native-biometric").then(({ syncNativeRefreshToken }) =>
+          syncNativeRefreshToken(session.refresh_token),
+        );
+      }
+      if (event === "SIGNED_OUT") {
+        void import("@/lib/native-biometric").then(({ clearNativeBiometricCredentials }) =>
+          clearNativeBiometricCredentials(),
+        );
+      }
+    });
+  }
+
+  return client;
 }
 
 let _supabase: ReturnType<typeof createSupabaseClient> | undefined;

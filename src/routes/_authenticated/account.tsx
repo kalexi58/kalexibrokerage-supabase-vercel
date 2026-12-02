@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { Download, Fingerprint, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { MediaGallery } from "@/components/MediaGallery";
@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { DEFAULT_INTERFACE_PREFERENCES } from "@/hooks/useInterfaceTheme";
+import { enableNativeBiometricUnlock, disableNativeBiometricUnlock, isNativeBiometricUnlockEnabled, supportsNativeBiometricUnlock } from "@/lib/native-biometric";
 
 type ThemeMode = "light" | "dark" | "system";
 type Density = "comfortable" | "compact";
@@ -52,6 +53,8 @@ function AccountPage() {
   const queryClient = useQueryClient();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const [biometricBusy, setBiometricBusy] = useState(false);
   const [preferences, setPreferences] = useState<InterfacePreferences>(
     DEFAULT_INTERFACE_PREFERENCES,
   );
@@ -77,6 +80,46 @@ function AccountPage() {
   useEffect(() => {
     if (savedPreferences.data) setPreferences(savedPreferences.data);
   }, [savedPreferences.data]);
+
+  useEffect(() => {
+    let active = true;
+    void isNativeBiometricUnlockEnabled().then((enabled) => {
+      if (active) setBiometricEnabled(enabled);
+    }).catch((error: unknown) => {
+      console.error("[Kalexi biometric status failed]", error);
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function enableDeviceUnlock() {
+    setBiometricBusy(true);
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      const refreshToken = data.session?.refresh_token;
+      if (!refreshToken) throw new Error("Sign in again before enabling device unlock.");
+      await enableNativeBiometricUnlock(refreshToken);
+      setBiometricEnabled(true);
+      toast.success("Device unlock enabled on this phone");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not enable device unlock.");
+    } finally {
+      setBiometricBusy(false);
+    }
+  }
+
+  async function disableDeviceUnlock() {
+    setBiometricBusy(true);
+    try {
+      await disableNativeBiometricUnlock();
+      setBiometricEnabled(false);
+      toast.success("Device unlock removed from this phone");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not remove device unlock.");
+    } finally {
+      setBiometricBusy(false);
+    }
+  }
 
   const savePreferences = useMutation({
     mutationFn: async () => {
@@ -279,15 +322,47 @@ function AccountPage() {
         ) : null}
 
         <Card className="shadow-[var(--shadow-panel)]">
-          <CardContent className="space-y-3 p-6">
-            <p className="label-caps">Device biometric unlock</p>
-            <p className="text-sm text-muted-foreground">
-              Kalexi's browser version currently uses your account password. Fingerprint, Face ID
-              and device PIN unlock will be enabled through a native device-authentication layer.
-              This is intentionally not registered as a cloud-synced passkey.
-            </p>
+          <CardContent className="space-y-4 p-6">
+            <div className="flex items-center gap-3">
+              <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+                <Fingerprint className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="label-caps">Device biometric unlock</p>
+                <p className="text-sm text-muted-foreground">Face ID, fingerprint or device PIN</p>
+              </div>
+            </div>
+            {supportsNativeBiometricUnlock() ? (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Use this phone's built-in security to unlock Kalexi. Your refresh token is kept in
+                  the device's encrypted Keychain or Keystore storage. Kalexi never receives your
+                  fingerprint, face scan or device PIN.
+                </p>
+                <div className="flex items-center gap-2 text-sm">
+                  <ShieldCheck className="h-4 w-4 text-primary" />
+                  {biometricEnabled ? "Device unlock is enabled on this phone." : "Device unlock is not enabled."}
+                </div>
+                {biometricEnabled ? (
+                  <Button variant="outline" onClick={disableDeviceUnlock} disabled={biometricBusy}>
+                    {biometricBusy ? "Please wait…" : "Remove device unlock"}
+                  </Button>
+                ) : (
+                  <Button onClick={enableDeviceUnlock} disabled={!session || biometricBusy}>
+                    <Fingerprint className="mr-2 h-4 w-4" />
+                    {biometricBusy ? "Setting up…" : "Enable on this phone"}
+                  </Button>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Native device unlock is available in the installed Android or iPhone app. This
+                browser session continues to use your Kalexi password.
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">
-              No fingerprint, face scan or device PIN is collected or stored by Kalexi.
+              Device unlock is local to this phone. It is not a passkey and is not synced to your
+              Kalexi account or iCloud Keychain.
             </p>
           </CardContent>
         </Card>
