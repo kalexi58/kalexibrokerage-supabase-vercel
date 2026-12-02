@@ -1,6 +1,6 @@
 import { DashboardCalendarSummary } from "@/components/DashboardCalendarSummary";
 import { useEffect, useState } from "react";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
@@ -41,12 +41,8 @@ import type { Database } from "@/integrations/supabase/types";
 import { useSession } from "@/hooks/useSession";
 import { formatMoney, titleCase } from "@/lib/records";
 import { allows, greeting, primaryRole, ROLE_LABEL, WORKSPACE_LABEL } from "@/lib/rbac";
-import { isDigitalAgentAccount } from "@/lib/agents.functions";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  beforeLoad: async () => {
-    if (await isDigitalAgentAccount()) throw redirect({ to: "/agent-portal" });
-  },
   head: () => ({
     meta: [
       { title: "Company Performance - Kalexi Brokerage" },
