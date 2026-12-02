@@ -19,6 +19,7 @@ import {
   getMaintenanceHealth,
   getMaintenanceSettings,
   getMaintenanceStatus,
+  getSystemPageErrors,
   getDatabaseStorageUsage,
   getFeatureReleaseSettings,
   saveFeatureRelease,
@@ -133,6 +134,13 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     enabled: admin,
     queryFn: () => getFeatureReleaseSettings({ data: undefined }),
     refetchInterval: admin ? 30_000 : false,
+  });
+  const systemPageErrorsQuery = useQuery({
+    queryKey: ["maintenance-page-errors"],
+    enabled: admin,
+    queryFn: () => getSystemPageErrors({ data: undefined }),
+    refetchInterval: admin ? 30_000 : false,
+    refetchIntervalInBackground: false,
   });
   const routeChecksQuery = useQuery({
     queryKey: ["maintenance-route-checks"],
@@ -600,6 +608,39 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
               ))}
               {!routeChecksQuery.data?.length && routeChecksQuery.isLoading ? <p className="py-4 text-sm text-muted-foreground">Checking page endpoints…</p> : null}
             </div>
+          )}
+        </section>
+
+        <section className="mt-5 rounded-xl border bg-background p-4" aria-label="Recent page errors">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Recent page errors</h2>
+              <p className="mt-1 text-xs text-muted-foreground">Runtime errors caught by the application are recorded here for Super Admin review.</p>
+            </div>
+            <Button size="sm" variant="outline" disabled={systemPageErrorsQuery.isFetching} onClick={() => void systemPageErrorsQuery.refetch()}>
+              {systemPageErrorsQuery.isFetching ? "Refreshing…" : "Refresh errors"}
+            </Button>
+          </div>
+          {systemPageErrorsQuery.isError ? (
+            <p className="mt-3 text-sm text-destructive">Page error history could not be loaded.</p>
+          ) : systemPageErrorsQuery.data?.length ? (
+            <div className="mt-3 space-y-3">
+              {systemPageErrorsQuery.data.map((entry) => {
+                const details = (entry.new_value ?? {}) as Record<string, unknown>;
+                return (
+                  <details key={entry.id} className="rounded-lg border p-3">
+                    <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="font-medium">{entry.entity_id || "Unknown route"}</span>
+                      <span className="text-xs text-muted-foreground">{new Date(entry.created_at).toLocaleString()} · {entry.actor_email || "Authenticated user"}</span>
+                    </summary>
+                    <p className="mt-3 break-words text-sm text-destructive">{String(details.message ?? "No error message was recorded.")}</p>
+                    {typeof details.stack === "string" && details.stack ? <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-[11px] text-muted-foreground">{details.stack}</pre> : null}
+                  </details>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="mt-3 rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">No page runtime errors have been recorded.</p>
           )}
         </section>
 
