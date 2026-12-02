@@ -1120,15 +1120,17 @@ export const getAgentImpact = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     await assertPerm(context.supabase, context.userId, "agents.view");
     const db = context.supabase;
+    // Commission payouts are deliberately not exposed to authenticated users
+    // through direct table grants. Read aggregate inputs with the server-only
+    // service-role client, while keeping all other queries user-scoped.
+    const payoutDb = await admin();
     const [a, c, d, t, r, commissionPayouts, total] = await Promise.all([
       db.from("agents").select("id, agent_code, full_name, status, user_id"),
       db.from("clients").select("id, agent_id, created_at").not("agent_id", "is", null),
       db.from("deals").select("id, client_id, status, stage, value, currency"),
       db.from("transactions").select("client_id, amount, currency, status"),
       db.from("agent_redemptions").select("amount, status, currency"),
-      (db as unknown as AgentCommissionPayoutStatsReader)
-        .from("agent_commission_payouts")
-        .select("amount,currency,status"),
+      payoutDb.from("agent_commission_payouts").select("amount,currency,status"),
       db.from("clients").select("id", { count: "exact", head: true }),
     ]);
     for (const result of [a, c, d, t, r, commissionPayouts, total])
