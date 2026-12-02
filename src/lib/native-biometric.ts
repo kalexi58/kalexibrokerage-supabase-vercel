@@ -1,5 +1,5 @@
 import { isNativePlatform } from "@capacitor/core";
-import { BiometricAuth } from "@aparajita/capacitor-biometric-auth";
+import { AndroidBiometryStrength, BiometricAuth } from "@aparajita/capacitor-biometric-auth";
 import { KeychainAccess, SecureStorage } from "@aparajita/capacitor-secure-storage";
 
 const KEY_PREFIX = "kalexi_auth_";
@@ -37,7 +37,7 @@ async function authenticateDevice(): Promise<void> {
     iosFallbackTitle: "Use device passcode",
     androidTitle: "Unlock Kalexi System",
     androidSubtitle: "Confirm it is you to continue",
-    androidBiometryStrength: 1,
+    androidBiometryStrength: AndroidBiometryStrength.strong,
   });
 }
 
