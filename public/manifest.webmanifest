@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Kalexi Brokerage System",
+  "short_name": "Kalexi",
+  "description": "Kalexi Brokerage Ltd operations and management system.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101b33",
+  "theme_color": "#101b33",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
