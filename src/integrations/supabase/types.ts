@@ -3265,6 +3265,18 @@ export type Database = {
           },
         ];
       };
+      tax_obligation_payments: {
+        Row: { id:string; obligation_id:string; amount:number; paid_on:string; payment_reference:string; recorded_by:string|null; created_at:string; journal_entry_id:string|null; status:string };
+        Insert: { id?:string; obligation_id:string; amount:number; paid_on:string; payment_reference:string; recorded_by?:string|null; created_at?:string; journal_entry_id?:string|null; status?:string };
+        Update: { id?:string; obligation_id?:string; amount?:number; paid_on?:string; payment_reference?:string; recorded_by?:string|null; created_at?:string; journal_entry_id?:string|null; status?:string };
+        Relationships: [];
+      };
+      finance_payment_batch_items: {
+        Row: { id:string; batch_id:string; payroll_item_id:string|null; payee_name:string; payee_reference:string|null; amount:number; currency:string; status:string; provider_reference:string|null; failure_reason:string|null; created_at:string };
+        Insert: { id?:string; batch_id:string; payroll_item_id?:string|null; payee_name:string; payee_reference?:string|null; amount:number; currency:string; status?:string; provider_reference?:string|null; failure_reason?:string|null; created_at?:string };
+        Update: { id?:string; batch_id?:string; payroll_item_id?:string|null; payee_name?:string; payee_reference?:string|null; amount?:number; currency?:string; status?:string; provider_reference?:string|null; failure_reason?:string|null; created_at?:string };
+        Relationships: [];
+      };
       payroll_employee_settings: {
         Row: { id:string; profile_id:string; employee_ref:string; gross_monthly_salary:number; currency:string; tax_residency:string; multiple_employers:boolean; nssf_eligible:boolean; other_monthly_deductions:number; employment_start:string; employment_end:string|null; active:boolean; created_by:string|null; updated_by:string|null; created_at:string; updated_at:string };
         Insert: { id?:string; profile_id:string; employee_ref:string; gross_monthly_salary:number; currency?:string; tax_residency:string; multiple_employers?:boolean; nssf_eligible?:boolean; other_monthly_deductions?:number; employment_start:string; employment_end?:string|null; active?:boolean; created_by?:string|null; updated_by?:string|null; created_at?:string; updated_at?:string };
@@ -3524,6 +3536,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      mark_finance_payment_batch_exported: {
+        Args: { _batch_id:string };
+        Returns: Database["public"]["Tables"]["finance_payment_batches"]["Row"];
+      };
+      record_finance_payment_batch_item_result: {
+        Args: { _item_id:string; _result:string; _provider_reference?:string|null; _failure_reason?:string|null };
+        Returns: Database["public"]["Tables"]["finance_payment_batch_items"]["Row"];
+      };
       finance_management_metrics: {
         Args: { _from?: string | null; _to?: string | null };
         Returns: Json;
