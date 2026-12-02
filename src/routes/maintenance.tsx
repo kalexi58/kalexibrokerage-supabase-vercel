@@ -20,6 +20,8 @@ import {
   getMaintenanceSettings,
   getMaintenanceStatus,
   getDatabaseStorageUsage,
+  getFeatureReleaseSettings,
+  saveFeatureRelease,
   saveMaintenanceSettings,
 } from "@/lib/maintenance.functions";
 import { lookupLoginIdentity, signInWithPhone, type LoginIdentity } from "@/lib/auth.functions";
@@ -99,6 +101,13 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
   const [appVersion, setAppVersion] = useState("1.0.0");
   const [releaseNotes, setReleaseNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [featureKey, setFeatureKey] = useState("");
+  const [featureName, setFeatureName] = useState("");
+  const [featureRoute, setFeatureRoute] = useState("");
+  const [featureDescription, setFeatureDescription] = useState("");
+  const [featureProgress, setFeatureProgress] = useState(0);
+  const [featureStatus, setFeatureStatus] = useState<"under_development" | "ready" | "hidden">("under_development");
+  const [savingFeature, setSavingFeature] = useState(false);
 
   const admin = session.data?.access.isSuperAdmin ?? false;
   const statusQuery = useQuery({
@@ -118,6 +127,12 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     enabled: admin,
     queryFn: () => getMaintenanceHealth({ data: undefined }),
     refetchInterval: admin ? 60_000 : false,
+  });
+  const featureQuery = useQuery({
+    queryKey: ["feature-release-settings"],
+    enabled: admin,
+    queryFn: () => getFeatureReleaseSettings({ data: undefined }),
+    refetchInterval: admin ? 30_000 : false,
   });
   const storageQuery = useQuery({
     queryKey: ["database-storage-usage"],
@@ -214,6 +229,45 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     await supabase.auth.signOut();
     await queryClient.clear();
     window.location.reload();
+  }
+
+  async function publishFeatureUpdate() {
+    setSavingFeature(true);
+    try {
+      await saveFeatureRelease({
+        data: {
+          featureKey: featureKey.trim().toLowerCase(),
+          name: featureName.trim(),
+          routePath: featureRoute.trim(),
+          description: featureDescription.trim() || null,
+          progress: featureProgress,
+          status: featureStatus,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: ["feature-release-settings"] });
+      await queryClient.invalidateQueries({ queryKey: ["public-feature-release-status"] });
+      toast.success("Feature update published. Users will see the latest progress automatically.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not publish the feature update.");
+    } finally {
+      setSavingFeature(false);
+    }
+  }
+
+  function editFeature(feature: {
+    feature_key: string;
+    name: string;
+    route_path: string;
+    description: string | null;
+    progress: number;
+    status: "under_development" | "ready" | "hidden";
+  }) {
+    setFeatureKey(feature.feature_key);
+    setFeatureName(feature.name);
+    setFeatureRoute(feature.route_path);
+    setFeatureDescription(feature.description ?? "");
+    setFeatureProgress(feature.progress);
+    setFeatureStatus(feature.status);
   }
 
   async function save(enabled: boolean) {
@@ -588,6 +642,95 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
             </p>
           </div>
         </div>
+
+        <section className="mt-6 rounded-xl border bg-background p-4">
+          <div className="mb-4">
+            <h2 className="font-semibold">Feature development tracker</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Register a module route, describe what is being built, and publish its progress. Users opening a route marked Under development see a blurred screen with this progress bar. Mark it Ready to remove the overlay.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="feature-name">Feature name</Label>
+              <Input id="feature-name" value={featureName} maxLength={120} onChange={(event) => setFeatureName(event.target.value)} placeholder="e.g. Property analytics" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="feature-key">Feature key</Label>
+              <Input id="feature-key" value={featureKey} maxLength={120} onChange={(event) => setFeatureKey(event.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, "-"))} placeholder="property-analytics" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="feature-route">Module route</Label>
+              <Input id="feature-route" value={featureRoute} maxLength={200} onChange={(event) => setFeatureRoute(event.target.value)} placeholder="/property-analytics" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="feature-status">Feature status</Label>
+              <select id="feature-status" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={featureStatus} onChange={(event) => setFeatureStatus(event.target.value as typeof featureStatus)}>
+                <option value="under_development">Under development</option>
+                <option value="ready">Ready</option>
+                <option value="hidden">Hidden</option>
+              </select>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="feature-description">Message shown to users</Label>
+              <textarea id="feature-description" maxLength={500} rows={2} className="w-full rounded-md border bg-background p-3 text-sm" value={featureDescription} onChange={(event) => setFeatureDescription(event.target.value)} placeholder="This module is being prepared and is not fully available yet." />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="feature-progress">Development progress</Label>
+                <strong className="text-sm tabular-nums">{featureProgress}%</strong>
+              </div>
+              <input id="feature-progress" type="range" min={0} max={100} step={5} className="w-full accent-amber-500" value={featureProgress} onChange={(event) => setFeatureProgress(Number(event.target.value))} />
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button disabled={savingFeature || !featureKey.trim() || !featureName.trim() || !featureRoute.trim()} onClick={() => void publishFeatureUpdate()}>
+              {savingFeature ? "Publishing…" : "Update feature"}
+            </Button>
+            <Button variant="outline" disabled={savingFeature} onClick={() => {
+              setFeatureKey("");
+              setFeatureName("");
+              setFeatureRoute("");
+              setFeatureDescription("");
+              setFeatureProgress(0);
+              setFeatureStatus("under_development");
+            }}>
+              Add another feature
+            </Button>
+          </div>
+          <div className="mt-5 space-y-3">
+            {featureQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading feature progress…</p> : null}
+            {featureQuery.isError ? <p className="text-sm text-destructive">Feature progress could not be loaded. Refresh to retry.</p> : null}
+            {(featureQuery.data ?? []).map((feature: {
+              id: string;
+              feature_key: string;
+              name: string;
+              route_path: string;
+              description: string | null;
+              progress: number;
+              status: "under_development" | "ready" | "hidden";
+            }) => (
+              <div key={feature.id} className="rounded-lg border bg-white p-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium">{feature.name}</p>
+                    <p className="text-xs text-muted-foreground">{feature.route_path} · {feature.status.replaceAll("_", " ")}</p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => editFeature(feature)}>Edit</Button>
+                </div>
+                <div className="mt-3 flex items-center gap-3">
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-amber-500" style={{ width: `${feature.progress}%` }} />
+                  </div>
+                  <span className="w-10 text-right text-xs tabular-nums">{feature.progress}%</span>
+                </div>
+              </div>
+            ))}
+            {!featureQuery.isLoading && !featureQuery.isError && (featureQuery.data ?? []).length === 0 ? (
+              <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No features registered yet. Add one above to start tracking its development.</p>
+            ) : null}
+          </div>
+        </section>
 
         <section className="mt-6 rounded-xl border bg-background p-4">
           <div className="mb-3">
