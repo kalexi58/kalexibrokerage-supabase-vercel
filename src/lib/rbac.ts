@@ -95,7 +95,12 @@ export const PERMISSION_GROUPS: { module: string; label: string; actions: string
   {
     module: "finance",
     label: "Finance & Accounts",
-    actions: ["view", "create", "edit", "approve", "configure", "export"],
+    actions: [
+      "view", "create", "edit", "approve", "configure", "export",
+      "payments.view", "payments.manage", "payments.approve",
+      "payroll.view", "payroll.manage", "payroll.approve",
+      "tax.view", "tax.manage", "reports.view",
+    ],
   },
   { module: "agents", label: "Digital Agents", actions: ["view", "manage"] },
   { module: "forms", label: "Forms", actions: ["view", "create", "edit", "archive"] },
@@ -130,6 +135,15 @@ export const ACTION_LABEL: Record<string, string> = {
   users: "Manage users",
   roles: "Manage roles & permissions",
   settings: "System settings",
+  "payments.view": "View payment register",
+  "payments.manage": "Manage outgoing payments",
+  "payments.approve": "Approve payment batches",
+  "payroll.view": "View payroll",
+  "payroll.manage": "Manage payroll setup and runs",
+  "payroll.approve": "Approve payroll runs",
+  "tax.view": "View tax obligations",
+  "tax.manage": "Manage tax obligations and payments",
+  "reports.view": "View financial performance reports",
 };
 
 export interface AccessState {
