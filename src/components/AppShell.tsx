@@ -1,7 +1,7 @@
 ﻿import HolidayLoginAnnouncement from './HolidayLoginAnnouncement';
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Activity,
   Archive,
@@ -44,6 +44,7 @@ import { KalexiMark } from "@/components/KalexiMark";
 import { Button } from "@/components/ui/button";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { APP_VERSION_DISPLAY } from "@/lib/app-version";
+import { getMaintenanceStatus } from "@/lib/maintenance.functions";
 
 const NAV_ICONS: Record<string, LucideIcon> = {
   "/my-availability": CalendarDays,
@@ -144,7 +145,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { data: session } = useSession();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const systemStatus = useQuery({
+    queryKey: ["maintenance-status"],
+    queryFn: () => getMaintenanceStatus({ data: undefined }),
+    staleTime: 60_000,
+  });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    if (
+      pathname !== "/" &&
+      pathname !== "/maintenance" &&
+      !pathname.startsWith("/client-register/") &&
+      !pathname.startsWith("/verify/")
+    ) {
+      window.localStorage.setItem("kalexi:last-workspace", pathname);
+    }
+  }, [pathname]);
 
   const roles = session?.roles ?? [];
   const groups = navFor(session?.access);
@@ -335,7 +352,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
         <footer className="no-print shrink-0 border-t bg-card px-4 py-2 text-center text-xs text-muted-foreground">
-          {APP_VERSION_DISPLAY}
+          {systemStatus.data?.appVersion ? (
+            <span title={systemStatus.data.releaseNotes ?? undefined}>
+              Kalexi Systems · v{systemStatus.data.appVersion}
+            </span>
+          ) : APP_VERSION_DISPLAY}
         </footer>
       </div>
     </div>

@@ -1,10 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Fingerprint } from "lucide-react";
+import { startAuthentication } from "@simplewebauthn/browser";
 import { supabase } from "@/integrations/supabase/client";
 import { isDigitalAgentAccount } from "@/lib/agents.functions";
+import { beginPasskeySignIn, finishPasskeySignIn } from "@/lib/passkey.functions";
 import {
   lookupLoginIdentity,
   requestPasswordReset,
@@ -14,6 +17,7 @@ import {
 } from "@/lib/auth.functions";
 import { greeting } from "@/lib/rbac";
 import { APP_VERSION_DISPLAY } from "@/lib/app-version";
+import { getMaintenanceStatus } from "@/lib/maintenance.functions";
 import { useRefreshSession } from "@/hooks/useSession";
 import { KalexiMark } from "@/components/KalexiMark";
 import { Button } from "@/components/ui/button";
@@ -52,11 +56,20 @@ type LoginMethod = "email" | "phone";
 function SignInPage() {
   const navigate = useNavigate();
   const refreshSession = useRefreshSession();
+  const releaseQuery = useQuery({
+    queryKey: ["maintenance-status"],
+    queryFn: () => getMaintenanceStatus({ data: undefined }),
+    refetchInterval: 30_000,
+    staleTime: 0,
+    retry: 1,
+  });
   const lookup = useServerFn(lookupLoginIdentity);
   const markSignIn = useServerFn(recordSignIn);
   const phoneSignIn = useServerFn(signInWithPhone);
   const resetPassword = useServerFn(requestPasswordReset);
   const resolveAgentAccount = useServerFn(isDigitalAgentAccount);
+  const beginPasskey = useServerFn(beginPasskeySignIn);
+  const finishPasskey = useServerFn(finishPasskeySignIn);
 
   const [step, setStep] = useState<Step>("email");
   const [loginMethod, setLoginMethod] = useState<LoginMethod>("email");
@@ -121,11 +134,45 @@ function SignInPage() {
   }
 
   async function landingRoute() {
-    const { data: userData, error } = await supabase.auth.getUser();
+    // Read the session already established by sign-in. Calling getUser() here
+    // adds an unnecessary Auth API round-trip and can fail while an old refresh
+    // token is being rotated, even though password sign-in just succeeded.
+    const { data: sessionData, error } = await supabase.auth.getSession();
     if (error) throw error;
-    if (!userData.user) throw new Error("Your signed-in account could not be verified.");
-    return (await resolveAgentAccount()) ? "/agent-portal" : "/dashboard";
+    if (!sessionData.session?.user) {
+      throw new Error("Your sign-in session is missing. Please sign in again.");
+    }
+    try {
+      if (await resolveAgentAccount()) return "/agent-portal";
+    } catch (agentLookupError) {
+      // Agent classification must not block a valid password sign-in.
+      // Server-side Supabase URL validation reports configuration faults separately.
+      console.error("[Kalexi agent workspace lookup failed; using staff workspace]", agentLookupError);
+    }
+    const saved = window.localStorage.getItem("kalexi:last-workspace");
+    if (saved && saved.startsWith("/") && !saved.startsWith("//") &&
+      !["/", "/maintenance", "/reset-password"].includes(saved) &&
+      !saved.startsWith("/client-register/") && !saved.startsWith("/verify/")) {
+      return saved;
+    }
+    return "/dashboard";
   }
+
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
+      if (!active || sessionError || !data.session) return;
+      try {
+        const destination = await landingRoute();
+        if (active) await navigate({ to: destination as never, replace: true });
+      } catch (error) {
+        console.error("[Kalexi saved workspace restore failed]", error);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
 
   async function openWorkspace() {
     try {
@@ -134,7 +181,11 @@ function SignInPage() {
     } catch (workspaceError) {
       console.error("[Kalexi workspace resolution failed]", workspaceError);
       setBusy(false);
-      setError("Sign-in succeeded, but your workspace could not be verified. Please try again.");
+      setError(
+        workspaceError instanceof Error
+          ? `Sign-in succeeded, but workspace verification failed: ${workspaceError.message}`
+          : "Sign-in succeeded, but workspace verification failed. Please sign in again.",
+      );
     }
   }
 
@@ -168,6 +219,36 @@ function SignInPage() {
       console.error("[Kalexi login activity could not be recorded]", error);
     }
     await openWorkspace();
+  }
+
+  async function submitPasskeySignIn() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const options = await beginPasskey();
+      const response = await startAuthentication({ optionsJSON: options });
+      const { tokenHash } = await finishPasskey({ data: { response } });
+      const { error: verifyError } = await supabase.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: "magiclink",
+      });
+      if (verifyError) throw verifyError;
+      try {
+        await markSignIn();
+      } catch (activityError) {
+        console.error("[Kalexi passkey sign-in activity could not be recorded]", activityError);
+      }
+      await openWorkspace();
+    } catch (passkeyError) {
+      console.error("[Kalexi passkey sign-in failed]", passkeyError);
+      setBusy(false);
+      setError(
+        passkeyError instanceof Error
+          ? passkeyError.message
+          : "Passkey sign-in failed. Use your password instead.",
+      );
+    }
   }
 
   async function activate(e: React.FormEvent) {
@@ -321,6 +402,15 @@ function SignInPage() {
                 </Button>
                 <button
                   type="button"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-medium text-navy-foreground transition-colors hover:bg-white/10 disabled:opacity-50"
+                  onClick={() => void submitPasskeySignIn()}
+                  disabled={busy}
+                >
+                  <Fingerprint className="h-4 w-4" aria-hidden="true" />
+                  Sign in with a passkey
+                </button>
+                <button
+                  type="button"
                   className="w-full text-sm text-navy-foreground/75 underline underline-offset-4 hover:text-navy-foreground disabled:opacity-50"
                   onClick={() => void sendPasswordReset()}
                   disabled={busy}
@@ -472,7 +562,7 @@ function SignInPage() {
       <footer className="relative px-5 pb-6 text-center text-xs text-navy-foreground/60">
         <p className="font-medium text-navy-foreground/85">KALEXI BROKERAGE LTD</p>
         <p className="mt-1">Authorised staff and digital agents only</p>
-        <p className="mt-1">{APP_VERSION_DISPLAY}</p>
+        <p className="mt-1">{releaseQuery.data?.appVersion ? `Kalexi Systems · v${releaseQuery.data.appVersion}` : APP_VERSION_DISPLAY}</p>
       </footer>
     </div>
   );

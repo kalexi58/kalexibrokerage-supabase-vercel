@@ -6,6 +6,22 @@ import type { Database } from './types'
 
 
 
+function resolveSupabaseUrl(): string | null {
+  const candidates = [process.env["SUPABASE_URL"], process.env["VITE_SUPABASE_URL"]];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    try {
+      const parsed = new URL(candidate);
+      if ((parsed.protocol === "https:" || parsed.protocol === "http:") && parsed.hostname) {
+        return parsed.origin;
+      }
+    } catch {
+      // Ignore malformed values such as "/" and try the Vite URL fallback.
+    }
+  }
+  return null;
+}
+
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
 }
@@ -33,7 +49,7 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server(
   async ({ next }) => {
     
-    const SUPABASE_URL = process.env['SUPABASE_URL'];
+    const SUPABASE_URL = resolveSupabaseUrl();
     const SUPABASE_PUBLISHABLE_KEY = process.env['SUPABASE_PUBLISHABLE_KEY'];
 
     if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {

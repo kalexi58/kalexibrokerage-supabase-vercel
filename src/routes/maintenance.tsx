@@ -19,6 +19,9 @@ import {
   getMaintenanceHealth,
   getMaintenanceSettings,
   getMaintenanceStatus,
+  getDatabaseStorageUsage,
+  getFeatureReleaseSettings,
+  saveFeatureRelease,
   saveMaintenanceSettings,
 } from "@/lib/maintenance.functions";
 import { lookupLoginIdentity, signInWithPhone, type LoginIdentity } from "@/lib/auth.functions";
@@ -32,6 +35,12 @@ export const Route = createFileRoute("/maintenance")({
   }),
   component: () => <MaintenanceRoute />,
 });
+
+function formatStorageBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "Unavailable";
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 function toLocalDateTime(value: string | null | undefined): string {
   if (!value) return "";
@@ -89,7 +98,16 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
   const [preview, setPreview] = useState(false);
   const [message, setMessage] = useState("");
   const [estimatedCompletionTime, setEstimatedCompletionTime] = useState("");
+  const [appVersion, setAppVersion] = useState("1.0.0");
+  const [releaseNotes, setReleaseNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [featureKey, setFeatureKey] = useState("");
+  const [featureName, setFeatureName] = useState("");
+  const [featureRoute, setFeatureRoute] = useState("");
+  const [featureDescription, setFeatureDescription] = useState("");
+  const [featureProgress, setFeatureProgress] = useState(0);
+  const [featureStatus, setFeatureStatus] = useState<"under_development" | "ready" | "hidden">("under_development");
+  const [savingFeature, setSavingFeature] = useState(false);
 
   const admin = session.data?.access.isSuperAdmin ?? false;
   const statusQuery = useQuery({
@@ -110,6 +128,19 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     queryFn: () => getMaintenanceHealth({ data: undefined }),
     refetchInterval: admin ? 60_000 : false,
   });
+  const featureQuery = useQuery({
+    queryKey: ["feature-release-settings"],
+    enabled: admin,
+    queryFn: () => getFeatureReleaseSettings({ data: undefined }),
+    refetchInterval: admin ? 30_000 : false,
+  });
+  const storageQuery = useQuery({
+    queryKey: ["database-storage-usage"],
+    enabled: admin,
+    queryFn: () => getDatabaseStorageUsage({ data: undefined }),
+    refetchInterval: admin ? 30_000 : false,
+    refetchIntervalInBackground: false,
+  });
   const activityMessage = signingIn
     ? "Verifying sign-in details…"
     : saving
@@ -127,6 +158,8 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     if (!settings) return;
     setMessage(settings.maintenance_message ?? "");
     setEstimatedCompletionTime(toLocalDateTime(settings.estimated_completion_time));
+    setAppVersion(settings.appVersion ?? "1.0.0");
+    setReleaseNotes(settings.releaseNotes ?? "");
   }, [settingsQuery.data]);
 
   useEffect(() => {
@@ -198,6 +231,45 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     window.location.reload();
   }
 
+  async function publishFeatureUpdate() {
+    setSavingFeature(true);
+    try {
+      await saveFeatureRelease({
+        data: {
+          featureKey: featureKey.trim().toLowerCase(),
+          name: featureName.trim(),
+          routePath: featureRoute.trim(),
+          description: featureDescription.trim() || null,
+          progress: featureProgress,
+          status: featureStatus,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: ["feature-release-settings"] });
+      await queryClient.invalidateQueries({ queryKey: ["public-feature-release-status"] });
+      toast.success("Feature update published. Users will see the latest progress automatically.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not publish the feature update.");
+    } finally {
+      setSavingFeature(false);
+    }
+  }
+
+  function editFeature(feature: {
+    feature_key: string;
+    name: string;
+    route_path: string;
+    description: string | null;
+    progress: number;
+    status: "under_development" | "ready" | "hidden";
+  }) {
+    setFeatureKey(feature.feature_key);
+    setFeatureName(feature.name);
+    setFeatureRoute(feature.route_path);
+    setFeatureDescription(feature.description ?? "");
+    setFeatureProgress(feature.progress);
+    setFeatureStatus(feature.status);
+  }
+
   async function save(enabled: boolean) {
     const currentEnabled = settingsQuery.data?.maintenance_enabled ?? false;
     if (
@@ -220,6 +292,8 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
           estimatedCompletionTime: estimatedCompletionTime
             ? new Date(estimatedCompletionTime).toISOString()
             : null,
+          appVersion: appVersion.trim(),
+          releaseNotes: releaseNotes.trim() || null,
         },
       });
       queryClient.setQueryData(["maintenance-settings"], (current: typeof settingsQuery.data) =>
@@ -227,9 +301,10 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
       );
       await queryClient.invalidateQueries({ queryKey: ["maintenance-status"] });
       await queryClient.invalidateQueries({ queryKey: ["maintenance-settings"] });
+      await queryClient.invalidateQueries({ queryKey: ["maintenance-health"] });
       toast.success(
         enabled === currentEnabled
-          ? "Maintenance announcement and estimate saved."
+          ? "Maintenance settings and release version saved."
           : enabled
             ? "Maintenance mode enabled."
             : "Maintenance mode disabled.",
@@ -475,12 +550,67 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
             </p>
           ) : null}
         </section>
-        <p className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-muted-foreground">
-          Only application/database reachability and database response time are currently
-          measured. Storage consumption, query-error rates, Vercel deployments, traffic analytics,
-          CPU, and RAM are unavailable from the configured integrations; they are not zero-valued
-          measurements.
-        </p>
+        <section className="mt-4 rounded-xl border bg-background p-4" aria-label="Live database storage">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Live database storage</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Actual PostgreSQL database size against the current Free plan database quota of 500 MB.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={storageQuery.isFetching}
+              onClick={() => void storageQuery.refetch()}
+            >
+              {storageQuery.isFetching ? "Refreshing…" : "Refresh now"}
+            </Button>
+          </div>
+          {storageQuery.data ? (
+            <>
+              <div className="mt-4 flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="text-3xl font-semibold tabular-nums">
+                    {formatStorageBytes(Number(storageQuery.data.used_bytes))}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    of {formatStorageBytes(Number(storageQuery.data.quota_bytes))} database quota used
+                  </p>
+                </div>
+                <p className="text-2xl font-semibold tabular-nums">
+                  {Number(storageQuery.data.used_percent).toFixed(2)}%
+                </p>
+              </div>
+              <div
+                className="mt-3 h-3 overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-label="Database storage used"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Number(storageQuery.data.used_percent)}
+              >
+                <div
+                  className={`h-full rounded-full transition-all ${Number(storageQuery.data.used_percent) >= 90 ? "bg-destructive" : Number(storageQuery.data.used_percent) >= 75 ? "bg-amber-500" : "bg-emerald-600"}`}
+                  style={{ width: `${Math.min(100, Math.max(0, Number(storageQuery.data.used_percent)))}%` }}
+                />
+              </div>
+              <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+                <span>{formatStorageBytes(Number(storageQuery.data.remaining_bytes))} remaining</span>
+                <span>Measured {new Date(storageQuery.data.measured_at).toLocaleString()}</span>
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Refreshes every 30 seconds while this page is open. This measures live PostgreSQL database size, not the separate physical disk/WAL allocation shown in Supabase reports.
+              </p>
+            </>
+          ) : (
+            <p className="mt-4 text-sm text-muted-foreground">
+              {storageQuery.isError
+                ? "Live database storage could not be read. Refresh to retry."
+                : "Measuring database storage…"}
+            </p>
+          )}
+        </section>
 
         <div className="mt-6 grid gap-5">
           <div className="space-y-1.5">
@@ -513,6 +643,134 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
           </div>
         </div>
 
+        <section className="mt-6 rounded-xl border bg-background p-4">
+          <div className="mb-4">
+            <h2 className="font-semibold">Feature development tracker</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Register a module route, describe what is being built, and publish its progress. Users opening a route marked Under development see a blurred screen with this progress bar. Mark it Ready to remove the overlay.
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="feature-name">Feature name</Label>
+              <Input id="feature-name" value={featureName} maxLength={120} onChange={(event) => {
+                const nextName = event.target.value;
+                const slug = nextName.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+                const previousSlug = featureName.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+                setFeatureName(nextName);
+                if (!featureKey || featureKey === previousSlug) setFeatureKey(slug);
+              }} placeholder="e.g. Property analytics" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="feature-key">Feature key</Label>
+              <Input id="feature-key" value={featureKey} maxLength={120} onChange={(event) => setFeatureKey(event.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, "-"))} placeholder="property-analytics" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="feature-route">Module route</Label>
+              <Input id="feature-route" value={featureRoute} maxLength={200} onChange={(event) => setFeatureRoute(event.target.value)} placeholder="/property-analytics" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="feature-status">Feature status</Label>
+              <select id="feature-status" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={featureStatus} onChange={(event) => setFeatureStatus(event.target.value as typeof featureStatus)}>
+                <option value="under_development">Under development</option>
+                <option value="ready">Ready</option>
+                <option value="hidden">Hidden</option>
+              </select>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="feature-description">Message shown to users</Label>
+              <textarea id="feature-description" maxLength={500} rows={2} className="w-full rounded-md border bg-background p-3 text-sm" value={featureDescription} onChange={(event) => setFeatureDescription(event.target.value)} placeholder="This module is being prepared and is not fully available yet." />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="feature-progress">Development progress</Label>
+                <strong className="text-sm tabular-nums">{featureProgress}%</strong>
+              </div>
+              <input id="feature-progress" type="range" min={0} max={100} step={5} className="w-full accent-amber-500" value={featureProgress} onChange={(event) => setFeatureProgress(Number(event.target.value))} />
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button disabled={savingFeature || !featureKey.trim() || !featureName.trim() || !featureRoute.trim()} onClick={() => void publishFeatureUpdate()}>
+              {savingFeature ? "Updating…" : "Update"}
+            </Button>
+            <Button variant="outline" disabled={savingFeature} onClick={() => {
+              setFeatureKey("");
+              setFeatureName("");
+              setFeatureRoute("");
+              setFeatureDescription("");
+              setFeatureProgress(0);
+              setFeatureStatus("under_development");
+            }}>
+              Add another feature
+            </Button>
+          </div>
+          <div className="mt-5 space-y-3">
+            {featureQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading feature progress…</p> : null}
+            {featureQuery.isError ? <p className="text-sm text-destructive">Feature progress could not be loaded. Refresh to retry.</p> : null}
+            {(featureQuery.data ?? []).map((feature: {
+              id: string;
+              feature_key: string;
+              name: string;
+              route_path: string;
+              description: string | null;
+              progress: number;
+              status: "under_development" | "ready" | "hidden";
+            }) => (
+              <div key={feature.id} className="rounded-lg border bg-white p-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium">{feature.name}</p>
+                    <p className="text-xs text-muted-foreground">{feature.route_path} · {feature.status.replaceAll("_", " ")}</p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => editFeature(feature)}>Edit</Button>
+                </div>
+                <div className="mt-3 flex items-center gap-3">
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-amber-500" style={{ width: `${feature.progress}%` }} />
+                  </div>
+                  <span className="w-10 text-right text-xs tabular-nums">{feature.progress}%</span>
+                </div>
+              </div>
+            ))}
+            {!featureQuery.isLoading && !featureQuery.isError && (featureQuery.data ?? []).length === 0 ? (
+              <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No features registered yet. Add one above to start tracking its development.</p>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="mt-6 rounded-xl border bg-background p-4">
+          <div className="mb-3">
+            <h2 className="font-semibold">System release information</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Update the version label and release notes displayed inside Kalexi. This does not deploy new code; publish a deployment separately.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="app-version">Displayed system version</Label>
+              <Input
+                id="app-version"
+                value={appVersion}
+                maxLength={32}
+                onChange={(event) => setAppVersion(event.target.value)}
+                placeholder="e.g. 1.2.0"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="release-notes">Release notes (optional)</Label>
+              <textarea
+                id="release-notes"
+                maxLength={2000}
+                rows={3}
+                className="w-full rounded-md border bg-background p-3 text-sm"
+                value={releaseNotes}
+                onChange={(event) => setReleaseNotes(event.target.value)}
+                placeholder="What changed in this release?"
+              />
+            </div>
+          </div>
+        </section>
+
         <div className="mt-6 flex flex-wrap gap-2">
           {settings?.maintenance_enabled ? (
             <Button
@@ -535,7 +793,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
             disabled={saving || settingsQuery.isLoading || settingsQuery.isError || !settings}
             onClick={() => void save(settings?.maintenance_enabled ?? false)}
           >
-            {saving ? "Saving…" : "Save announcement & estimate"}
+            {saving ? "Saving…" : "Update release information"}
           </Button>
           <Button variant="outline" onClick={() => setPreview(true)}>
             Preview maintenance page

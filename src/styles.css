@@ -368,3 +368,42 @@ html.dark[data-interface-accent="gold"] {
     width: 100% !important;
   }
 }
+
+
+/* Staff ID card: isolate the card when the user chooses Download / print. */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .employee-id-card,
+  .employee-id-card * {
+    visibility: visible !important;
+  }
+
+  .employee-id-card {
+    position: fixed !important;
+    left: 12mm !important;
+    top: 12mm !important;
+    width: 85.6mm !important;
+    height: 53.98mm !important;
+    min-height: 53.98mm !important;
+    max-width: none !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    border: 1px solid #334155 !important;
+    border-radius: 3mm !important;
+    box-shadow: none !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  .employee-id-actions {
+    display: none !important;
+  }
+
+  @page {
+    size: A4;
+    margin: 0;
+  }
+}

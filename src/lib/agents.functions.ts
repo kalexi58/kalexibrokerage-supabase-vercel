@@ -174,19 +174,45 @@ export const isDigitalAgentAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = await admin();
-    const [{ data: agent, error: agentError }, { data: application, error: applicationError }] =
-      await Promise.all([
-        db.from("agents").select("id").eq("user_id", context.userId).limit(1).maybeSingle(),
-        db
-          .from("agent_applications")
-          .select("id")
-          .eq("user_id", context.userId)
-          .limit(1)
-          .maybeSingle(),
-      ]);
-    if (agentError || applicationError)
-      throw new Error("Could not determine the correct workspace for this account.");
-    return !!agent || !!application;
+
+    // Query the two possible agent links independently. This isolates which
+    // lookup failed instead of masking both failures behind one generic error.
+    const { data: agent, error: agentError } = await db
+      .from("agents")
+      .select("id")
+      .eq("user_id", context.userId)
+      .limit(1)
+      .maybeSingle();
+
+    if (agentError) {
+      console.error("[Kalexi workspace lookup: agents table]", {
+        code: agentError.code,
+        message: agentError.message,
+        details: agentError.details,
+        hint: agentError.hint,
+      });
+      throw new Error("Could not verify your agent account link. Contact the system administrator.");
+    }
+    if (agent) return true;
+
+    const { data: application, error: applicationError } = await db
+      .from("agent_applications")
+      .select("id")
+      .eq("user_id", context.userId)
+      .limit(1)
+      .maybeSingle();
+
+    if (applicationError) {
+      console.error("[Kalexi workspace lookup: agent applications table]", {
+        code: applicationError.code,
+        message: applicationError.message,
+        details: applicationError.details,
+        hint: applicationError.hint,
+      });
+      throw new Error("Could not verify your agent application link. Contact the system administrator.");
+    }
+
+    return !!application;
   });
 
 export const canViewCompanyCalendar = createServerFn({ method: "POST" })
@@ -1106,29 +1132,22 @@ export const redeemAgentTokens = createServerFn({ method: "POST" })
     return { amount: data.tokens * 1000, tokens: data.tokens };
   });
 
-type AgentCommissionPayoutStatsReader = {
-  from: (table: "agent_commission_payouts") => {
-    select: (columns: "amount,currency,status") => PromiseLike<{
-      data: { amount: number; currency: string; status: string }[] | null;
-      error: { message: string } | null;
-    }>;
-  };
-};
-
 export const getAgentImpact = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertPerm(context.supabase, context.userId, "agents.view");
     const db = context.supabase;
+    // Commission payouts are deliberately not exposed to authenticated users
+    // through direct table grants. Read aggregate inputs with the server-only
+    // service-role client, while keeping all other queries user-scoped.
+    const payoutDb = await admin();
     const [a, c, d, t, r, commissionPayouts, total] = await Promise.all([
       db.from("agents").select("id, agent_code, full_name, status, user_id"),
       db.from("clients").select("id, agent_id, created_at").not("agent_id", "is", null),
       db.from("deals").select("id, client_id, status, stage, value, currency"),
       db.from("transactions").select("client_id, amount, currency, status"),
       db.from("agent_redemptions").select("amount, status, currency"),
-      (db as unknown as AgentCommissionPayoutStatsReader)
-        .from("agent_commission_payouts")
-        .select("amount,currency,status"),
+      payoutDb.from("agent_commission_payouts").select("amount,currency,status"),
       db.from("clients").select("id", { count: "exact", head: true }),
     ]);
     for (const result of [a, c, d, t, r, commissionPayouts, total])
