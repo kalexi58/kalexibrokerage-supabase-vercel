@@ -204,7 +204,7 @@ function FinanceOperationsPage() {
     queryKey: ["payroll-eligible-staff"],
     enabled: canPayrollView || canPayrollManage,
     queryFn: async () => {
-      const { data, error } = await supabase.from("profiles").select("id,full_name,status").eq("status","active").order("full_name");
+      const { data, error } = await supabase.rpc("get_payroll_eligible_profiles");
       if (error) throw error;
       return data ?? [];
     },
@@ -591,7 +591,7 @@ function FinanceOperationsPage() {
         <TabsContent value="payroll" className="space-y-4">
           {canPayrollManage ? <Card><CardContent className="grid gap-3 p-5 md:grid-cols-2">
             <div className="md:col-span-2"><h2 className="font-semibold">Add employee to payroll</h2><p className="text-xs text-muted-foreground">Payroll is for employee profiles, not agent directory records. Confirm residency and NSSF eligibility before setup.</p></div>
-            <Field label="Employee"><Select value={payrollEmployee.profileId} onValueChange={(v) => setPayrollEmployee((p) => ({...p,profileId:v}))}><SelectTrigger><SelectValue placeholder="Select employee" /></SelectTrigger><SelectContent>{(staffProfiles.data ?? []).filter((p) => !(payrollSettings.data ?? []).some((s) => s.profile_id===p.id)).map((p) => <SelectItem key={p.id} value={p.id}>{p.full_name}</SelectItem>)}</SelectContent></Select></Field>
+            <Field label="Employee"><Select value={payrollEmployee.profileId} onValueChange={(v) => setPayrollEmployee((p) => ({...p,profileId:v}))}><SelectTrigger><SelectValue placeholder="Select employee" /></SelectTrigger><SelectContent>{(staffProfiles.data ?? []) .filter((p) => !(payrollSettings.data ?? []).some((s) => s.profile_id===p.profile_id)).map((p) => <SelectItem key={p.id} value={p.profile_id}>{p.full_name}</SelectItem>)}</SelectContent></Select></Field>
             <Field label="Employee reference"><Input value={payrollEmployee.employeeRef} onChange={(e) => setPayrollEmployee((p) => ({...p,employeeRef:e.target.value}))} /></Field>
             <Field label="Gross monthly salary (UGX)"><Input type="number" min="0" step="0.01" value={payrollEmployee.gross} onChange={(e) => setPayrollEmployee((p) => ({...p,gross:e.target.value}))} /></Field>
             <Field label="Tax residency"><Select value={payrollEmployee.residency} onValueChange={(v) => setPayrollEmployee((p) => ({...p,residency:v}))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="resident">Ugandan resident</SelectItem><SelectItem value="non_resident">Non-resident</SelectItem></SelectContent></Select></Field>
@@ -602,7 +602,7 @@ function FinanceOperationsPage() {
           </CardContent></Card> : <Notice text="Payroll setup is restricted to Finance payroll managers." />}
           <Card><CardContent className="p-5">
             <h2 className="mb-3 font-semibold">Payroll employees</h2>
-            {(payrollSettings.data ?? []).length === 0 ? <Notice text="No employees have been configured for payroll yet." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Employee</th><th className="p-2">Ref</th><th className="p-2">Gross salary</th><th className="p-2">Residency</th><th className="p-2">NSSF</th><th className="p-2">Status</th></tr></thead><tbody>{(payrollSettings.data ?? []).map((e) => <tr key={e.id} className="border-b"><td className="p-2">{(staffProfiles.data ?? []).find((p) => p.id === e.profile_id)?.full_name ?? e.employee_ref}</td><td className="p-2">{e.employee_ref}</td><td className="p-2">{formatMoney(Number(e.gross_monthly_salary),e.currency)}</td><td className="p-2">{e.tax_residency}</td><td className="p-2">{e.nssf_eligible ? "Eligible" : "Not eligible"}</td><td className="p-2"><StatusPill status={e.active ? "active" : "inactive"} /></td></tr>)}</tbody></table></div>}
+            {(payrollSettings.data ?? []).length === 0 ? <Notice text="No employees have been configured for payroll yet." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Employee</th><th className="p-2">Ref</th><th className="p-2">Gross salary</th><th className="p-2">Residency</th><th className="p-2">NSSF</th><th className="p-2">Status</th></tr></thead><tbody>{(payrollSettings.data ?? []).map((e) => <tr key={e.id} className="border-b"><td className="p-2">{(staffProfiles.data ?? []).find((p) => p.profile_id === e.profile_id)?.full_name ?? e.employee_ref}</td><td className="p-2">{e.employee_ref}</td><td className="p-2">{formatMoney(Number(e.gross_monthly_salary),e.currency)}</td><td className="p-2">{e.tax_residency}</td><td className="p-2">{e.nssf_eligible ? "Eligible" : "Not eligible"}</td><td className="p-2"><StatusPill status={e.active ? "active" : "inactive"} /></td></tr>)}</tbody></table></div>}
           </CardContent></Card>
           {canPayrollManage ? <Card><CardContent className="flex flex-wrap items-end gap-3 p-5"><Field label="Payroll month"><Input type="date" value={payrollPeriod} onChange={(e) => {
               const monthStart = e.target.value.slice(0,7)+"-01";
