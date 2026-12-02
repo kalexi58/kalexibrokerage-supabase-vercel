@@ -3,11 +3,9 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Eye, EyeOff, Fingerprint } from "lucide-react";
-import { startAuthentication } from "@simplewebauthn/browser";
+import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isDigitalAgentAccount } from "@/lib/agents.functions";
-import { beginPasskeySignIn, finishPasskeySignIn } from "@/lib/passkey.functions";
 import {
   lookupLoginIdentity,
   requestPasswordReset,
@@ -65,8 +63,6 @@ function SignInPage() {
   const phoneSignIn = useServerFn(signInWithPhone);
   const resetPassword = useServerFn(requestPasswordReset);
   const resolveAgentAccount = useServerFn(isDigitalAgentAccount);
-  const beginPasskey = useServerFn(beginPasskeySignIn);
-  const finishPasskey = useServerFn(finishPasskeySignIn);
 
   const [step, setStep] = useState<Step>("email");
   const [loginMethod, setLoginMethod] = useState<LoginMethod>("email");
@@ -219,33 +215,6 @@ function SignInPage() {
     await openWorkspace();
   }
 
-  async function submitPasskeySignIn() {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const options = await beginPasskey();
-      const response = await startAuthentication({ optionsJSON: options });
-      const { tokenHash } = await finishPasskey({ data: { response } });
-      const { error: verifyError } = await supabase.auth.verifyOtp({
-        token_hash: tokenHash,
-        type: "magiclink",
-      });
-      if (verifyError) throw verifyError;
-      void markSignIn().catch((activityError) => {
-        console.error("[Kalexi passkey sign-in activity could not be recorded]", activityError);
-      });
-      await openWorkspace();
-    } catch (passkeyError) {
-      console.error("[Kalexi passkey sign-in failed]", passkeyError);
-      setBusy(false);
-      setError(
-        passkeyError instanceof Error
-          ? passkeyError.message
-          : "Passkey sign-in failed. Use your password instead.",
-      );
-    }
-  }
 
   async function activate(e: React.FormEvent) {
     e.preventDefault();
@@ -394,15 +363,6 @@ function SignInPage() {
                 >
                   {busy ? "Checking…" : "Continue"}
                 </Button>
-                <button
-                  type="button"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-medium text-navy-foreground transition-colors hover:bg-white/10 disabled:opacity-50"
-                  onClick={() => void submitPasskeySignIn()}
-                  disabled={busy}
-                >
-                  <Fingerprint className="h-4 w-4" aria-hidden="true" />
-                  Sign in with a passkey
-                </button>
                 <button
                   type="button"
                   className="w-full text-sm text-navy-foreground/75 underline underline-offset-4 hover:text-navy-foreground disabled:opacity-50"
