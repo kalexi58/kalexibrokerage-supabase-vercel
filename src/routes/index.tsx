@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Eye, EyeOff, Fingerprint } from "lucide-react";
@@ -16,6 +17,7 @@ import {
 } from "@/lib/auth.functions";
 import { greeting } from "@/lib/rbac";
 import { APP_VERSION_DISPLAY } from "@/lib/app-version";
+import { getMaintenanceStatus } from "@/lib/maintenance.functions";
 import { useRefreshSession } from "@/hooks/useSession";
 import { KalexiMark } from "@/components/KalexiMark";
 import { Button } from "@/components/ui/button";
@@ -54,6 +56,13 @@ type LoginMethod = "email" | "phone";
 function SignInPage() {
   const navigate = useNavigate();
   const refreshSession = useRefreshSession();
+  const releaseQuery = useQuery({
+    queryKey: ["maintenance-status"],
+    queryFn: () => getMaintenanceStatus({ data: undefined }),
+    refetchInterval: 30_000,
+    staleTime: 0,
+    retry: 1,
+  });
   const lookup = useServerFn(lookupLoginIdentity);
   const markSignIn = useServerFn(recordSignIn);
   const phoneSignIn = useServerFn(signInWithPhone);
@@ -128,8 +137,31 @@ function SignInPage() {
     const { data: userData, error } = await supabase.auth.getUser();
     if (error) throw error;
     if (!userData.user) throw new Error("Your signed-in account could not be verified.");
-    return (await resolveAgentAccount()) ? "/agent-portal" : "/dashboard";
+    if (await resolveAgentAccount()) return "/agent-portal";
+    const saved = window.localStorage.getItem("kalexi:last-workspace");
+    if (saved && saved.startsWith("/") && !saved.startsWith("//") &&
+      !["/", "/maintenance", "/reset-password"].includes(saved) &&
+      !saved.startsWith("/client-register/") && !saved.startsWith("/verify/")) {
+      return saved;
+    }
+    return "/dashboard";
   }
+
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
+      if (!active || sessionError || !data.session) return;
+      try {
+        const destination = await landingRoute();
+        if (active) await navigate({ to: destination as never, replace: true });
+      } catch (error) {
+        console.error("[Kalexi saved workspace restore failed]", error);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
 
   async function openWorkspace() {
     try {
@@ -515,7 +547,7 @@ function SignInPage() {
       <footer className="relative px-5 pb-6 text-center text-xs text-navy-foreground/60">
         <p className="font-medium text-navy-foreground/85">KALEXI BROKERAGE LTD</p>
         <p className="mt-1">Authorised staff and digital agents only</p>
-        <p className="mt-1">{APP_VERSION_DISPLAY}</p>
+        <p className="mt-1">{releaseQuery.data?.appVersion ? `Kalexi Systems · v${releaseQuery.data.appVersion}` : APP_VERSION_DISPLAY}</p>
       </footer>
     </div>
   );
