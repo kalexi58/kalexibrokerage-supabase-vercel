@@ -245,7 +245,13 @@ export const getDatabaseStorageUsage = createServerFn({ method: "GET" })
 const featureReleaseInput = z.object({
   featureKey: z.string().trim().min(2).max(120).regex(/^[a-z0-9]+([_-][a-z0-9]+)*$/),
   name: z.string().trim().min(2).max(120),
-  routePath: z.string().trim().min(2).max(200).regex(/^\/(?!\/)[a-zA-Z0-9_\-/]+$/),
+  routePath: z.string().trim().min(2).max(200)
+    .regex(/^\/(?!\/)[a-zA-Z0-9_\-/]+$/)
+    .refine(
+      (path) => !["/maintenance", "/admin"].includes(path) &&
+        !path.startsWith("/maintenance/") && !path.startsWith("/admin/"),
+      "Choose a normal module route, not an administration route.",
+    ),
   description: z.string().trim().max(500).nullish(),
   status: z.enum(["under_development", "ready", "hidden"]),
   progress: z.number().int().min(0).max(100),
