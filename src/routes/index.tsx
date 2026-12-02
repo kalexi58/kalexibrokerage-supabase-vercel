@@ -189,7 +189,7 @@ function SignInPage() {
   }
 
   // Do not silently redirect an existing session into the workspace.
-  // Users must deliberately submit credentials or choose their passkey.
+  // Users must deliberately submit credentials or choose a configured device unlock method.
 
 
 
