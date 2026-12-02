@@ -55,7 +55,7 @@ function createSupabaseClient() {
 
   if (typeof window !== "undefined") {
     client.auth.onAuthStateChange((event, session) => {
-      if (event === "TOKEN_REFRESHED" && session?.refresh_token) {
+      if ((event === "TOKEN_REFRESHED" || event === "SIGNED_IN") && session?.refresh_token) {
         void import("@/lib/native-biometric").then(({ syncNativeRefreshToken }) =>
           syncNativeRefreshToken(session.refresh_token),
         );
