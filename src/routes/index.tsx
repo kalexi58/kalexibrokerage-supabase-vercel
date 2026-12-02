@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Fingerprint } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isDigitalAgentAccount } from "@/lib/agents.functions";
 import {
@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SignInBackdrop } from "@/components/SignInBackdrop";
 import { OperationProgress } from "@/components/LoadingStates";
+import { isNativeBiometricUnlockEnabled, unlockWithNativeBiometrics } from "@/lib/native-biometric";
 
 const BOOTSTRAP_EMAIL = "kalemireabdul09@gmail.com";
 
@@ -73,6 +74,33 @@ function SignInPage() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void isNativeBiometricUnlockEnabled().then((enabled) => {
+      if (active) setBiometricEnabled(enabled);
+    }).catch((statusError: unknown) => {
+      console.error("[Kalexi biometric availability check failed]", statusError);
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function unlockDevice() {
+    setError(null);
+    setBusy(true);
+    try {
+      const refreshToken = await unlockWithNativeBiometrics();
+      const { error: refreshError } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
+      if (refreshError) throw refreshError;
+      void markSignIn().catch((auditError) => console.error("[Kalexi login activity failed]", auditError));
+      await openWorkspace();
+    } catch (unlockError) {
+      console.error("[Kalexi device unlock failed]", unlockError);
+      setBusy(false);
+      setError(unlockError instanceof Error ? unlockError.message : "Device unlock failed. Use your password.");
+    }
+  }
 
   async function sendPasswordReset() {
     setError(null);
@@ -372,6 +400,12 @@ function SignInPage() {
                   Forgot your password?
                 </button>
               </form>
+              {biometricEnabled ? (
+                <Button type="button" variant="outline" className="mt-3 w-full" onClick={unlockDevice} disabled={busy}>
+                  <Fingerprint className="mr-2 h-4 w-4" />
+                  {busy ? "Verifying device…" : "Unlock with Face ID / fingerprint"}
+                </Button>
+              ) : null}
             )}
 
             {step === "password" && (
