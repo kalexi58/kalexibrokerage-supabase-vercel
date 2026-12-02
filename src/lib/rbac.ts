@@ -250,6 +250,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/finance/approvals", label: "Approvals", permission: "finance.view" },
       { to: "/finance/ledger", label: "General Ledger", permission: "finance.view" },
       { to: "/finance/receipts", label: "Receipts", permission: "finance.view" },
+      { to: "/finance/operations", label: "Finance Operations", permission: "finance.view" },
     ],
   },
   {
