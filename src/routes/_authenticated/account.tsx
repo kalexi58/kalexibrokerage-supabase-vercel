@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Fingerprint } from "lucide-react";
+import { Download, Fingerprint } from "lucide-react";
 import { startRegistration } from "@simplewebauthn/browser";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -256,6 +256,53 @@ function AccountPage() {
             </dl>
           </CardContent>
         </Card>
+
+        {session && p ? (
+          <Card className="shadow-[var(--shadow-panel)]">
+            <CardContent className="space-y-4 p-6">
+              <div className="employee-id-card mx-auto flex min-h-[210px] max-w-md overflow-hidden rounded-xl border border-slate-300 bg-white text-slate-900 shadow-sm">
+                <div className="flex w-full flex-col">
+                  <div className="flex items-center justify-between bg-slate-950 px-4 py-3 text-white">
+                    <div>
+                      <p className="text-xs font-bold tracking-[0.18em]">KALEXI</p>
+                      <p className="text-[9px] tracking-[0.12em] text-slate-300">BROKERAGE LTD · STAFF ID</p>
+                    </div>
+                    <span className="rounded border border-white/30 px-2 py-1 text-[9px] font-semibold">OFFICIAL</span>
+                  </div>
+                  <div className="flex flex-1 items-center gap-4 p-4">
+                    {p.photo_url ? (
+                      <img src={p.photo_url} alt="" className="h-24 w-20 rounded-md border object-cover" />
+                    ) : (
+                      <div className="grid h-24 w-20 shrink-0 place-items-center rounded-md bg-slate-100 text-2xl font-semibold text-slate-500">
+                        {(p.full_name ?? "K").slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0 space-y-1">
+                      <p className="break-words text-base font-bold">{p.full_name ?? "Kalexi Staff"}</p>
+                      <p className="text-xs text-slate-600">{p.job_title ?? "Staff Member"}</p>
+                      <p className="text-xs text-slate-600">{p.department ?? "Kalexi Brokerage"}</p>
+                      <p className="break-all text-[10px] text-slate-500">{p.email ?? session.email ?? ""}</p>
+                      <p className="pt-1 text-xs font-bold tracking-wide">
+                        KBL-EMP-{session.userId.replaceAll("-", "").slice(0, 8).toUpperCase()}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between border-t px-4 py-2 text-[9px] text-slate-500">
+                    <span>Property · Brokerage · Operations</span>
+                    <span>Authorized personnel</span>
+                  </div>
+                </div>
+              </div>
+              <div className="employee-id-actions flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-muted-foreground">Use the print dialog and select “Save as PDF” to download your ID card.</p>
+                <Button variant="outline" onClick={() => window.print()}>
+                  <Download className="mr-2 h-4 w-4" />
+                  Download / print ID
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ) : null}
 
         <Card className="shadow-[var(--shadow-panel)]">
           <CardContent className="space-y-4 p-6">
