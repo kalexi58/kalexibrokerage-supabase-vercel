@@ -309,7 +309,7 @@ function AccountPage() {
             <div>
               <p className="label-caps">Passkey sign-in</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Use your device fingerprint, face recognition, or screen lock instead of typing a password.
+                Register this device's secure passkey. Your phone or computer will use its supported method, such as Face ID, fingerprint, Windows Hello, or the device PIN/passcode.
               </p>
             </div>
             {passkeyState.error ? (
@@ -325,7 +325,7 @@ function AccountPage() {
               disabled={passkeyBusy || passkeyState.isLoading || !session}
             >
               <Fingerprint className="mr-2 h-4 w-4" aria-hidden="true" />
-              {passkeyBusy ? "Registering…" : "Add a passkey on this device"}
+              {passkeyBusy ? "Registering…" : "Set up device biometrics / passcode"}
             </Button>
           </CardContent>
         </Card>
