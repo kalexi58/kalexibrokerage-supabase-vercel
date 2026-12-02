@@ -1106,15 +1106,6 @@ export const redeemAgentTokens = createServerFn({ method: "POST" })
     return { amount: data.tokens * 1000, tokens: data.tokens };
   });
 
-type AgentCommissionPayoutStatsReader = {
-  from: (table: "agent_commission_payouts") => {
-    select: (columns: "amount,currency,status") => PromiseLike<{
-      data: { amount: number; currency: string; status: string }[] | null;
-      error: { message: string } | null;
-    }>;
-  };
-};
-
 export const getAgentImpact = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
