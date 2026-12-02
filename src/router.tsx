@@ -14,8 +14,9 @@ export const getRouter = () => {
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
     defaultNotFoundComponent: () => (
-      <main className="flex min-h-svh items-center justify-center bg-background px-5 py-10">
-        <section className="w-full max-w-lg rounded-xl border bg-card p-6 text-center shadow-sm">
+      <main className="relative flex min-h-svh items-center justify-center overflow-hidden bg-background px-5 py-10">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid grid-cols-3 gap-4 p-8 opacity-50 blur-xl">{[1, 2, 3, 4, 5, 6].map((item) => <div key={item} className="min-h-32 rounded-xl border bg-muted" />)}</div>
+        <section className="relative z-10 w-full max-w-lg rounded-xl border bg-card/90 p-6 text-center shadow-sm backdrop-blur-md">
           <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">KALEXI SYSTEM</p>
           <h1 className="mt-3 text-xl font-semibold">This page is not available</h1>
           <p className="mt-2 text-sm text-muted-foreground">The address may have changed, or this module may not be published yet. Your account is safe and no records have been changed.</p>
@@ -25,7 +26,8 @@ export const getRouter = () => {
     ),
     defaultErrorComponent: ({ error, reset }) => (
       <main className="flex min-h-svh items-center justify-center bg-background px-5 py-10">
-        <section className="w-full max-w-lg rounded-xl border border-destructive/30 bg-card p-6 text-center shadow-sm">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid grid-cols-3 gap-4 p-8 opacity-50 blur-xl">{[1, 2, 3, 4, 5, 6].map((item) => <div key={item} className="min-h-32 rounded-xl border bg-muted" />)}</div>
+        <section className="relative z-10 w-full max-w-lg rounded-xl border border-destructive/30 bg-card/90 p-6 text-center shadow-sm backdrop-blur-md">
           <p className="text-xs font-semibold uppercase tracking-widest text-destructive">KALEXI SYSTEM · PAGE ERROR</p>
           <h1 className="mt-3 text-xl font-semibold">This module is temporarily unavailable</h1>
           <p className="mt-2 text-sm text-muted-foreground">The page encountered an application error. It has not been labelled as under development. Retry the page or return to the sign-in screen.</p>
