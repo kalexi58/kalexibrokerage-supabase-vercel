@@ -3290,9 +3290,9 @@ export type Database = {
         Relationships: [];
       };
       tax_obligations: {
-        Row: { id:string; obligation_ref:string; obligation_type:string; jurisdiction:string; period_start:string; period_end:string; due_on:string; currency:string; amount:number; amount_paid:number; status:string; source_payroll_run_id:string|null; breakdown:Json; notes:string|null; created_by:string|null; created_at:string; updated_at:string };
-        Insert: { id?:string; obligation_ref?:string; obligation_type:string; jurisdiction?:string; period_start:string; period_end:string; due_on:string; currency:string; amount:number; amount_paid?:number; status?:string; source_payroll_run_id?:string|null; breakdown?:Json; notes?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
-        Update: { id?:string; obligation_ref?:string; obligation_type?:string; jurisdiction?:string; period_start?:string; period_end?:string; due_on?:string; currency?:string; amount?:number; amount_paid?:number; status?:string; source_payroll_run_id?:string|null; breakdown?:Json; notes?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
+        Row: { id:string; obligation_ref:string; obligation_type:string; jurisdiction:string; period_start:string; period_end:string; due_on:string; currency:string; amount:number; amount_paid:number; status:string; source_payroll_run_id:string|null; recognition_journal_entry_id:string|null; breakdown:Json; notes:string|null; created_by:string|null; created_at:string; updated_at:string };
+        Insert: { id?:string; obligation_ref?:string; obligation_type:string; jurisdiction?:string; period_start:string; period_end:string; due_on:string; currency:string; amount:number; amount_paid?:number; status?:string; source_payroll_run_id?:string|null; recognition_journal_entry_id?:string|null; breakdown?:Json; notes?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
+        Update: { id?:string; obligation_ref?:string; obligation_type?:string; jurisdiction?:string; period_start?:string; period_end?:string; due_on?:string; currency?:string; amount?:number; amount_paid?:number; status?:string; source_payroll_run_id?:string|null; recognition_journal_entry_id?:string|null; breakdown?:Json; notes?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
         Relationships: [];
       };
       finance_payment_batches: {
