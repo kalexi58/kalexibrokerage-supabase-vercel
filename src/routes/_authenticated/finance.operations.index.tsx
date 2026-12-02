@@ -479,7 +479,7 @@ function FinanceOperationsPage() {
       const { error: markError } = await supabase.rpc("mark_finance_payment_batch_exported", { _batch_id: batch.id });
       if (markError) throw markError;
     },
-    onSuccess: () => { toast.success("Payment file downloaded and batch marked as exported. This does not confirm bank settlement."); invalidateFinance(); },
+    onSuccess: () => { toast.success("Payment register CSV downloaded and batch marked as exported. This does not send money or confirm settlement."); invalidateFinance(); },
     onError: (error: Error) => toast.error(error.message),
   });
   const recordBatchItemResult = useMutation({
@@ -614,7 +614,7 @@ function FinanceOperationsPage() {
           <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Payroll runs</h2>
             {(payrollRuns.data ?? []).length === 0 ? <Notice text="No payroll runs yet." /> : <div className="space-y-3">{(payrollRuns.data ?? []).map((run) => <div key={run.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{run.run_ref} · {formatDate(run.period_start)} to {formatDate(run.period_end)}</p><p className="text-xs text-muted-foreground">{run.employee_count} employees · Gross {formatMoney(Number(run.gross_total),run.currency)} · PAYE {formatMoney(Number(run.paye_total),run.currency)} · Net {formatMoney(Number(run.net_total),run.currency)}</p><p className="mt-1"><StatusPill status={run.status} /></p></div><div className="flex flex-wrap gap-2">{canPayrollManage && run.status==="draft" ? <Button size="sm" onClick={() => payrollAction.mutate({id:run.id,action:"submit"})}>Submit</Button> : null}{canPayrollApprove && run.status==="submitted" ? <><Button size="sm" onClick={() => payrollAction.mutate({id:run.id,action:"approve"})}>Approve</Button><Button size="sm" variant="outline" onClick={() => payrollAction.mutate({id:run.id,action:"reject"})}>Reject</Button></> : null}{canPaymentsView && run.status==="approved" && run.journal_entry_id && payrollJournals.data?.some((j) => j.id===run.journal_entry_id && j.status==="posted") ? <Button size="sm" variant="outline" onClick={() => payrollAction.mutate({id:run.id,action:"batch"})}>Prepare payment batch</Button> : null}</div></div>)}</div>}
           </CardContent></Card>
-          {canPaymentsView ? <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Payroll payment batches</h2>
+          {canPaymentsView ? <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Payroll payment batches</h2><p className="mb-3 text-xs text-muted-foreground">The CSV is a payment schedule and reconciliation file. It contains payee names and payroll references, not bank account routing instructions. Kalexi does not initiate bank or mobile-money transfers.</p>
             {(paymentBatches.data ?? []).filter((b) => b.batch_type==="payroll").map((b) => (
               <div key={b.id} className="border-b py-3">
                 <div className="flex flex-wrap justify-between gap-2">
@@ -622,7 +622,7 @@ function FinanceOperationsPage() {
                   <div className="flex gap-2">
                     {canManagePayments && b.status==="draft" ? <Button size="sm" onClick={() => batchAction.mutate({id:b.id,action:"submit"})}>Submit batch</Button> : null}
                     {allows(access,"finance.payments.approve") && b.status==="submitted" ? <><Button size="sm" onClick={() => batchAction.mutate({id:b.id,action:"approve"})}>Approve</Button><Button size="sm" variant="outline" onClick={() => batchAction.mutate({id:b.id,action:"reject"})}>Reject</Button></> : null}
-                    {canManagePayments && b.status==="approved" ? <Button size="sm" disabled={exportPayrollBatch.isPending} onClick={() => exportPayrollBatch.mutate({id:b.id,batch_ref:b.batch_ref})}>Download bank CSV</Button> : null}
+                    {canManagePayments && b.status==="approved" ? <Button size="sm" disabled={exportPayrollBatch.isPending} onClick={() => exportPayrollBatch.mutate({id:b.id,batch_ref:b.batch_ref})}>Download payment register CSV</Button> : null}
                   </div>
                 </div>
                 {["exported","processing","partially_paid","paid","failed"].includes(b.status) ? <div className="mt-3 space-y-2">
