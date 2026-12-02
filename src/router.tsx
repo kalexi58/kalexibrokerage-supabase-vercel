@@ -24,7 +24,13 @@ export const getRouter = () => {
           url.pathname.startsWith("/r/") ||
           url.pathname.startsWith("/f/") ||
           url.pathname.startsWith("/join/");
-        return keepPublicUrl ? undefined : "/";
+        if (keepPublicUrl) return undefined;
+
+        // Return the rewritten URL object, not the relative string "/".
+        // TanStack Router parses string rewrite results with new URL(result),
+        // which throws for a relative path during SSR.
+        url.pathname = "/";
+        return url;
       },
     },
   });
