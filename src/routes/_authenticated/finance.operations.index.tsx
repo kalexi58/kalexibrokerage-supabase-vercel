@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader } from "@/components/AppShell";
@@ -167,7 +167,7 @@ function FinanceOperationsPage() {
     enabled: canPayrollView || canPayrollManage,
     queryFn: async () => {
       const { data, error } = await supabase.from("payroll_employee_settings")
-        .select("id,profile_id,employee_ref,gross_monthly_salary,currency,tax_residency,nssf_eligible,active,employment_start,employment_end,profiles(full_name)")
+        .select("id,profile_id,employee_ref,gross_monthly_salary,currency,tax_residency,nssf_eligible,active,employment_start,employment_end")
         .order("employee_ref");
       if (error) throw error;
       return data ?? [];
@@ -175,7 +175,7 @@ function FinanceOperationsPage() {
   });
   const staffProfiles = useQuery({
     queryKey: ["payroll-eligible-staff"],
-    enabled: canPayrollManage,
+    enabled: canPayrollView || canPayrollManage,
     queryFn: async () => {
       const { data, error } = await supabase.from("profiles").select("id,full_name,status").eq("status","active").order("full_name");
       if (error) throw error;
@@ -483,7 +483,7 @@ function FinanceOperationsPage() {
           </CardContent></Card> : <Notice text="Payroll setup is restricted to Finance payroll managers." />}
           <Card><CardContent className="p-5">
             <h2 className="mb-3 font-semibold">Payroll employees</h2>
-            {(payrollSettings.data ?? []).length === 0 ? <Notice text="No employees have been configured for payroll yet." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Employee</th><th className="p-2">Ref</th><th className="p-2">Gross salary</th><th className="p-2">Residency</th><th className="p-2">NSSF</th><th className="p-2">Status</th></tr></thead><tbody>{(payrollSettings.data ?? []).map((e) => <tr key={e.id} className="border-b"><td className="p-2">{(e.profiles as {full_name:string}|null)?.full_name ?? "Employee"}</td><td className="p-2">{e.employee_ref}</td><td className="p-2">{formatMoney(Number(e.gross_monthly_salary),e.currency)}</td><td className="p-2">{e.tax_residency}</td><td className="p-2">{e.nssf_eligible ? "Eligible" : "Not eligible"}</td><td className="p-2"><StatusPill status={e.active ? "active" : "inactive"} /></td></tr>)}</tbody></table></div>}
+            {(payrollSettings.data ?? []).length === 0 ? <Notice text="No employees have been configured for payroll yet." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Employee</th><th className="p-2">Ref</th><th className="p-2">Gross salary</th><th className="p-2">Residency</th><th className="p-2">NSSF</th><th className="p-2">Status</th></tr></thead><tbody>{(payrollSettings.data ?? []).map((e) => <tr key={e.id} className="border-b"><td className="p-2">{(staffProfiles.data ?? []).find((p) => p.id === e.profile_id)?.full_name ?? e.employee_ref}</td><td className="p-2">{e.employee_ref}</td><td className="p-2">{formatMoney(Number(e.gross_monthly_salary),e.currency)}</td><td className="p-2">{e.tax_residency}</td><td className="p-2">{e.nssf_eligible ? "Eligible" : "Not eligible"}</td><td className="p-2"><StatusPill status={e.active ? "active" : "inactive"} /></td></tr>)}</tbody></table></div>}
           </CardContent></Card>
           {canPayrollManage ? <Card><CardContent className="flex flex-wrap items-end gap-3 p-5"><Field label="Payroll month"><Input type="date" value={payrollPeriod} onChange={(e) => setPayrollPeriod(e.target.value.slice(0,7)+"-01")} /></Field><Field label="Pay date"><Input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} /></Field><Button disabled={generatePayroll.isPending} onClick={() => generatePayroll.mutate()}>{generatePayroll.isPending ? "Calculating…" : "Generate payroll run"}</Button></CardContent></Card> : null}
           <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Payroll runs</h2>
@@ -545,7 +545,7 @@ function FinanceOperationsPage() {
 function Metric({label,value}:{label:string;value:string}) {
   return <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums">{value}</p></CardContent></Card>;
 }
-function Field({label,children}:{label:string;children:React.ReactNode}) {
+function Field({label,children}:{label:string;children:ReactNode}) {
   return <div className="space-y-1.5"><Label>{label}</Label>{children}</div>;
 }
 function Notice({text}:{text:string}) {
