@@ -134,9 +134,14 @@ function SignInPage() {
   }
 
   async function landingRoute() {
-    const { data: userData, error } = await supabase.auth.getUser();
+    // Read the session already established by sign-in. Calling getUser() here
+    // adds an unnecessary Auth API round-trip and can fail while an old refresh
+    // token is being rotated, even though password sign-in just succeeded.
+    const { data: sessionData, error } = await supabase.auth.getSession();
     if (error) throw error;
-    if (!userData.user) throw new Error("Your signed-in account could not be verified.");
+    if (!sessionData.session?.user) {
+      throw new Error("Your sign-in session is missing. Please sign in again.");
+    }
     if (await resolveAgentAccount()) return "/agent-portal";
     const saved = window.localStorage.getItem("kalexi:last-workspace");
     if (saved && saved.startsWith("/") && !saved.startsWith("//") &&
@@ -170,7 +175,11 @@ function SignInPage() {
     } catch (workspaceError) {
       console.error("[Kalexi workspace resolution failed]", workspaceError);
       setBusy(false);
-      setError("Sign-in succeeded, but your workspace could not be verified. Please try again.");
+      setError(
+        workspaceError instanceof Error
+          ? `Sign-in succeeded, but workspace verification failed: ${workspaceError.message}`
+          : "Sign-in succeeded, but workspace verification failed. Please sign in again.",
+      );
     }
   }
 
