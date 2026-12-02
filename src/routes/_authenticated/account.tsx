@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Download, Fingerprint } from "lucide-react";
-import { startRegistration } from "@simplewebauthn/browser";
+import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { MediaGallery } from "@/components/MediaGallery";
@@ -16,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { DEFAULT_INTERFACE_PREFERENCES } from "@/hooks/useInterfaceTheme";
-import { beginPasskeyRegistration, finishPasskeyRegistration, getPasskeyState } from "@/lib/passkey.functions";
 
 type ThemeMode = "light" | "dark" | "system";
 type Density = "comfortable" | "compact";
@@ -52,18 +50,11 @@ function AccountPage() {
   const { data: session } = useSession();
   const refresh = useRefreshSession();
   const queryClient = useQueryClient();
-  const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [preferences, setPreferences] = useState<InterfacePreferences>(
     DEFAULT_INTERFACE_PREFERENCES,
   );
-  const passkeyState = useQuery({
-    queryKey: ["passkey-state", session?.userId],
-    enabled: !!session?.userId,
-    queryFn: () => getPasskeyState(),
-  });
-
   const savedPreferences = useQuery({
     queryKey: preferenceKey(session?.userId),
     enabled: !!session?.userId,
@@ -119,23 +110,6 @@ function AccountPage() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
-
-  async function registerPasskey() {
-    setPasskeyBusy(true);
-    try {
-      const { options } = await beginPasskeyRegistration();
-      const response = await startRegistration({ optionsJSON: options });
-      await finishPasskeyRegistration({
-        data: { response, friendlyName: "This device" },
-      });
-      await queryClient.invalidateQueries({ queryKey: ["passkey-state", session?.userId] });
-      toast.success("Passkey added. You can now sign in with this device.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not add a passkey.");
-    } finally {
-      setPasskeyBusy(false);
-    }
-  }
 
   const p = session?.profile;
 
@@ -305,28 +279,16 @@ function AccountPage() {
         ) : null}
 
         <Card className="shadow-[var(--shadow-panel)]">
-          <CardContent className="space-y-4 p-6">
-            <div>
-              <p className="label-caps">Passkey sign-in</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Register this device's secure passkey. Your phone or computer will use its supported method, such as Face ID, fingerprint, Windows Hello, or the device PIN/passcode.
-              </p>
-            </div>
-            {passkeyState.error ? (
-              <p role="alert" className="text-sm text-destructive">
-                Could not load passkey settings: {passkeyState.error.message}
-              </p>
-            ) : null}
-            {passkeyState.data?.enabled ? (
-              <p className="text-sm font-medium">{passkeyState.data.count} passkey(s) registered</p>
-            ) : null}
-            <Button
-              onClick={() => void registerPasskey()}
-              disabled={passkeyBusy || passkeyState.isLoading || !session}
-            >
-              <Fingerprint className="mr-2 h-4 w-4" aria-hidden="true" />
-              {passkeyBusy ? "Registering…" : "Set up device biometrics / passcode"}
-            </Button>
+          <CardContent className="space-y-3 p-6">
+            <p className="label-caps">Device biometric unlock</p>
+            <p className="text-sm text-muted-foreground">
+              Kalexi's browser version currently uses your account password. Fingerprint, Face ID
+              and device PIN unlock will be enabled through a native device-authentication layer.
+              This is intentionally not registered as a cloud-synced passkey.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              No fingerprint, face scan or device PIN is collected or stored by Kalexi.
+            </p>
           </CardContent>
         </Card>
 
