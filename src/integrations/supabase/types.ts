@@ -3536,6 +3536,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      get_payroll_eligible_profiles: {
+        Args: Record<PropertyKey, never>;
+        Returns: { profile_id:string; full_name:string; status:string }[];
+      };
       mark_finance_payment_batch_exported: {
         Args: { _batch_id:string };
         Returns: Database["public"]["Tables"]["finance_payment_batches"]["Row"];
