@@ -327,3 +327,49 @@ export const saveFeatureRelease = createServerFn({ method: "POST" })
     }
     return saved;
   });
+
+
+const pageErrorInput = z.object({
+  routePath: z.string().trim().min(1).max(200),
+  message: z.string().trim().min(1).max(1000),
+  stack: z.string().max(6000).nullish(),
+});
+
+export const reportSystemPageError = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => pageErrorInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("audit_logs").insert({
+      actor_id: context.userId,
+      actor_email: (context.claims?.email as string | undefined) ?? null,
+      action: "system.page_error",
+      entity_type: "system_route",
+      entity_id: data.routePath,
+      new_value: {
+        message: data.message,
+        stack: data.stack?.slice(0, 6000) ?? null,
+        reported_at: new Date().toISOString(),
+      } as never,
+    });
+    if (error) {
+      console.error("[maintenance] Could not record a page error.", error);
+      throw new Error("The page error could not be recorded.");
+    }
+    return { recorded: true };
+  });
+
+export const getSystemPageErrors = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("audit_logs")
+      .select("id, created_at, actor_email, entity_id, new_value")
+      .eq("action", "system.page_error")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw new Error("Could not load recent page errors.");
+    return data ?? [];
+  });
