@@ -134,6 +134,32 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     queryFn: () => getFeatureReleaseSettings({ data: undefined }),
     refetchInterval: admin ? 30_000 : false,
   });
+  const routeChecksQuery = useQuery({
+    queryKey: ["maintenance-route-checks"],
+    enabled: admin,
+    queryFn: async () => {
+      const routes = [
+        { name: "Dashboard", path: "/dashboard" },
+        { name: "Finance", path: "/finance" },
+        { name: "General ledger", path: "/finance/ledger" },
+        { name: "Receipts", path: "/finance/receipts" },
+        { name: "Approvals", path: "/finance/approvals" },
+        { name: "Properties", path: "/properties" },
+        { name: "District agent portal", path: "/agent-portal" },
+        { name: "Clients", path: "/clients" },
+      ];
+      return Promise.all(routes.map(async (route) => {
+        try {
+          const response = await fetch(route.path, { method: "GET", cache: "no-store" });
+          return { ...route, httpStatus: response.status, reachable: response.ok, checkedAt: new Date().toISOString() };
+        } catch (error) {
+          return { ...route, httpStatus: null, reachable: false, checkedAt: new Date().toISOString(), error: error instanceof Error ? error.message : "Network request failed" };
+        }
+      }));
+    },
+    refetchInterval: admin ? 60_000 : false,
+    refetchIntervalInBackground: false,
+  });
   const storageQuery = useQuery({
     queryKey: ["database-storage-usage"],
     enabled: admin,
@@ -550,6 +576,33 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
             </p>
           ) : null}
         </section>
+        <section className="mt-5 rounded-xl border bg-background p-4" aria-label="Application route checks">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Page availability checks</h2>
+              <p className="mt-1 text-xs text-muted-foreground">Checks whether each page URL responds over HTTP. This detects missing routes and network failures; it does not replace browser-level testing of page features.</p>
+            </div>
+            <Button size="sm" variant="outline" disabled={routeChecksQuery.isFetching} onClick={() => void routeChecksQuery.refetch()}>
+              {routeChecksQuery.isFetching ? "Checking…" : "Check pages"}
+            </Button>
+          </div>
+          {routeChecksQuery.isError ? (
+            <p className="mt-3 text-sm text-destructive">Page checks could not run. Retry after confirming the connection.</p>
+          ) : (
+            <div className="mt-3 divide-y">
+              {(routeChecksQuery.data ?? []).map((route) => (
+                <div key={route.path} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <div><p className="text-sm font-medium">{route.name}</p><p className="text-xs text-muted-foreground">{route.path}</p></div>
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${route.reachable ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
+                    {route.reachable ? `Responding · HTTP ${route.httpStatus}` : route.httpStatus ? `HTTP ${route.httpStatus}` : "Connection error"}
+                  </span>
+                </div>
+              ))}
+              {!routeChecksQuery.data?.length && routeChecksQuery.isLoading ? <p className="py-4 text-sm text-muted-foreground">Checking page endpoints…</p> : null}
+            </div>
+          )}
+        </section>
+
         <section className="mt-4 rounded-xl border bg-background p-4" aria-label="Live database storage">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
