@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { reportSystemPageError } from "@/lib/maintenance.functions";
 import { routeTree } from "./routeTree.gen";
@@ -36,7 +36,24 @@ function PageErrorFallback({ error, reset }: { error: unknown; reset: () => void
 }
 
 export const getRouter = () => {
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error) => {
+        if (typeof window === "undefined") return;
+        const message = error instanceof Error ? error.message : String(error);
+        const stack = error instanceof Error ? error.stack?.slice(0, 6000) ?? null : null;
+        void reportSystemPageError({
+          data: {
+            routePath: window.location.pathname,
+            message: ("Data request failed: " + message).slice(0, 1000),
+            stack,
+          },
+        }).catch((reportError) => {
+          console.error("[Kalexi] Could not report the data request error to Maintenance.", reportError);
+        });
+      },
+    }),
+  });
 
   // Keep normal route URLs. Rewriting protected URLs to "/" interferes with
   // authentication redirects and can leave users stuck during sign-in.
