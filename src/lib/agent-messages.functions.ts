@@ -2,41 +2,153 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-async function target(context: any, owner?: string, write = false) {
-  const uid = owner ?? context.userId;
-  if (uid !== context.userId) {
-    const { data } = await context.supabase.rpc("has_permission", { _user_id: context.userId, _perm: write ? "agents.manage" : "agents.view" });
-    if (!data) throw new Error("Agent messaging access required.");
-  }
-  const [a, b] = await Promise.all([context.supabase.from("agents").select("id").eq("user_id", uid).maybeSingle(), context.supabase.from("agent_applications").select("id").eq("user_id", uid).maybeSingle()]);
-  if (!a.data && !b.data) throw new Error("Agent account not found.");
-  return uid;
+async function getAdmin() {
+  return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 }
-export const listAgentMessages = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ owner: z.string().uuid().optional() }).parse(i))
-  .handler(async ({ data, context }) => {
-    const uid = await target(context, data.owner);
-    const { data: rows, error } = await context.supabase.from("agent_messages").select("*").eq("owner_user_id", uid).order("created_at").limit(200);
-    if (error) throw error;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    return Promise.all((rows ?? []).map(async r => ({ ...r, attachments: await Promise.all((r.attachments as { path: string; name: string; type: string }[]).map(async a => ({ ...a, url: (await supabaseAdmin.storage.from("kalexi-vault").createSignedUrl(a.path, 600)).data?.signedUrl ?? "" }))) })));
+
+async function hasPermission(context: any, permission: "agents.view" | "agents.manage") {
+  const { data, error } = await context.supabase.rpc("has_permission", {
+    _user_id: context.userId,
+    _perm: permission,
   });
-export const createMessageUpload = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ owner: z.string().uuid().optional(), name: z.string().min(1).max(150) }).parse(i))
+  if (error) throw new Error("Could not verify agent messaging permissions.");
+  return Boolean(data);
+}
+
+/**
+ * Resolve a conversation to an active agent user.
+ * Agents may access only their own conversation. Staff must have the
+ * relevant agent-management permission. The service client is used only
+ * after this authorization check, avoiding false RLS failures for agents.
+ */
+async function resolveAgentOwner(context: any, requestedOwner?: string, write = false) {
+  const ownerUserId = requestedOwner ?? context.userId;
+  const isSelf = ownerUserId === context.userId;
+
+  if (!isSelf) {
+    const permission = write ? "agents.manage" : "agents.view";
+    if (!(await hasPermission(context, permission))) {
+      throw new Error("You do not have permission to access this agent conversation.");
+    }
+  }
+
+  const db = await getAdmin();
+  const { data: agent, error: agentError } = await db
+    .from("agents")
+    .select("id, user_id, status")
+    .eq("user_id", ownerUserId)
+    .maybeSingle();
+
+  if (agentError) {
+    console.error("[agent messages] Agent lookup failed:", agentError.message, agentError.code);
+    throw new Error("The agent account could not be verified.");
+  }
+  if (!agent || String(agent.status).toLowerCase() !== "active") {
+    throw new Error("An active agent account is required for messaging.");
+  }
+
+  const { data: profile, error: profileError } = await db
+    .from("profiles")
+    .select("status")
+    .eq("id", ownerUserId)
+    .maybeSingle();
+
+  if (profileError || !profile || profile.status !== "active") {
+    throw new Error("The agent's Kalexi account is not active.");
+  }
+
+  return { ownerUserId, db };
+}
+
+const ownerSchema = z.string().uuid().optional();
+
+export const listAgentMessages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ owner: ownerSchema }).parse(input))
   .handler(async ({ data, context }) => {
-    const uid = await target(context, data.owner, true);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const path = `agent-messages/${uid}/${context.userId}/${crypto.randomUUID()}-${data.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-    const { data: slot, error } = await supabaseAdmin.storage.from("kalexi-vault").createSignedUploadUrl(path);
-    if (error || !slot) throw new Error("Could not prepare attachment.");
+    const { ownerUserId, db } = await resolveAgentOwner(context, data.owner, false);
+    const { data: rows, error } = await db
+      .from("agent_messages")
+      .select("id, owner_user_id, sender_id, body, attachments, created_at")
+      .eq("owner_user_id", ownerUserId)
+      .order("created_at", { ascending: true })
+      .limit(200);
+
+    if (error) {
+      console.error("[agent messages] Conversation read failed:", error.message, error.code);
+      throw new Error("Messages could not be loaded.");
+    }
+
+    return Promise.all((rows ?? []).map(async (row) => {
+      const items = Array.isArray(row.attachments)
+        ? row.attachments as { path: string; name: string; type: string }[]
+        : [];
+      const attachments = await Promise.all(items.map(async (attachment) => {
+        const { data: signed, error: signError } = await db.storage
+          .from("kalexi-vault")
+          .createSignedUrl(attachment.path, 600);
+        if (signError) {
+          console.error("[agent messages] Attachment signing failed:", signError.message);
+        }
+        return { ...attachment, url: signed?.signedUrl ?? "" };
+      }));
+      return { ...row, attachments };
+    }));
+  });
+
+export const createMessageUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ owner: ownerSchema, name: z.string().trim().min(1).max(150) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ownerUserId, db } = await resolveAgentOwner(context, data.owner, true);
+    const safeName = data.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const path = `agent-messages/${ownerUserId}/${context.userId}/${crypto.randomUUID()}-${safeName}`;
+    const { data: slot, error } = await db.storage
+      .from("kalexi-vault")
+      .createSignedUploadUrl(path);
+
+    if (error || !slot) {
+      console.error("[agent messages] Upload token creation failed:", error?.message);
+      throw new Error("Could not prepare the message attachment.");
+    }
     return { path, token: slot.token };
   });
-export const sendAgentMessage = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ owner: z.string().uuid().optional(), body: z.string().trim().max(4000), attachments: z.array(z.object({ path: z.string().max(400), name: z.string().max(150), type: z.string().max(100) })).max(5) }).refine(x => !!x.body || x.attachments.length > 0, "Add a message or attachment.").parse(i))
+
+export const sendAgentMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({
+      owner: ownerSchema,
+      body: z.string().trim().max(4000).default(""),
+      attachments: z.array(z.object({
+        path: z.string().max(400),
+        name: z.string().max(150),
+        type: z.string().max(100),
+      })).max(5),
+    }).refine((value) => Boolean(value.body) || value.attachments.length > 0, "Add a message or attachment."),
+  )
   .handler(async ({ data, context }) => {
-    const uid = await target(context, data.owner, true);
-    if (data.attachments.some(a => !a.path.startsWith(`agent-messages/${uid}/${context.userId}/`) || a.path.includes(".."))) throw new Error("Invalid attachment.");
-    const { error } = await context.supabase.from("agent_messages").insert({ owner_user_id: uid, sender_id: context.userId, body: data.body, attachments: data.attachments });
-    if (error) throw new Error("Message could not be sent.");
+    const { ownerUserId, db } = await resolveAgentOwner(context, data.owner, true);
+
+    if (data.attachments.some((attachment) =>
+      !attachment.path.startsWith(`agent-messages/${ownerUserId}/${context.userId}/`) ||
+      attachment.path.includes("..")
+    )) {
+      throw new Error("One or more attachments are not valid for this conversation.");
+    }
+
+    const { error } = await db.from("agent_messages").insert({
+      owner_user_id: ownerUserId,
+      sender_id: context.userId,
+      body: data.body,
+      attachments: data.attachments,
+    });
+
+    if (error) {
+      console.error("[agent messages] Message insert failed:", error.message, error.code);
+      throw new Error("Message could not be sent.");
+    }
     return { ok: true };
   });
