@@ -3265,6 +3265,36 @@ export type Database = {
           },
         ];
       };
+      finance_service_catalog: {
+        Row: { id:string; service_code:string; name:string; description:string|null; category:string; default_price:number; currency:string; billing_unit:string; payment_methods:string[]; payment_terms:string|null; allow_custom_price:boolean; is_active:boolean; created_by:string|null; updated_by:string|null; created_at:string; updated_at:string };
+        Insert: { id?:string; service_code:string; name:string; description?:string|null; category?:string; default_price:number; currency?:string; billing_unit?:string; payment_methods?:string[]; payment_terms?:string|null; allow_custom_price?:boolean; is_active?:boolean; created_by?:string|null; updated_by?:string|null; created_at?:string; updated_at?:string };
+        Update: { id?:string; service_code?:string; name?:string; description?:string|null; category?:string; default_price?:number; currency?:string; billing_unit?:string; payment_methods?:string[]; payment_terms?:string|null; allow_custom_price?:boolean; is_active?:boolean; created_by?:string|null; updated_by?:string|null; created_at?:string; updated_at?:string };
+        Relationships: [];
+      };
+      finance_service_quotes: {
+        Row: { id:string; client_id:string; service_id:string; service_code_snapshot:string; service_name_snapshot:string; amount:number; currency:string; payment_method:string; payment_terms_snapshot:string|null; status:string; created_by:string|null; created_at:string };
+        Insert: { id?:string; client_id:string; service_id:string; service_code_snapshot:string; service_name_snapshot:string; amount:number; currency:string; payment_method:string; payment_terms_snapshot?:string|null; status?:string; created_by?:string|null; created_at?:string };
+        Update: { id?:string; client_id?:string; service_id?:string; service_code_snapshot?:string; service_name_snapshot?:string; amount?:number; currency?:string; payment_method?:string; payment_terms_snapshot?:string|null; status?:string; created_by?:string|null; created_at?:string };
+        Relationships: [];
+      };
+      finance_disbursements: {
+        Row: { id:string; payment_ref:string; category:string; payee_name:string; description:string; amount:number; currency:string; payment_method:string; payment_reference:string; paid_on:string; expense_account_id:string|null; cash_account_id:string; liability_id:string|null; journal_entry_id:string|null; status:string; created_by:string|null; created_at:string };
+        Insert: { id?:string; payment_ref?:string; category:string; payee_name:string; description:string; amount:number; currency:string; payment_method:string; payment_reference:string; paid_on:string; expense_account_id?:string|null; cash_account_id:string; liability_id?:string|null; journal_entry_id?:string|null; status?:string; created_by?:string|null; created_at?:string };
+        Update: { id?:string; payment_ref?:string; category?:string; payee_name?:string; description?:string; amount?:number; currency?:string; payment_method?:string; payment_reference?:string; paid_on?:string; expense_account_id?:string|null; cash_account_id?:string; liability_id?:string|null; journal_entry_id?:string|null; status?:string; created_by?:string|null; created_at?:string };
+        Relationships: [];
+      };
+      finance_asset_register: {
+        Row: { id:string; asset_ref:string; asset_name:string; asset_type:string; description:string|null; acquired_on:string; cost:number; currency:string; asset_account_id:string; funding_account_id:string; location:string|null; serial_number:string|null; status:string; journal_entry_id:string|null; created_by:string|null; created_at:string };
+        Insert: { id?:string; asset_ref?:string; asset_name:string; asset_type:string; description?:string|null; acquired_on:string; cost:number; currency:string; asset_account_id:string; funding_account_id:string; location?:string|null; serial_number?:string|null; status?:string; journal_entry_id?:string|null; created_by?:string|null; created_at?:string };
+        Update: { id?:string; asset_ref?:string; asset_name?:string; asset_type?:string; description?:string|null; acquired_on?:string; cost?:number; currency?:string; asset_account_id?:string; funding_account_id?:string; location?:string|null; serial_number?:string|null; status?:string; journal_entry_id?:string|null; created_by?:string|null; created_at?:string };
+        Relationships: [];
+      };
+      finance_liability_register: {
+        Row: { id:string; liability_ref:string; creditor_name:string; liability_type:string; description:string|null; opened_on:string; due_on:string|null; original_amount:number; amount_paid:number; currency:string; liability_account_id:string; counter_account_id:string; status:string; journal_entry_id:string|null; created_by:string|null; created_at:string };
+        Insert: { id?:string; liability_ref?:string; creditor_name:string; liability_type:string; description?:string|null; opened_on:string; due_on?:string|null; original_amount:number; amount_paid?:number; currency:string; liability_account_id:string; counter_account_id:string; status?:string; journal_entry_id?:string|null; created_by?:string|null; created_at?:string };
+        Update: { id?:string; liability_ref?:string; creditor_name?:string; liability_type?:string; description?:string|null; opened_on?:string; due_on?:string|null; original_amount?:number; amount_paid?:number; currency?:string; liability_account_id?:string; counter_account_id?:string; status?:string; journal_entry_id?:string|null; created_by?:string|null; created_at?:string };
+        Relationships: [];
+      };
       finance_accounts: {
         Row: {
           account_code: string;
@@ -3274,6 +3304,7 @@ export type Database = {
           id: string;
           is_active: boolean;
           is_system: boolean;
+          is_cash_account: boolean;
           name: string;
           parent_id: string | null;
           updated_at: string;
@@ -3286,6 +3317,7 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           is_system?: boolean;
+          is_cash_account?: boolean;
           name: string;
           parent_id?: string | null;
           updated_at?: string;
@@ -3468,6 +3500,18 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      create_finance_disbursement: {
+        Args: { _category:string; _payee_name:string; _description:string; _amount:number; _currency:string; _payment_method:string; _payment_reference:string; _paid_on:string; _expense_account_id?:string|null; _liability_id?:string|null };
+        Returns: Database["public"]["Tables"]["finance_disbursements"]["Row"];
+      };
+      create_finance_asset_record: {
+        Args: { _asset_name:string; _asset_type:string; _description:string; _acquired_on:string; _cost:number; _currency:string; _asset_account_id:string; _funding_account_id:string; _location?:string|null; _serial_number?:string|null };
+        Returns: Database["public"]["Tables"]["finance_asset_register"]["Row"];
+      };
+      create_finance_liability_record: {
+        Args: { _creditor_name:string; _liability_type:string; _description:string; _opened_on:string; _due_on?:string|null; _amount:number; _currency:string; _liability_account_id:string; _counter_account_id:string };
+        Returns: Database["public"]["Tables"]["finance_liability_register"]["Row"];
+      };
       create_finance_journal: {
         Args: {
           _description: string;
