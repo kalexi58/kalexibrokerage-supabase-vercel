@@ -322,6 +322,7 @@ function SignInPage() {
               </div>
             ) : null}
             {step === "email" && (
+              <>
               <form onSubmit={submitEmail} className="space-y-5">
                 <div>
                   <p className="text-xs font-medium uppercase text-gold">
@@ -406,6 +407,7 @@ function SignInPage() {
                   {busy ? "Verifying device…" : "Unlock with Face ID / fingerprint"}
                 </Button>
               ) : null}
+              </>
             )}
 
             {step === "password" && (
