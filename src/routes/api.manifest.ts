@@ -39,7 +39,7 @@ export const Route = createFileRoute("/api/manifest")({
             orientation: "any",
             background_color: branding.primary_color || "#101b33",
             theme_color: branding.primary_color || "#101b33",
-            icons: [{ src: iconUrl, sizes: "any", type: iconType, purpose: "any" }],
+            icons: [\n              { src: iconUrl, sizes: "192x192", type: iconType, purpose: "any" },\n              { src: iconUrl, sizes: "512x512", type: iconType, purpose: "any" },\n            ],
           }, {
             headers: {
               "Content-Type": "application/manifest+json; charset=utf-8",
