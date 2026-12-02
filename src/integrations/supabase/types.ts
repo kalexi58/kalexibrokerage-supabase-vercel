@@ -3265,6 +3265,30 @@ export type Database = {
           },
         ];
       };
+      payroll_employee_settings: {
+        Row: { id:string; profile_id:string; employee_ref:string; gross_monthly_salary:number; currency:string; tax_residency:string; multiple_employers:boolean; nssf_eligible:boolean; other_monthly_deductions:number; employment_start:string; employment_end:string|null; active:boolean; created_by:string|null; updated_by:string|null; created_at:string; updated_at:string };
+        Insert: { id?:string; profile_id:string; employee_ref:string; gross_monthly_salary:number; currency?:string; tax_residency:string; multiple_employers?:boolean; nssf_eligible?:boolean; other_monthly_deductions?:number; employment_start:string; employment_end?:string|null; active?:boolean; created_by?:string|null; updated_by?:string|null; created_at?:string; updated_at?:string };
+        Update: { id?:string; profile_id?:string; employee_ref?:string; gross_monthly_salary?:number; currency?:string; tax_residency?:string; multiple_employers?:boolean; nssf_eligible?:boolean; other_monthly_deductions?:number; employment_start?:string; employment_end?:string|null; active?:boolean; created_by?:string|null; updated_by?:string|null; created_at?:string; updated_at?:string };
+        Relationships: [];
+      };
+      payroll_runs: {
+        Row: { id:string; run_ref:string; period_start:string; period_end:string; pay_date:string; currency:string; status:string; employee_count:number; gross_total:number; paye_total:number; employee_nssf_total:number; employer_nssf_total:number; other_deductions_total:number; net_total:number; journal_entry_id:string|null; notes:string|null; created_by:string|null; submitted_by:string|null; submitted_at:string|null; reviewed_by:string|null; reviewed_at:string|null; created_at:string; updated_at:string };
+        Insert: { id?:string; run_ref?:string; period_start:string; period_end:string; pay_date:string; currency?:string; status?:string; employee_count?:number; gross_total?:number; paye_total?:number; employee_nssf_total?:number; employer_nssf_total?:number; other_deductions_total?:number; net_total?:number; journal_entry_id?:string|null; notes?:string|null; created_by?:string|null; submitted_by?:string|null; submitted_at?:string|null; reviewed_by?:string|null; reviewed_at?:string|null; created_at?:string; updated_at?:string };
+        Update: { id?:string; run_ref?:string; period_start?:string; period_end?:string; pay_date?:string; currency?:string; status?:string; employee_count?:number; gross_total?:number; paye_total?:number; employee_nssf_total?:number; employer_nssf_total?:number; other_deductions_total?:number; net_total?:number; journal_entry_id?:string|null; notes?:string|null; created_by?:string|null; submitted_by?:string|null; submitted_at?:string|null; reviewed_by?:string|null; reviewed_at?:string|null; created_at?:string; updated_at?:string };
+        Relationships: [];
+      };
+      tax_obligations: {
+        Row: { id:string; obligation_ref:string; obligation_type:string; jurisdiction:string; period_start:string; period_end:string; due_on:string; currency:string; amount:number; amount_paid:number; status:string; source_payroll_run_id:string|null; breakdown:Json; notes:string|null; created_by:string|null; created_at:string; updated_at:string };
+        Insert: { id?:string; obligation_ref?:string; obligation_type:string; jurisdiction?:string; period_start:string; period_end:string; due_on:string; currency:string; amount:number; amount_paid?:number; status?:string; source_payroll_run_id?:string|null; breakdown?:Json; notes?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
+        Update: { id?:string; obligation_ref?:string; obligation_type?:string; jurisdiction?:string; period_start?:string; period_end?:string; due_on?:string; currency?:string; amount?:number; amount_paid?:number; status?:string; source_payroll_run_id?:string|null; breakdown?:Json; notes?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
+        Relationships: [];
+      };
+      finance_payment_batches: {
+        Row: { id:string; batch_ref:string; batch_type:string; source_payroll_run_id:string|null; currency:string; total_amount:number; item_count:number; status:string; provider_code:string|null; provider_batch_reference:string|null; approved_by:string|null; approved_at:string|null; created_by:string|null; created_at:string; updated_at:string; review_note:string|null };
+        Insert: { id?:string; batch_ref?:string; batch_type:string; source_payroll_run_id?:string|null; currency:string; total_amount:number; item_count:number; status?:string; provider_code?:string|null; provider_batch_reference?:string|null; approved_by?:string|null; approved_at?:string|null; created_by?:string|null; created_at?:string; updated_at?:string; review_note?:string|null };
+        Update: { id?:string; batch_ref?:string; batch_type?:string; source_payroll_run_id?:string|null; currency?:string; total_amount?:number; item_count?:number; status?:string; provider_code?:string|null; provider_batch_reference?:string|null; approved_by?:string|null; approved_at?:string|null; created_by?:string|null; created_at?:string; updated_at?:string; review_note?:string|null };
+        Relationships: [];
+      };
       finance_service_catalog: {
         Row: { id:string; service_code:string; name:string; description:string|null; category:string; default_price:number; currency:string; billing_unit:string; payment_methods:string[]; payment_terms:string|null; allow_custom_price:boolean; is_active:boolean; created_by:string|null; updated_by:string|null; created_at:string; updated_at:string };
         Insert: { id?:string; service_code:string; name:string; description?:string|null; category?:string; default_price:number; currency?:string; billing_unit?:string; payment_methods?:string[]; payment_terms?:string|null; allow_custom_price?:boolean; is_active?:boolean; created_by?:string|null; updated_by?:string|null; created_at?:string; updated_at?:string };
@@ -3500,6 +3524,42 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      finance_management_metrics: {
+        Args: { _from?: string | null; _to?: string | null };
+        Returns: Json;
+      };
+      create_payroll_run: {
+        Args: { _period_start: string; _pay_date: string };
+        Returns: Database["public"]["Tables"]["payroll_runs"]["Row"];
+      };
+      submit_payroll_run: {
+        Args: { _run_id: string };
+        Returns: Database["public"]["Tables"]["payroll_runs"]["Row"];
+      };
+      review_payroll_run: {
+        Args: { _run_id: string; _decision: string; _note?: string | null };
+        Returns: Database["public"]["Tables"]["payroll_runs"]["Row"];
+      };
+      create_payroll_payment_batch: {
+        Args: { _run_id: string };
+        Returns: Database["public"]["Tables"]["finance_payment_batches"]["Row"];
+      };
+      submit_finance_payment_batch: {
+        Args: { _batch_id: string };
+        Returns: Database["public"]["Tables"]["finance_payment_batches"]["Row"];
+      };
+      review_finance_payment_batch: {
+        Args: { _batch_id: string; _decision: string; _note?: string | null };
+        Returns: Database["public"]["Tables"]["finance_payment_batches"]["Row"];
+      };
+      record_tax_obligation: {
+        Args: { _obligation_type: string; _period_start: string; _period_end: string; _due_on: string; _currency: string; _amount: number; _notes?: string | null };
+        Returns: Database["public"]["Tables"]["tax_obligations"]["Row"];
+      };
+      record_tax_obligation_payment: {
+        Args: { _obligation_id: string; _amount: number; _paid_on: string; _payment_reference: string };
+        Returns: Database["public"]["Tables"]["tax_obligations"]["Row"];
+      };
       create_finance_disbursement: {
         Args: { _category:string; _payee_name:string; _description:string; _amount:number; _currency:string; _payment_method:string; _payment_reference:string; _paid_on:string; _expense_account_id?:string|null; _liability_id?:string|null };
         Returns: Database["public"]["Tables"]["finance_disbursements"]["Row"];
