@@ -157,6 +157,27 @@ function FinanceOperationsPage() {
       return data ?? [];
     },
   });
+  const serviceQuotes = useQuery({
+    queryKey: ["finance-service-quotes"],
+    enabled: canView,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("finance_service_quotes")
+        .select("id,client_id,service_code_snapshot,service_name_snapshot,amount,currency,payment_method,payment_terms_snapshot,status,created_at")
+        .order("created_at", { ascending: false }).limit(500);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const quotedClients = useQuery({
+    queryKey: ["finance-service-quote-clients", (serviceQuotes.data ?? []).map((q) => q.client_id)],
+    enabled: canView && (serviceQuotes.data ?? []).length>0,
+    queryFn: async () => {
+      const ids = [...new Set((serviceQuotes.data ?? []).map((q) => q.client_id))];
+      const { data, error } = await supabase.from("clients").select("id,client_ref,full_name").in("id",ids);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
   const disbursements = useQuery({
     queryKey: ["finance-disbursements"],
     enabled: canPaymentsView,
@@ -278,7 +299,7 @@ function FinanceOperationsPage() {
 
   const invalidateFinance = () => {
     for (const key of [
-      ["finance-disbursements"], ["finance-journals"], ["finance-approval-journals"],
+      ["finance-disbursements"], ["finance-service-quotes"], ["finance-journals"], ["finance-approval-journals"],
       ["finance-account-balances"], ["finance-management-metrics", "month-to-date"],
       ["finance-asset-register"], ["finance-liability-register"], ["payroll-runs"],
       ["payroll-employee-settings"], ["tax-obligations"], ["finance-payment-batches"], ["finance-payment-batch-items"], ["tax-obligation-payments"], ["payroll-journal-statuses"], ["finance-posted-month-journals"], ["finance-posted-month-lines"],
@@ -678,6 +699,9 @@ function FinanceOperationsPage() {
             <div className="md:col-span-2"><Button disabled={createService.isPending || !service.code.trim() || !service.name.trim() || !service.price || Number(service.price)<0 || service.paymentMethods.length===0} onClick={() => createService.mutate()}>Add service to catalogue</Button></div>
           </CardContent></Card> : <Notice text="Only Finance configuration administrators can change service names and prices." />}
           <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Service catalogue</h2>{(services.data ?? []).length===0 ? <Notice text="No services have been configured. Add the company's approved services and prices above." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Service</th><th className="p-2">Category</th><th className="p-2">Price</th><th className="p-2">Payment methods</th><th className="p-2">Status</th>{canConfigure?<th className="p-2">Action</th>:null}</tr></thead><tbody>{(services.data ?? []).map((s) => <tr key={s.id} className="border-b"><td className="p-2"><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{s.service_code} · {s.billing_unit}</p></td><td className="p-2">{s.category}</td><td className="p-2">{formatMoney(Number(s.default_price),s.currency)}</td><td className="p-2">{s.payment_methods.map(labelMethod).join(", ")}</td><td className="p-2"><StatusPill status={s.is_active?"active":"inactive"} /></td>{canConfigure?<td className="p-2"><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { const value=window.prompt(`New default price for ${s.name} (${s.currency}):`,String(s.default_price)); if(value===null)return; const amount=Number(value); if(!Number.isFinite(amount)||amount<0){toast.error("Enter a valid non-negative price.");return;} updateServicePrice.mutate({id:s.id,price:amount}); }}>Change price</Button><Button size="sm" variant="outline" onClick={() => toggleService.mutate({id:s.id,is_active:s.is_active})}>{s.is_active?"Deactivate":"Activate"}</Button></div></td>:null}</tr>)}</tbody></table></div>}</CardContent></Card>
+          <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Client service quotations</h2>
+            {(serviceQuotes.data ?? []).length===0 ? <Notice text="No service quotations have been attached to client registrations yet." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Client</th><th className="p-2">Service</th><th className="p-2">Quoted amount</th><th className="p-2">Payment method</th><th className="p-2">Date</th><th className="p-2">Status</th></tr></thead><tbody>{(serviceQuotes.data ?? []).map((q)=><tr key={q.id} className="border-b"><td className="p-2">{(quotedClients.data ?? []).find((client)=>client.id===q.client_id)?.full_name ?? "Client"}<p className="text-xs text-muted-foreground">{(quotedClients.data ?? []).find((client)=>client.id===q.client_id)?.client_ref ?? ""}</p></td><td className="p-2">{q.service_name_snapshot}<p className="text-xs text-muted-foreground">{q.service_code_snapshot}</p></td><td className="p-2">{formatMoney(Number(q.amount),q.currency)}</td><td className="p-2">{labelMethod(q.payment_method)}</td><td className="p-2">{formatDate(q.created_at)}</td><td className="p-2"><StatusPill status={q.status}/></td></tr>)}</tbody></table></div>}
+          </CardContent></Card>
         </TabsContent>
 
         <TabsContent value="assets" className="space-y-4">
