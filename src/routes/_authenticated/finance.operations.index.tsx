@@ -66,6 +66,7 @@ function FinanceOperationsPage() {
   const [service, setService] = useState({
     code: "", name: "", description: "", category: "brokerage", price: "",
     currency: "UGX", billingUnit: "per_service", terms: "",
+    paymentMethods: ["bank_transfer","mobile_money","cash"], allowCustomPrice: false,
   });
   const [asset, setAsset] = useState({
     name: "", type: "equipment", description: "", acquiredOn: today, cost: "",
@@ -298,6 +299,8 @@ function FinanceOperationsPage() {
         billing_unit: service.billingUnit,
         payment_methods: ["bank_transfer","mobile_money","cash"],
         payment_terms: service.terms.trim() || null,
+        payment_methods: service.paymentMethods,
+        allow_custom_price: service.allowCustomPrice,
         created_by: session.userId,
         updated_by: session.userId,
       });
@@ -305,7 +308,7 @@ function FinanceOperationsPage() {
     },
     onSuccess: () => {
       toast.success("Service and price added to the catalogue.");
-      setService({ code:"",name:"",description:"",category:"brokerage",price:"",currency:"UGX",billingUnit:"per_service",terms:"" });
+      setService({ code:"",name:"",description:"",category:"brokerage",price:"",currency:"UGX",billingUnit:"per_service",terms:"",paymentMethods:["bank_transfer","mobile_money","cash"],allowCustomPrice:false });
       void qc.invalidateQueries({ queryKey: ["finance-service-catalog"] });
     },
     onError: (error: Error) => toast.error(error.message),
@@ -314,13 +317,24 @@ function FinanceOperationsPage() {
     mutationFn: async (item: {id:string;is_active:boolean}) => {
       if (!session) throw new Error("Your session expired. Sign in again.");
       const { error } = await supabase.from("finance_service_catalog")
-        .update({ is_active: !item.is_active, updated_by: session.userId }).eq("id",item.id);
+        .update({ is_active: !item.is_active, updated_by: session.userId, updated_at: new Date().toISOString() }).eq("id",item.id);
       if (error) throw error;
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["finance-service-catalog"] }),
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const updateServicePrice = useMutation({
+    mutationFn: async (input: {id:string;price:number}) => {
+      if (!session) throw new Error("Your session expired. Sign in again.");
+      const { error } = await supabase.from("finance_service_catalog")
+        .update({ default_price: input.price, updated_by: session.userId, updated_at: new Date().toISOString() })
+        .eq("id",input.id);
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Service price updated. Existing client quotations remain unchanged."); void qc.invalidateQueries({ queryKey: ["finance-service-catalog"] }); },
+    onError: (error: Error) => toast.error(error.message),
+  });
   const createAsset = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.rpc("create_finance_asset_record", {
@@ -618,9 +632,14 @@ function FinanceOperationsPage() {
             <Field label="Billing unit"><Select value={service.billingUnit} onValueChange={(v) => setService((p) => ({...p,billingUnit:v}))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="per_service">Per service</SelectItem><SelectItem value="per_day">Per day</SelectItem><SelectItem value="per_month">Per month</SelectItem><SelectItem value="per_transaction">Per transaction</SelectItem><SelectItem value="percentage">Percentage</SelectItem></SelectContent></Select></Field>
             <Field label="Description"><Input value={service.description} onChange={(e) => setService((p) => ({...p,description:e.target.value}))} /></Field>
             <Field label="Payment terms"><Input value={service.terms} onChange={(e) => setService((p) => ({...p,terms:e.target.value}))} /></Field>
+            <div className="md:col-span-2 flex flex-wrap gap-4 text-sm">
+              <span className="font-medium">Accepted payment methods:</span>
+              {METHODS.map((method) => <label key={method} className="flex items-center gap-2"><input type="checkbox" checked={service.paymentMethods.includes(method)} onChange={(e) => setService((p) => ({...p,paymentMethods:e.target.checked ? [...p.paymentMethods,method] : p.paymentMethods.filter((v) => v!==method)}))} />{labelMethod(method)}</label>)}
+            </div>
+            <label className="md:col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={service.allowCustomPrice} onChange={(e) => setService((p) => ({...p,allowCustomPrice:e.target.checked}))} /> Allow authorised staff to enter a different agreed quotation</label>
             <div className="md:col-span-2"><Button disabled={createService.isPending || !service.code.trim() || !service.name.trim() || !service.price || Number(service.price)<0} onClick={() => createService.mutate()}>Add service to catalogue</Button></div>
           </CardContent></Card> : <Notice text="Only Finance configuration administrators can change service names and prices." />}
-          <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Service catalogue</h2>{(services.data ?? []).length===0 ? <Notice text="No services have been configured. Add the company's approved services and prices above." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Service</th><th className="p-2">Category</th><th className="p-2">Price</th><th className="p-2">Payment methods</th><th className="p-2">Status</th>{canConfigure?<th className="p-2">Action</th>:null}</tr></thead><tbody>{(services.data ?? []).map((s) => <tr key={s.id} className="border-b"><td className="p-2"><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{s.service_code} · {s.billing_unit}</p></td><td className="p-2">{s.category}</td><td className="p-2">{formatMoney(Number(s.default_price),s.currency)}</td><td className="p-2">{s.payment_methods.map(labelMethod).join(", ")}</td><td className="p-2"><StatusPill status={s.is_active?"active":"inactive"} /></td>{canConfigure?<td className="p-2"><Button size="sm" variant="outline" onClick={() => toggleService.mutate({id:s.id,is_active:s.is_active})}>{s.is_active?"Deactivate":"Activate"}</Button></td>:null}</tr>)}</tbody></table></div>}</CardContent></Card>
+          <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Service catalogue</h2>{(services.data ?? []).length===0 ? <Notice text="No services have been configured. Add the company's approved services and prices above." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Service</th><th className="p-2">Category</th><th className="p-2">Price</th><th className="p-2">Payment methods</th><th className="p-2">Status</th>{canConfigure?<th className="p-2">Action</th>:null}</tr></thead><tbody>{(services.data ?? []).map((s) => <tr key={s.id} className="border-b"><td className="p-2"><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{s.service_code} · {s.billing_unit}</p></td><td className="p-2">{s.category}</td><td className="p-2">{formatMoney(Number(s.default_price),s.currency)}</td><td className="p-2">{s.payment_methods.map(labelMethod).join(", ")}</td><td className="p-2"><StatusPill status={s.is_active?"active":"inactive"} /></td>{canConfigure?<td className="p-2"><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { const value=window.prompt(`New default price for ${s.name} (${s.currency}):`,String(s.default_price)); if(value===null)return; const amount=Number(value); if(!Number.isFinite(amount)||amount<0){toast.error("Enter a valid non-negative price.");return;} updateServicePrice.mutate({id:s.id,price:amount}); }}>Change price</Button><Button size="sm" variant="outline" onClick={() => toggleService.mutate({id:s.id,is_active:s.is_active})}>{s.is_active?"Deactivate":"Activate"}</Button></div></td>:null}</tr>)}</tbody></table></div>}</CardContent></Card>
         </TabsContent>
 
         <TabsContent value="assets" className="space-y-4">
