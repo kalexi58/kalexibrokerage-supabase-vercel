@@ -165,21 +165,10 @@ function SignInPage() {
     return "/dashboard";
   }
 
-  useEffect(() => {
-    let active = true;
-    void supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
-      if (!active || sessionError || !data.session) return;
-      try {
-        const destination = await landingRoute();
-        if (active) await navigate({ to: destination as never, replace: true });
-      } catch (error) {
-        console.error("[Kalexi saved workspace restore failed]", error);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [navigate]);
+  // Do not silently redirect an existing session into the workspace.
+  // Users must deliberately submit credentials or choose their passkey.
+
+
 
   async function openWorkspace() {
     try {
