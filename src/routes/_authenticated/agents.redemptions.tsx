@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { setRedemptionStatus } from "@/lib/agents.functions";
 import {
   getAgentCommissionPayouts,
+  getAgentCommissionLedger,
   processAgentCommissionPayout,
   type AgentCommissionPayoutRecord,
 } from "@/lib/agent-commission.functions";
@@ -36,6 +37,11 @@ function RedemptionPage() {
     if (payments?.error) throw payments.error;
     return redemptionRows.map(r => ({ ...r, payment: payments?.data?.find(p => p.id === r.agents?.application_id) }));
   } });
+  const commissionLedger = useQuery({
+    queryKey: ["agent-commission-ledger"],
+    enabled: read,
+    queryFn: () => getAgentCommissionLedger(),
+  });
   const commissionPayouts = useQuery({
     queryKey: ["agent-commission-payouts"],
     enabled: read,
@@ -75,6 +81,37 @@ function RedemptionPage() {
       <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4"><div><dt className="text-xs text-muted-foreground">Requested</dt><dd>{new Date(r.created_at).toLocaleString()}</dd></div><div><dt className="text-xs text-muted-foreground">Tokens redeemed</dt><dd>{r.tokens_used.toLocaleString()}</dd></div><div><dt className="text-xs text-muted-foreground">Payment destination</dt><dd>{r.payment ? `${r.payment.payment_provider ?? r.payment.payment_method} · ${r.payment.payment_account_number}` : "Confirm with agent"}</dd><dd className="text-xs text-muted-foreground">{r.payment?.payment_account_name}</dd></div><div><dt className="text-xs text-muted-foreground">Processed</dt><dd>{r.processed_at ? new Date(r.processed_at).toLocaleString() : "Awaiting review"}</dd></div></dl>
       {manage && (r.status === "requested" || r.status === "approved") ? <div className="mt-4 flex flex-wrap gap-2 border-t pt-3"><Button disabled={busy === r.id} size="sm" onClick={() => action(r.id, r.status === "requested" ? "approved" : "paid")}>{r.status === "requested" ? <Check color="#16A34A" strokeWidth={2.2} /> : <Banknote color="#16A34A" strokeWidth={2.2} />}{r.status === "requested" ? "Approve reward" : "Record payment"}</Button><Button disabled={busy === r.id} variant="outline" size="sm" onClick={() => action(r.id, "rejected")}><X color="#DC2626" strokeWidth={2.2} />Reject</Button></div> : null}
     </article>)}</div>}
+    <section className="mt-8 border-t pt-6">
+      <h2 className="mb-2 font-display text-lg font-semibold">Agent commission ledger</h2>
+      <p className="mb-4 text-sm text-muted-foreground">Verified commissions calculated from cleared Kalexi brokerage-fee receipts. Pending or ordinary transactions are not counted as earned commissions.</p>
+      {commissionLedger.isPending ? <p>Loading commission records…</p> : commissionLedger.isError ? (
+        <div role="alert" className="space-y-2">
+          <p className="text-destructive">Could not load the agent commission ledger.</p>
+          <Button onClick={() => void commissionLedger.refetch()}>Try again</Button>
+        </div>
+      ) : !(commissionLedger.data ?? []).length ? <EmptyState title="No agent commissions recorded yet" hint="A commission appears here after Finance records an eligible cleared brokerage-fee receipt." /> : (
+        <div className="overflow-x-auto rounded-lg border bg-card">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <tr><th className="px-3 py-3">Agent</th><th className="px-3 py-3">Referred client</th><th className="px-3 py-3">Fee receipt</th><th className="px-3 py-3">Eligible fee</th><th className="px-3 py-3">Rate</th><th className="px-3 py-3">Net payable</th><th className="px-3 py-3">Status</th></tr>
+            </thead>
+            <tbody>
+              {commissionLedger.data.map((row) => (
+                <tr key={row.id} className="border-t">
+                  <td className="px-3 py-3"><span className="font-medium">{row.agent?.full_name ?? "Agent"}</span><span className="block text-xs text-muted-foreground">{row.agent?.agent_code ?? "—"}</span></td>
+                  <td className="px-3 py-3">{row.client?.full_name ?? "—"}<span className="block text-xs text-muted-foreground">{row.client?.client_ref ?? ""}</span></td>
+                  <td className="px-3 py-3 ref-mono text-xs">{row.fee?.transaction_ref ?? "—"}</td>
+                  <td className="px-3 py-3 tabular-nums">{row.currency} {Number(row.eligible_fee_amount).toLocaleString()}</td>
+                  <td className="px-3 py-3 tabular-nums">{Number(row.commission_rate)}%</td>
+                  <td className="px-3 py-3 font-semibold tabular-nums">{row.currency} {Number(row.net_payable).toLocaleString()}</td>
+                  <td className="px-3 py-3"><StatusPill value={row.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
     <section className="mt-8 border-t pt-6">
       <h2 className="mb-3 font-display text-lg font-semibold">Commission payout requests</h2>
       {commissionPayouts.isPending ? <p>Loading commission payouts…</p> : commissionPayouts.isError ? (
