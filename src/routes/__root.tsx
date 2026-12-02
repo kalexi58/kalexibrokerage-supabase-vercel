@@ -103,7 +103,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/api/brand-icon", type: "image/png" },
+      { rel: "icon", href: "/api/brand-icon" },
       { rel: "apple-touch-icon", href: "/api/brand-icon", sizes: "180x180" },
       { rel: "manifest", href: "/api/manifest" },
       {
@@ -245,6 +245,7 @@ function BrandingIconSync() {
     const iconUrl = branding.data?.logoUrl ?? "/favicon.png";
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]') ?? document.createElement("link");
     icon.rel = "icon";
+    icon.removeAttribute("type");
     icon.href = iconUrl;
     document.head.appendChild(icon);
     const appleIcon = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]') ?? document.createElement("link");
