@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { Fingerprint } from "lucide-react";
+import { startRegistration } from "@simplewebauthn/browser";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { MediaGallery } from "@/components/MediaGallery";
@@ -14,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { DEFAULT_INTERFACE_PREFERENCES } from "@/hooks/useInterfaceTheme";
+import { beginPasskeyRegistration, finishPasskeyRegistration, getPasskeyState } from "@/lib/passkey.functions";
 
 type ThemeMode = "light" | "dark" | "system";
 type Density = "comfortable" | "compact";
@@ -49,11 +52,18 @@ function AccountPage() {
   const { data: session } = useSession();
   const refresh = useRefreshSession();
   const queryClient = useQueryClient();
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [preferences, setPreferences] = useState<InterfacePreferences>(
     DEFAULT_INTERFACE_PREFERENCES,
   );
+  const passkeyState = useQuery({
+    queryKey: ["passkey-state", session?.userId],
+    enabled: !!session?.userId,
+    queryFn: () => getPasskeyState(),
+  });
+
   const savedPreferences = useQuery({
     queryKey: preferenceKey(session?.userId),
     enabled: !!session?.userId,
@@ -109,6 +119,23 @@ function AccountPage() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  async function registerPasskey() {
+    setPasskeyBusy(true);
+    try {
+      const { options } = await beginPasskeyRegistration();
+      const response = await startRegistration({ optionsJSON: options });
+      await finishPasskeyRegistration({
+        data: { response, friendlyName: "This device" },
+      });
+      await queryClient.invalidateQueries({ queryKey: ["passkey-state", session?.userId] });
+      toast.success("Passkey added. You can now sign in with this device.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not add a passkey.");
+    } finally {
+      setPasskeyBusy(false);
+    }
+  }
 
   const p = session?.profile;
 
@@ -227,6 +254,32 @@ function AccountPage() {
                 </div>
               ))}
             </dl>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-[var(--shadow-panel)]">
+          <CardContent className="space-y-4 p-6">
+            <div>
+              <p className="label-caps">Passkey sign-in</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Use your device fingerprint, face recognition, or screen lock instead of typing a password.
+              </p>
+            </div>
+            {passkeyState.error ? (
+              <p role="alert" className="text-sm text-destructive">
+                Could not load passkey settings: {passkeyState.error.message}
+              </p>
+            ) : null}
+            {passkeyState.data?.enabled ? (
+              <p className="text-sm font-medium">{passkeyState.data.count} passkey(s) registered</p>
+            ) : null}
+            <Button
+              onClick={() => void registerPasskey()}
+              disabled={passkeyBusy || passkeyState.isLoading || !session}
+            >
+              <Fingerprint className="mr-2 h-4 w-4" aria-hidden="true" />
+              {passkeyBusy ? "Registering…" : "Add a passkey on this device"}
+            </Button>
           </CardContent>
         </Card>
 
