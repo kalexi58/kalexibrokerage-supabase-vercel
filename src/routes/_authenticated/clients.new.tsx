@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { lookupReferral } from "@/lib/agents.functions";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { logAudit, useSession } from "@/hooks/useSession";
+import { formatMoney } from "@/lib/records";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,6 +70,22 @@ function RegisterClient() {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [photo, setPhoto] = useState<File | null>(null);
+  const [selectedServiceId, setSelectedServiceId] = useState("");
+  const [servicePaymentMethod, setServicePaymentMethod] = useState("bank_transfer");
+
+  const serviceCatalog = useQuery({
+    queryKey: ["client-registration-service-catalog"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("finance_service_catalog")
+        .select("id,service_code,name,default_price,currency,payment_methods,payment_terms,allow_custom_price")
+        .eq("is_active", true)
+        .order("name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const selectedService = (serviceCatalog.data ?? []).find((item) => item.id === selectedServiceId) ?? null;
 
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -143,6 +160,26 @@ function RegisterClient() {
           }
         }
         throw error;
+      }
+      if (selectedServiceId) {
+        const selected = (serviceCatalog.data ?? []).find((item) => item.id === selectedServiceId);
+        if (!selected) {
+          throw new Error(`Client ${data.client_ref} was registered, but the selected service price is no longer available. Add the service quotation from Finance Operations.`);
+        }
+        const { error: quoteError } = await supabase.from("finance_service_quotes").insert({
+          client_id: data.id,
+          service_id: selected.id,
+          service_code_snapshot: selected.service_code,
+          service_name_snapshot: selected.name,
+          amount: Number(selected.default_price),
+          currency: selected.currency,
+          payment_method: servicePaymentMethod,
+          payment_terms_snapshot: selected.payment_terms,
+          created_by: session!.userId,
+        });
+        if (quoteError) {
+          throw new Error(`Client ${data.client_ref} was registered, but the service quotation could not be saved: ${quoteError.message}`);
+        }
       }
       await logAudit({
         actorId: session!.userId,
@@ -296,6 +333,47 @@ function RegisterClient() {
                 maxLength={80}
               />
             </Field>
+
+            <div className="rounded-lg border bg-muted/20 p-4 space-y-3">
+              <div>
+                <p className="font-medium text-sm">Service quotation (optional)</p>
+                <p className="text-xs text-muted-foreground">Choose a catalogue service to save its current price and payment method against this client. This creates a quotation, not a receipt or payment.</p>
+              </div>
+              <Field label="Service">
+                <Select value={selectedServiceId} onValueChange={(value) => {
+                  setSelectedServiceId(value);
+                  const selected = (serviceCatalog.data ?? []).find((item) => item.id === value);
+                  setServicePaymentMethod(selected?.payment_methods[0] ?? "bank_transfer");
+                }}>
+                  <SelectTrigger><SelectValue placeholder={serviceCatalog.isLoading ? "Loading services…" : "No service selected"} /></SelectTrigger>
+                  <SelectContent>
+                    {(serviceCatalog.data ?? []).map((item) => (
+                      <SelectItem key={item.id} value={item.id}>{item.name} · {formatMoney(Number(item.default_price), item.currency)}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              {selectedService ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-md bg-background p-3">
+                    <p className="text-xs text-muted-foreground">Suggested quotation</p>
+                    <p className="text-lg font-semibold">{formatMoney(Number(selectedService.default_price), selectedService.currency)}</p>
+                    {selectedService.allow_custom_price ? <p className="text-xs text-muted-foreground">Custom pricing permitted by catalogue rules</p> : null}
+                  </div>
+                  <Field label="Expected payment method">
+                    <Select value={servicePaymentMethod} onValueChange={setServicePaymentMethod}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {selectedService.payment_methods.map((method) => (
+                          <SelectItem key={method} value={method}>{method.replaceAll("_"," ")}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  {selectedService.payment_terms ? <p className="text-xs text-muted-foreground sm:col-span-2">Terms: {selectedService.payment_terms}</p> : null}
+                </div>
+              ) : serviceCatalog.isError ? <p className="text-xs text-destructive">Service catalogue unavailable: {(serviceCatalog.error as Error).message}</p> : null}
+            </div>
 
             <div className="flex gap-3 pt-2">
               <Button onClick={() => create.mutate()} disabled={create.isPending}>
