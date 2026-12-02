@@ -174,19 +174,45 @@ export const isDigitalAgentAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = await admin();
-    const [{ data: agent, error: agentError }, { data: application, error: applicationError }] =
-      await Promise.all([
-        db.from("agents").select("id").eq("user_id", context.userId).limit(1).maybeSingle(),
-        db
-          .from("agent_applications")
-          .select("id")
-          .eq("user_id", context.userId)
-          .limit(1)
-          .maybeSingle(),
-      ]);
-    if (agentError || applicationError)
-      throw new Error("Could not determine the correct workspace for this account.");
-    return !!agent || !!application;
+
+    // Query the two possible agent links independently. This isolates which
+    // lookup failed instead of masking both failures behind one generic error.
+    const { data: agent, error: agentError } = await db
+      .from("agents")
+      .select("id")
+      .eq("user_id", context.userId)
+      .limit(1)
+      .maybeSingle();
+
+    if (agentError) {
+      console.error("[Kalexi workspace lookup: agents table]", {
+        code: agentError.code,
+        message: agentError.message,
+        details: agentError.details,
+        hint: agentError.hint,
+      });
+      throw new Error("Could not verify your agent account link. Contact the system administrator.");
+    }
+    if (agent) return true;
+
+    const { data: application, error: applicationError } = await db
+      .from("agent_applications")
+      .select("id")
+      .eq("user_id", context.userId)
+      .limit(1)
+      .maybeSingle();
+
+    if (applicationError) {
+      console.error("[Kalexi workspace lookup: agent applications table]", {
+        code: applicationError.code,
+        message: applicationError.message,
+        details: applicationError.details,
+        hint: applicationError.hint,
+      });
+      throw new Error("Could not verify your agent application link. Contact the system administrator.");
+    }
+
+    return !!application;
   });
 
 export const canViewCompanyCalendar = createServerFn({ method: "POST" })
