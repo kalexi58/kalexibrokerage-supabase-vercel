@@ -80,6 +80,8 @@ export type Database = {
       system_maintenance: {
         Row: {
           estimated_completion_time: string | null;
+          app_release_notes: string | null;
+          app_version: string;
           id: string;
           maintenance_enabled: boolean;
           maintenance_message: string | null;
@@ -89,6 +91,8 @@ export type Database = {
         };
         Insert: {
           estimated_completion_time?: string | null;
+          app_release_notes?: string | null;
+          app_version?: string;
           id: string;
           maintenance_enabled?: boolean;
           maintenance_message?: string | null;
@@ -98,6 +102,8 @@ export type Database = {
         };
         Update: {
           estimated_completion_time?: string | null;
+          app_release_notes?: string | null;
+          app_version?: string;
           id?: string;
           maintenance_enabled?: boolean;
           maintenance_message?: string | null;
