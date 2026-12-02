@@ -28,6 +28,10 @@ export const Route = createFileRoute("/_authenticated/finance/operations/")({
 });
 
 const today = new Date().toISOString().slice(0, 10);
+const nextMonthPayDate = (() => {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth() + 1, 5).toISOString().slice(0, 10);
+})();
 const METHODS = ["bank_transfer", "mobile_money", "cash", "cheque", "card", "other"] as const;
 const CATEGORIES = [
   ["goods", "Goods and supplies"],
@@ -76,7 +80,7 @@ function FinanceOperationsPage() {
     multipleEmployers: false, nssfEligible: true, otherDeductions: "0", start: today,
   });
   const [payrollPeriod, setPayrollPeriod] = useState(today.slice(0, 7) + "-01");
-  const [payDate, setPayDate] = useState(today);
+  const [payDate, setPayDate] = useState(nextMonthPayDate);
   const [taxForm, setTaxForm] = useState({
     type: "VAT", periodStart: today.slice(0, 7) + "-01", periodEnd: today,
     dueOn: today, currency: "UGX", amount: "",
@@ -204,8 +208,40 @@ function FinanceOperationsPage() {
       return data ?? [];
     },
   });
+  const payrollJournals = useQuery({
+    queryKey: ["payroll-journal-statuses", (payrollRuns.data ?? []).map((r) => r.journal_entry_id).filter(Boolean)],
+    enabled: (canPayrollView || canPayrollManage) && (payrollRuns.data ?? []).some((r) => Boolean(r.journal_entry_id)),
+    queryFn: async () => {
+      const ids = [...new Set((payrollRuns.data ?? []).map((r) => r.journal_entry_id).filter((id): id is string => Boolean(id)))];
+      const { data, error } = await supabase.from("finance_journal_entries").select("id,status").in("id", ids);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const taxPayments = useQuery({
+    queryKey: ["tax-obligation-payments"],
+    enabled: canTaxView || canTaxManage,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("tax_obligation_payments")
+        .select("id,obligation_id,amount,paid_on,payment_reference,status,journal_entry_id,created_at")
+        .order("created_at", { ascending: false }).limit(300);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const batchItems = useQuery({
+    queryKey: ["finance-payment-batch-items"],
+    enabled: canPaymentsView,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("finance_payment_batch_items")
+        .select("id,batch_id,payroll_item_id,payee_name,payee_reference,amount,currency,status,provider_reference,failure_reason")
+        .order("created_at", { ascending: true }).limit(1000);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
   const paymentBatches = useQuery({
-    queryKey: ["finance-payment-batches"],
+    queryKey: ["finance-payment-batches"], ["finance-payment-batch-items"], ["tax-obligation-payments"], ["payroll-journal-statuses"],
     enabled: canPaymentsView,
     queryFn: async () => {
       const { data, error } = await supabase.from("finance_payment_batches")
@@ -389,6 +425,38 @@ function FinanceOperationsPage() {
     onSuccess: () => { toast.success("Tax payment recorded and journal submitted for approval."); setTaxPayment({id:"",amount:"",paidOn:today,reference:""}); invalidateFinance(); },
     onError: (error: Error) => toast.error(error.message),
   });
+  const exportPayrollBatch = useMutation({
+    mutationFn: async (batch: {id:string;batch_ref:string}) => {
+      const { data, error } = await supabase.from("finance_payment_batch_items")
+        .select("payee_name,payee_reference,amount,currency")
+        .eq("batch_id", batch.id).order("payee_name");
+      if (error) throw error;
+      if (!data?.length) throw new Error("This payment batch has no payment items to export.");
+      const quote = (value: string | number | null) => `"${String(value ?? "").replaceAll('"','""')}"`;
+      const csv = [["Batch reference","Payee","Payee reference","Amount","Currency"],
+        ...data.map((item) => [batch.batch_ref,item.payee_name,item.payee_reference,Number(item.amount).toFixed(2),item.currency])]
+        .map((row) => row.map(quote).join(",")).join("\\r\\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = `${batch.batch_ref}.csv`;
+      document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+      const { error: markError } = await supabase.rpc("mark_finance_payment_batch_exported", { _batch_id: batch.id });
+      if (markError) throw markError;
+    },
+    onSuccess: () => { toast.success("Payment file downloaded and batch marked as exported. This does not confirm bank settlement."); invalidateFinance(); },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  const recordBatchItemResult = useMutation({
+    mutationFn: async (input: {itemId:string;result:"paid"|"failed";reference?:string;reason?:string}) => {
+      const { error } = await supabase.rpc("record_finance_payment_batch_item_result", {
+        _item_id: input.itemId, _result: input.result,
+        _provider_reference: input.reference ?? null, _failure_reason: input.reason ?? null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Payment result recorded. Successful payments remain processing until their settlement journal is independently approved."); invalidateFinance(); },
+    onError: (error: Error) => toast.error(error.message),
+  });
   const batchAction = useMutation({
     mutationFn: async (input: {id:string;action:"submit"|"approve"|"reject"}) => {
       if (input.action === "submit") {
@@ -487,9 +555,33 @@ function FinanceOperationsPage() {
           </CardContent></Card>
           {canPayrollManage ? <Card><CardContent className="flex flex-wrap items-end gap-3 p-5"><Field label="Payroll month"><Input type="date" value={payrollPeriod} onChange={(e) => setPayrollPeriod(e.target.value.slice(0,7)+"-01")} /></Field><Field label="Pay date"><Input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} /></Field><Button disabled={generatePayroll.isPending} onClick={() => generatePayroll.mutate()}>{generatePayroll.isPending ? "Calculating…" : "Generate payroll run"}</Button></CardContent></Card> : null}
           <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Payroll runs</h2>
-            {(payrollRuns.data ?? []).length === 0 ? <Notice text="No payroll runs yet." /> : <div className="space-y-3">{(payrollRuns.data ?? []).map((run) => <div key={run.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{run.run_ref} · {formatDate(run.period_start)} to {formatDate(run.period_end)}</p><p className="text-xs text-muted-foreground">{run.employee_count} employees · Gross {formatMoney(Number(run.gross_total),run.currency)} · PAYE {formatMoney(Number(run.paye_total),run.currency)} · Net {formatMoney(Number(run.net_total),run.currency)}</p><p className="mt-1"><StatusPill status={run.status} /></p></div><div className="flex flex-wrap gap-2">{canPayrollManage && run.status==="draft" ? <Button size="sm" onClick={() => payrollAction.mutate({id:run.id,action:"submit"})}>Submit</Button> : null}{canPayrollApprove && run.status==="submitted" ? <><Button size="sm" onClick={() => payrollAction.mutate({id:run.id,action:"approve"})}>Approve</Button><Button size="sm" variant="outline" onClick={() => payrollAction.mutate({id:run.id,action:"reject"})}>Reject</Button></> : null}{canPaymentsView && run.status==="approved" && run.journal_entry_id ? <Button size="sm" variant="outline" onClick={() => payrollAction.mutate({id:run.id,action:"batch"})}>Prepare payment batch</Button> : null}</div></div>)}</div>}
+            {(payrollRuns.data ?? []).length === 0 ? <Notice text="No payroll runs yet." /> : <div className="space-y-3">{(payrollRuns.data ?? []).map((run) => <div key={run.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{run.run_ref} · {formatDate(run.period_start)} to {formatDate(run.period_end)}</p><p className="text-xs text-muted-foreground">{run.employee_count} employees · Gross {formatMoney(Number(run.gross_total),run.currency)} · PAYE {formatMoney(Number(run.paye_total),run.currency)} · Net {formatMoney(Number(run.net_total),run.currency)}</p><p className="mt-1"><StatusPill status={run.status} /></p></div><div className="flex flex-wrap gap-2">{canPayrollManage && run.status==="draft" ? <Button size="sm" onClick={() => payrollAction.mutate({id:run.id,action:"submit"})}>Submit</Button> : null}{canPayrollApprove && run.status==="submitted" ? <><Button size="sm" onClick={() => payrollAction.mutate({id:run.id,action:"approve"})}>Approve</Button><Button size="sm" variant="outline" onClick={() => payrollAction.mutate({id:run.id,action:"reject"})}>Reject</Button></> : null}{canPaymentsView && run.status==="approved" && run.journal_entry_id && payrollJournals.data?.some((j) => j.id===run.journal_entry_id && j.status==="posted") ? <Button size="sm" variant="outline" onClick={() => payrollAction.mutate({id:run.id,action:"batch"})}>Prepare payment batch</Button> : null}</div></div>)}</div>}
           </CardContent></Card>
-          {canPaymentsView ? <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Payroll payment batches</h2>{(paymentBatches.data ?? []).filter((b) => b.batch_type==="payroll").map((b) => <div key={b.id} className="flex flex-wrap justify-between gap-2 border-b py-3"><div><p className="font-medium">{b.batch_ref}</p><p className="text-xs text-muted-foreground">{b.item_count} payees · {formatMoney(Number(b.total_amount),b.currency)}</p><StatusPill status={b.status} /></div><div className="flex gap-2">{canManagePayments && b.status==="draft" ? <Button size="sm" onClick={() => batchAction.mutate({id:b.id,action:"submit"})}>Submit batch</Button> : null}{allows(access,"finance.payments.approve") && b.status==="submitted" ? <><Button size="sm" onClick={() => batchAction.mutate({id:b.id,action:"approve"})}>Approve</Button><Button size="sm" variant="outline" onClick={() => batchAction.mutate({id:b.id,action:"reject"})}>Reject</Button></> : null}</div></div>)}</CardContent></Card> : null}
+          {canPaymentsView ? <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Payroll payment batches</h2>
+            {(paymentBatches.data ?? []).filter((b) => b.batch_type==="payroll").map((b) => (
+              <div key={b.id} className="border-b py-3">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <div><p className="font-medium">{b.batch_ref}</p><p className="text-xs text-muted-foreground">{b.item_count} payees · {formatMoney(Number(b.total_amount),b.currency)}</p><StatusPill status={b.status} /></div>
+                  <div className="flex gap-2">
+                    {canManagePayments && b.status==="draft" ? <Button size="sm" onClick={() => batchAction.mutate({id:b.id,action:"submit"})}>Submit batch</Button> : null}
+                    {allows(access,"finance.payments.approve") && b.status==="submitted" ? <><Button size="sm" onClick={() => batchAction.mutate({id:b.id,action:"approve"})}>Approve</Button><Button size="sm" variant="outline" onClick={() => batchAction.mutate({id:b.id,action:"reject"})}>Reject</Button></> : null}
+                    {canManagePayments && b.status==="approved" ? <Button size="sm" disabled={exportPayrollBatch.isPending} onClick={() => exportPayrollBatch.mutate({id:b.id,batch_ref:b.batch_ref})}>Download bank CSV</Button> : null}
+                  </div>
+                </div>
+                {["exported","processing","partially_paid","paid","failed"].includes(b.status) ? <div className="mt-3 space-y-2">
+                  {(batchItems.data ?? []).filter((item) => item.batch_id===b.id).map((item) => (
+                    <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/30 p-2 text-xs">
+                      <div><p className="font-medium">{item.payee_name} · {formatMoney(Number(item.amount),item.currency)}</p><p className="text-muted-foreground">{item.payee_reference || "No payee reference"} · {item.provider_reference || item.failure_reason || item.status}</p><StatusPill status={item.status} /></div>
+                      {canManagePayments && ["queued","processing"].includes(item.status) ? <div className="flex gap-1">
+                        <Button size="sm" variant="outline" onClick={() => { const reference=window.prompt("Enter the bank/provider transaction reference for this payment:"); if(reference && reference.trim().length>=3) recordBatchItemResult.mutate({itemId:item.id,result:"paid",reference:reference.trim()}); }}>Mark paid</Button>
+                        <Button size="sm" variant="outline" onClick={() => { const reason=window.prompt("Why did this payment fail?"); if(reason && reason.trim().length>=3) recordBatchItemResult.mutate({itemId:item.id,result:"failed",reason:reason.trim()}); }}>Mark failed</Button>
+                      </div> : null}
+                    </div>
+                  ))}
+                </div> : null}
+              </div>
+            ))}
+          </CardContent></Card> : null}
         </TabsContent>
 
         <TabsContent value="tax" className="space-y-4">
@@ -504,6 +596,10 @@ function FinanceOperationsPage() {
           </CardContent></Card> : null}
           <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Tax and statutory obligations</h2>
             {(taxObligations.data ?? []).length === 0 ? <Notice text="No tax obligations have been recorded." /> : <div className="space-y-3">{(taxObligations.data ?? []).map((t) => <div key={t.id} className="rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><div><p className="font-medium">{t.obligation_ref} · {t.obligation_type}</p><p className="text-xs text-muted-foreground">{formatDate(t.period_start)} to {formatDate(t.period_end)} · Due {formatDate(t.due_on)}</p></div><StatusPill status={t.status} /></div><p className="mt-2 text-sm">{formatMoney(Number(t.amount_paid),t.currency)} paid of {formatMoney(Number(t.amount),t.currency)} · Balance {formatMoney(Number(t.amount)-Number(t.amount_paid),t.currency)}</p>{canTaxManage && !["paid","waived"].includes(t.status) ? <div className="mt-3 flex flex-wrap items-end gap-2"><Field label="Payment amount"><Input type="number" min="0.01" step="0.01" value={taxPayment.id===t.id?taxPayment.amount:""} onChange={(e) => setTaxPayment((p) => ({...p,id:t.id,amount:e.target.value}))} /></Field><Field label="Paid on"><Input type="date" value={taxPayment.id===t.id?taxPayment.paidOn:today} onChange={(e) => setTaxPayment((p) => ({...p,id:t.id,paidOn:e.target.value}))} /></Field><Field label="Payment reference"><Input value={taxPayment.id===t.id?taxPayment.reference:""} onChange={(e) => setTaxPayment((p) => ({...p,id:t.id,reference:e.target.value}))} /></Field><Button size="sm" disabled={payTax.isPending || taxPayment.id!==t.id || Number(taxPayment.amount)<=0 || taxPayment.reference.trim().length<3} onClick={() => payTax.mutate()}>Record payment</Button></div> : null}</div>)}</div>}
+          </CardContent></Card>
+          <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Tax payment history and approval status</h2>
+            {(taxPayments.data ?? []).length===0 ? <Notice text="No tax payments have been recorded." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Payment reference</th><th className="p-2">Obligation</th><th className="p-2">Date</th><th className="p-2">Amount</th><th className="p-2">Status</th></tr></thead><tbody>{(taxPayments.data ?? []).map((p)=><tr key={p.id} className="border-b"><td className="p-2">{p.payment_reference}</td><td className="p-2">{(taxObligations.data ?? []).find((o)=>o.id===p.obligation_id)?.obligation_ref ?? "Tax obligation"}</td><td className="p-2">{formatDate(p.paid_on)}</td><td className="p-2">{formatMoney(Number(p.amount),"UGX")}</td><td className="p-2"><StatusPill status={p.status}/></td></tr>)}</tbody></table></div>}
+            <p className="mt-2 text-xs text-muted-foreground">Only payments with a posted settlement journal reduce the tax balance. Pending, rejected and reversed payments remain visible here but are not counted as paid.</p>
           </CardContent></Card>
         </TabsContent>
 
