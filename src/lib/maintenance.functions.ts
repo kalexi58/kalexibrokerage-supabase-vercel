@@ -240,3 +240,84 @@ export const getDatabaseStorageUsage = createServerFn({ method: "GET" })
       measured_at: string;
     };
   });
+
+
+const featureReleaseInput = z.object({
+  featureKey: z.string().trim().min(2).max(120).regex(/^[a-z0-9]+([_-][a-z0-9]+)*$/),
+  name: z.string().trim().min(2).max(120),
+  routePath: z.string().trim().min(2).max(200).regex(/^\/(?!\/)[a-zA-Z0-9_\-/]+$/),
+  description: z.string().trim().max(500).nullish(),
+  status: z.enum(["under_development", "ready", "hidden"]),
+  progress: z.number().int().min(0).max(100),
+});
+
+export const getDevelopmentFeatureStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const db = supabase as unknown as SupabaseClient<any>;
+  const { data, error } = await db.rpc("get_public_feature_releases");
+  if (error) {
+    console.error("[maintenance] Could not read public feature release status.", error);
+    return [];
+  }
+  return data ?? [];
+});
+
+export const getFeatureReleaseSettings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as SupabaseClient<any>;
+    const { data, error } = await db
+      .from("system_feature_releases")
+      .select("id, feature_key, name, route_path, description, status, progress, updated_at")
+      .order("updated_at", { ascending: false });
+    if (error) throw new Error("Could not load feature development progress.");
+    return data ?? [];
+  });
+
+export const saveFeatureRelease = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => featureReleaseInput.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as SupabaseClient<any>;
+    const now = new Date().toISOString();
+    const { data: saved, error } = await db
+      .from("system_feature_releases")
+      .upsert(
+        {
+          feature_key: data.featureKey,
+          name: data.name,
+          route_path: data.routePath,
+          description: data.description?.trim() || null,
+          status: data.status,
+          progress: data.progress,
+          updated_by: context.userId,
+          updated_at: now,
+        },
+        { onConflict: "feature_key" },
+      )
+      .select("id, feature_key, name, route_path, description, status, progress, updated_at")
+      .single();
+    if (error) {
+      if (error.code === "23505") {
+        throw new Error("That feature key or route is already registered.");
+      }
+      throw new Error("Could not publish the feature update.");
+    }
+
+    const { error: auditError } = await db.from("audit_logs").insert({
+      actor_id: context.userId,
+      actor_email: (context.claims?.email as string | undefined) ?? null,
+      action: "system.feature_release_updated",
+      entity_type: "system_feature_release",
+      entity_id: saved.id,
+      new_value: saved,
+    });
+    if (auditError) {
+      console.error("[maintenance] Feature update saved but audit recording failed.", auditError);
+      throw new Error("Feature update was saved, but its audit entry failed.");
+    }
+    return saved;
+  });
