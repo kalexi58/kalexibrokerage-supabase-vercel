@@ -3,10 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarDays, Clock, MapPin, ClipboardList } from "lucide-react";
+import { CalendarDays, Clock, MapPin, ClipboardList, Building2, Share2 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
-import { getAgentDashboard, getUpcomingAgentEvents, redeemAgentTokens } from "@/lib/agents.functions";
+import { getAgentDashboard, getUpcomingAgentEvents, getAgentAvailableProperties, redeemAgentTokens } from "@/lib/agents.functions";
 import {
   getMyAgentCommissionSummary,
   requestAgentCommissionPayout,
@@ -18,7 +18,7 @@ import { BackButton } from "@/components/AppShell";
 import { AgentIdCard } from "@/components/AgentIdCard";
 import { AgentMessages } from "@/components/AgentMessages";
 import { validAgent } from "@/lib/agent-rules";
-import { DEAL_STAGES, DEAL_STAGE_LABEL } from "@/lib/records";
+import { DEAL_STAGES, DEAL_STAGE_LABEL, formatMoney, titleCase } from "@/lib/records";
 
 export const Route = createFileRoute("/_authenticated/agent-portal")({
   head: () => ({ meta: [{ title: "My Agent Dashboard — Kalexi" }, { name: "description", content: "Your referrals, approximate rewards and private Kalexi conversations." }, { property: "og:title", content: "My Agent Dashboard — Kalexi" }, { property: "og:description", content: "Your Kalexi agent performance and rewards." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -48,6 +48,13 @@ function AgentPortal() {
     enabled: !!q.data && q.data.kind !== "pending",
     refetchOnWindowFocus: true,
   });
+  const propertiesQuery = useQuery({
+    queryKey: ["agent-verified-available-properties"],
+    queryFn: () => getAgentAvailableProperties(),
+    enabled: !!q.data && q.data.kind === "agent",
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
   const commissionQuery = useQuery({
     queryKey: ["agent-commission-summary"],
     queryFn: () => getMyAgentCommissionSummary(),
@@ -57,7 +64,7 @@ function AgentPortal() {
   });
   const redeemTokens = useServerFn(redeemAgentTokens);
   const requestCommissionPayout = useServerFn(requestAgentCommissionPayout);
-  const [tab, setTab] = useState<"overview" | "clients" | "events" | "card" | "messages">("overview");
+  const [tab, setTab] = useState<"overview" | "clients" | "properties" | "events" | "card" | "messages">("overview");
   const [tokensToRedeem, setTokensToRedeem] = useState(1);
   const [commissionAmounts, setCommissionAmounts] = useState<Record<string, string>>({});
   async function signOut() { qc.clear(); await supabase.auth.signOut(); navigate({ to: "/", replace: true }); }
@@ -155,7 +162,7 @@ function AgentPortal() {
         </div>
 
         <div className="no-print grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          {([["overview", "Overview"], ["clients", "My clients"], ["events", `Upcoming events (${eventsQuery.data?.length ?? 0})`], ["card", "ID card"], ["messages", `Messages (${d.notices.length})`]] as const).map(([k, l]) => (
+          {([["overview", "Overview"], ["clients", "My clients"], ["properties", "Available properties"], ["events", `Upcoming events (${eventsQuery.data?.length ?? 0})`], ["card", "ID card"], ["messages", `Messages (${d.notices.length})`]] as const).map(([k, l]) => (
             <Button key={k} size="sm" variant={tab === k ? "default" : "outline"} onClick={() => setTab(k)}>{l}</Button>
           ))}
         </div>
@@ -508,6 +515,62 @@ function AgentPortal() {
                 })}
               </div>
             ) : <p className="text-sm text-muted-foreground">No referred clients yet — share your link to get started.</p>}
+          </section>
+        )}
+
+        {tab === "properties" && (
+          <section className={box}>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display font-semibold">Verified available properties</h2>
+                <p className="mt-1 text-xs text-muted-foreground">Read-only listings approved by Kalexi. Only currently available and verified properties appear here.</p>
+              </div>
+              <span className="rounded-full border px-3 py-1 text-xs">{propertiesQuery.data?.length ?? 0} listings</span>
+            </div>
+            {propertiesQuery.isLoading ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">Loading approved listings…</p>
+            ) : propertiesQuery.isError ? (
+              <div className="rounded-lg border border-destructive/30 p-4 text-sm">
+                <p className="text-destructive">The property catalogue could not be loaded.</p>
+                <Button className="mt-3" size="sm" variant="outline" onClick={() => void propertiesQuery.refetch()}>Retry</Button>
+              </div>
+            ) : propertiesQuery.data?.length ? (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {propertiesQuery.data.map((property) => {
+                  const photo = property.media.find((item) => item.mimeType.startsWith("image/"));
+                  const price = property.asking_price === null ? "Price on request" : formatMoney(Number(property.asking_price), property.currency);
+                  const share = () => {
+                    const message = [
+                      "KALEXI BROKERAGE LTD | VERIFIED PROPERTY",
+                      property.name + " (" + property.property_ref + ")",
+                      titleCase(property.category) + " · " + property.location,
+                      "Asking price: " + price,
+                      property.description?.trim() || "",
+                      "This listing was marked verified and available by Kalexi at the time it was shared.",
+                      "Contact Kalexi Brokerage Ltd to arrange a viewing and confirm current availability."
+                    ].filter(Boolean).join("\n");
+                    window.open("https://wa.me/?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
+                  };
+                  return (
+                    <article key={property.id} className="overflow-hidden rounded-xl border bg-card">
+                      {photo ? <img src={photo.url} alt={property.name} className="h-44 w-full object-cover" loading="lazy" /> : <div className="flex h-44 items-center justify-center bg-muted"><Building2 className="h-10 w-10 text-muted-foreground" /></div>}
+                      <div className="space-y-3 p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0"><p className="text-[10px] font-semibold text-muted-foreground">{property.property_ref}</p><h3 className="font-semibold">{property.name}</h3></div>
+                          <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-semibold text-emerald-800">Verified</span>
+                        </div>
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{property.location}</p>
+                        <div className="flex items-center justify-between gap-2 border-t pt-3"><span className="text-xs text-muted-foreground">{titleCase(property.category)}</span><span className="text-sm font-semibold">{price}</span></div>
+                        {property.description ? <p className="line-clamp-3 text-xs text-muted-foreground">{property.description}</p> : null}
+                        <Button size="sm" className="w-full" onClick={share}><Share2 className="mr-2 h-4 w-4" />Share listing on WhatsApp</Button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-dashed p-8 text-center"><Building2 className="mx-auto mb-2 h-8 w-8 text-muted-foreground" /><p className="font-medium">No verified properties are currently available</p><p className="mt-1 text-sm text-muted-foreground">New approved listings will appear here automatically.</p></div>
+            )}
           </section>
         )}
 
