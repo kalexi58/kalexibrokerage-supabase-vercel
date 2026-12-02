@@ -188,9 +188,28 @@ function MaintenanceClientGuard() {
 function PwaInstallRegistration() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((error) => {
-      console.error("[Kalexi PWA] Service worker registration failed.", error);
-    });
+
+    let refreshing = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    const onControllerChange = () => {
+      // Reload an already-installed app once when a newly deployed worker
+      // takes control, so old JavaScript bundles are replaced together.
+      if (!hadController || refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    };
+
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+    void navigator.serviceWorker
+      .register("/sw.js", { scope: "/", updateViaCache: "none" })
+      .then((registration) => registration.update())
+      .catch((error) => {
+        console.error("[Kalexi PWA] Service worker update check failed.", error);
+      });
+
+    return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+    };
   }, []);
   return null;
 }
