@@ -79,20 +79,27 @@ function UsersPage() {
   const staff = useQuery({
     queryKey: ["staff"],
     queryFn: async () => {
-      const [{ data: profiles }, { data: roles }] = await Promise.all([
+      const [{ data: profiles, error: profileError }, { data: roles, error: rolesError }, { data: agentRows, error: agentsError }] = await Promise.all([
         supabase
           .from("profiles")
           .select("id, full_name, email, phone, job_title, department, photo_url, status, last_login_at")
           .order("created_at", { ascending: true }),
         supabase.from("user_roles").select("user_id, role"),
+        supabase.from("agents").select("user_id").not("user_id", "is", null),
       ]);
+      if (profileError) throw profileError;
+      if (rolesError) throw rolesError;
+      if (agentsError) throw agentsError;
+      const agentUserIds = new Set((agentRows ?? []).map((agent) => agent.user_id).filter((id): id is string => Boolean(id)));
       const byUser = new Map<string, AppRole[]>();
       for (const r of roles ?? []) {
         const list = byUser.get(r.user_id) ?? [];
         list.push(r.role as AppRole);
         byUser.set(r.user_id, list);
       }
-      return ((profiles ?? []) as StaffRow[]).map((p) => ({ ...p, roles: byUser.get(p.id) ?? [] }));
+      return ((profiles ?? []) as StaffRow[])
+        .filter((profile) => !agentUserIds.has(profile.id))
+        .map((p) => ({ ...p, roles: byUser.get(p.id) ?? [] }));
     },
   });
 
@@ -114,7 +121,7 @@ function UsersPage() {
       const profilesById = new Map((profileRows.data ?? []).map((profile) => [profile.id, profile]));
       return (data ?? []).map((agent) => ({
         ...agent,
-        login_status: agent.user_id ? profilesById.get(agent.user_id)?.status ?? "No employee profile" : "No login linked",
+        login_status: agent.user_id ? profilesById.get(agent.user_id)?.status ?? "Linked profile unavailable" : "No login linked",
         last_login_at: agent.user_id ? profilesById.get(agent.user_id)?.last_login_at ?? null : null,
       })) as (AgentRow & { login_status: string; last_login_at: string | null })[];
     },
