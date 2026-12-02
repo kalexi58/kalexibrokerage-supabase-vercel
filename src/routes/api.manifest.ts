@@ -15,10 +15,10 @@ export const Route = createFileRoute("/api/manifest")({
           if (error) throw error;
 
           const origin = new URL(request.url).origin;
-          let iconUrl = origin + "/favicon.png";
+          let iconUrl = origin + "/api/brand-icon";
           let iconType = "image/png";
           if (branding.logo_path) {
-            iconUrl = db.storage.from("company-branding").getPublicUrl(branding.logo_path).data.publicUrl;
+            iconUrl = origin + "/api/brand-icon";
             const extension = branding.logo_path.split(".").pop()?.toLowerCase();
             iconType = extension === "jpg" || extension === "jpeg"
               ? "image/jpeg"
