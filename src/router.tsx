@@ -20,6 +20,7 @@ export const getRouter = () => {
           url.pathname.startsWith("/api/") ||
           url.pathname.startsWith("/client-register/") ||
           url.pathname.startsWith("/verify/") ||
+          url.pathname.startsWith("/agent/verify/") ||
           url.pathname.startsWith("/r/") ||
           url.pathname.startsWith("/f/") ||
           url.pathname.startsWith("/join/");
