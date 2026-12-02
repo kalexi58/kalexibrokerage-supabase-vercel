@@ -639,7 +639,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
           ) : systemPageErrorsQuery.data?.length ? (
             <div className="mt-3 space-y-3">
               {systemPageErrorsQuery.data.map((entry) => {
-                const details = (entry.new_value ?? {}) as Record<string, unknown>;
+                const details = (entry.new_value && typeof entry.new_value === "object" && !Array.isArray(entry.new_value) ? entry.new_value : {}) as Record<string, unknown>;
                 return (
                   <details key={entry.id} className="rounded-lg border p-3">
                     <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-sm">
