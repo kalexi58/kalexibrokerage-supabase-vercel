@@ -89,6 +89,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "Kalexi Brokerage management and operations workspace.",
       },
       { property: "og:type", content: "website" },
+      { name: "theme-color", content: "#101b33" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
@@ -97,6 +98,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
       {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Sora:wght@400;500;600&display=swap",
@@ -129,6 +131,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <InterfaceThemeSync />
+      <PwaInstallRegistration />
       <CalendarNotificationListener />
       <MaintenanceClientGuard />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
@@ -178,5 +181,16 @@ function MaintenanceClientGuard() {
     }
   }, [access.data?.isSuperAdmin, pathname, status.data?.maintenanceEnabled]);
 
+  return null;
+}
+
+
+function PwaInstallRegistration() {
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((error) => {
+      console.error("[Kalexi PWA] Service worker registration failed.", error);
+    });
+  }, []);
   return null;
 }
