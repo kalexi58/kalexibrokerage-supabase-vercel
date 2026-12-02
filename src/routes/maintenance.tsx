@@ -653,7 +653,13 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="feature-name">Feature name</Label>
-              <Input id="feature-name" value={featureName} maxLength={120} onChange={(event) => setFeatureName(event.target.value)} placeholder="e.g. Property analytics" />
+              <Input id="feature-name" value={featureName} maxLength={120} onChange={(event) => {
+                const nextName = event.target.value;
+                const slug = nextName.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+                const previousSlug = featureName.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+                setFeatureName(nextName);
+                if (!featureKey || featureKey === previousSlug) setFeatureKey(slug);
+              }} placeholder="e.g. Property analytics" />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="feature-key">Feature key</Label>
@@ -685,7 +691,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button disabled={savingFeature || !featureKey.trim() || !featureName.trim() || !featureRoute.trim()} onClick={() => void publishFeatureUpdate()}>
-              {savingFeature ? "Publishing…" : "Update feature"}
+              {savingFeature ? "Updating…" : "Update"}
             </Button>
             <Button variant="outline" disabled={savingFeature} onClick={() => {
               setFeatureKey("");
@@ -787,7 +793,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
             disabled={saving || settingsQuery.isLoading || settingsQuery.isError || !settings}
             onClick={() => void save(settings?.maintenance_enabled ?? false)}
           >
-            {saving ? "Saving…" : "Save announcement & estimate"}
+            {saving ? "Saving…" : "Update release information"}
           </Button>
           <Button variant="outline" onClick={() => setPreview(true)}>
             Preview maintenance page
