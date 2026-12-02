@@ -43,7 +43,7 @@ export const getMaintenanceStatus = createServerFn({ method: "GET" }).handler(as
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: release, error } = await supabaseAdmin
     .from("system_maintenance")
-    .select("app_version")
+    .select("app_version, app_release_notes")
     .eq("id", MAINTENANCE_ROW_ID)
     .single();
   if (error) throw new Error("Could not read the system release version.");
@@ -52,6 +52,7 @@ export const getMaintenanceStatus = createServerFn({ method: "GET" }).handler(as
     maintenanceMessage: state.maintenance_message,
     estimatedCompletionTime: state.estimated_completion_time,
     appVersion: release.app_version || getApplicationVersion(),
+    releaseNotes: release.app_release_notes,
   };
 });
 
