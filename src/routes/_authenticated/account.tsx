@@ -281,7 +281,7 @@ function AccountPage() {
                       <p className="break-words text-base font-bold">{p.full_name ?? "Kalexi Staff"}</p>
                       <p className="text-xs text-slate-600">{p.job_title ?? "Staff Member"}</p>
                       <p className="text-xs text-slate-600">{p.department ?? "Kalexi Brokerage"}</p>
-                      <p className="break-all text-[10px] text-slate-500">{p.email ?? session.email ?? ""}</p>
+                      <p className="break-all text-[10px] text-slate-500">{p.email ?? ""}</p>
                       <p className="pt-1 text-xs font-bold tracking-wide">
                         KBL-EMP-{session.userId.replaceAll("-", "").slice(0, 8).toUpperCase()}
                       </p>
