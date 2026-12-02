@@ -433,6 +433,17 @@ function FinanceOperationsPage() {
     },
     onError: (error: Error) => toast.error(error.message),
   });
+  const updatePayrollEmployee = useMutation({
+    mutationFn: async (input: {id:string;gross:number;active:boolean}) => {
+      if (!session) throw new Error("Your session expired. Sign in again.");
+      const { error } = await supabase.from("payroll_employee_settings")
+        .update({ gross_monthly_salary: input.gross, active: input.active, updated_by: session.userId, updated_at: new Date().toISOString() })
+        .eq("id",input.id);
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Payroll employee settings updated. Existing payroll runs remain unchanged."); void qc.invalidateQueries({ queryKey: ["payroll-employee-settings"] }); },
+    onError: (error: Error) => toast.error(error.message),
+  });
   const generatePayroll = useMutation({
     mutationFn: async () => {
       const { data, error } = await supabase.rpc("create_payroll_run", { _period_start: payrollPeriod, _pay_date: payDate });
@@ -624,7 +635,7 @@ function FinanceOperationsPage() {
           </CardContent></Card> : <Notice text="Payroll setup is restricted to Finance payroll managers." />}
           <Card><CardContent className="p-5">
             <h2 className="mb-3 font-semibold">Payroll employees</h2>
-            {(payrollSettings.data ?? []).length === 0 ? <Notice text="No employees have been configured for payroll yet." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Employee</th><th className="p-2">Ref</th><th className="p-2">Gross salary</th><th className="p-2">Residency</th><th className="p-2">NSSF</th><th className="p-2">Status</th></tr></thead><tbody>{(payrollSettings.data ?? []).map((e) => <tr key={e.id} className="border-b"><td className="p-2">{(staffProfiles.data ?? []).find((p) => p.profile_id === e.profile_id)?.full_name ?? e.employee_ref}</td><td className="p-2">{e.employee_ref}</td><td className="p-2">{formatMoney(Number(e.gross_monthly_salary),e.currency)}</td><td className="p-2">{e.tax_residency}</td><td className="p-2">{e.nssf_eligible ? "Eligible" : "Not eligible"}</td><td className="p-2"><StatusPill status={e.active ? "active" : "inactive"} /></td></tr>)}</tbody></table></div>}
+            {(payrollSettings.data ?? []).length === 0 ? <Notice text="No employees have been configured for payroll yet." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Employee</th><th className="p-2">Ref</th><th className="p-2">Gross salary</th><th className="p-2">Residency</th><th className="p-2">NSSF</th><th className="p-2">Status</th>{canPayrollManage?<th className="p-2">Actions</th>:null}</tr></thead><tbody>{(payrollSettings.data ?? []).map((e) => <tr key={e.id} className="border-b"><td className="p-2">{(staffProfiles.data ?? []).find((p) => p.profile_id === e.profile_id)?.full_name ?? e.employee_ref}</td><td className="p-2">{e.employee_ref}</td><td className="p-2">{formatMoney(Number(e.gross_monthly_salary),e.currency)}</td><td className="p-2">{e.tax_residency}</td><td className="p-2">{e.nssf_eligible ? "Eligible" : "Not eligible"}</td><td className="p-2"><StatusPill status={e.active ? "active" : "inactive"} /></td>{canPayrollManage?<td className="p-2"><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { const value=window.prompt(`New monthly gross salary for ${e.employee_ref}:`,String(e.gross_monthly_salary)); if(value===null)return; const amount=Number(value); if(!Number.isFinite(amount)||amount<=0){toast.error("Enter a valid positive salary.");return;} updatePayrollEmployee.mutate({id:e.id,gross:amount,active:e.active}); }}>Change salary</Button><Button size="sm" variant="outline" onClick={() => updatePayrollEmployee.mutate({id:e.id,gross:Number(e.gross_monthly_salary),active:!e.active})}>{e.active?"Deactivate":"Reactivate"}</Button></div></td>:null}</tr>)}</tbody></table></div>}
           </CardContent></Card>
           {canPayrollManage ? <Card><CardContent className="flex flex-wrap items-end gap-3 p-5"><Field label="Payroll month"><Input type="date" value={payrollPeriod} onChange={(e) => {
               const monthStart = e.target.value.slice(0,7)+"-01";
