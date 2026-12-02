@@ -142,7 +142,7 @@ function SignInPage() {
     if (!sessionData.session?.user) {
       throw new Error("Your sign-in session is missing. Please sign in again.");
     }
-    if (await resolveAgentAccount()) return "/agent-portal";
+    try {\n      if (await resolveAgentAccount()) return "/agent-portal";\n    } catch (agentLookupError) {\n      // Agent classification must not block a valid password sign-in.\n      // Server-side Supabase URL validation reports configuration faults separately.\n      console.error("[Kalexi agent workspace lookup failed; using staff workspace]", agentLookupError);\n    }
     const saved = window.localStorage.getItem("kalexi:last-workspace");
     if (saved && saved.startsWith("/") && !saved.startsWith("//") &&
       !["/", "/maintenance", "/reset-password"].includes(saved) &&
