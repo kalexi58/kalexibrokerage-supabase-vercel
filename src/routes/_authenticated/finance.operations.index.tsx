@@ -480,7 +480,7 @@ function FinanceOperationsPage() {
       });
       if (error) throw error;
     },
-    onSuccess: () => { toast.success("Tax obligation recorded."); setTaxForm({type:"VAT",periodStart:today.slice(0,7)+"-01",periodEnd:today,dueOn:today,currency:"UGX",amount:"",notes:"",liabilityAccountId:"",counterAccountId:""}); invalidateFinance(); },
+    onSuccess: () => { toast.success("Tax obligation submitted for independent journal approval."); setTaxForm({type:"VAT",periodStart:today.slice(0,7)+"-01",periodEnd:today,dueOn:today,currency:"UGX",amount:"",notes:"",liabilityAccountId:"",counterAccountId:""}); invalidateFinance(); },
     onError: (error: Error) => toast.error(error.message),
   });
   const payTax = useMutation({
