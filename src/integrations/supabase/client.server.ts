@@ -4,6 +4,22 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
+function resolveSupabaseUrl(): string | null {
+  const candidates = [process.env["SUPABASE_URL"], process.env["VITE_SUPABASE_URL"]];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    try {
+      const parsed = new URL(candidate);
+      if ((parsed.protocol === "https:" || parsed.protocol === "http:") && parsed.hostname) {
+        return parsed.origin;
+      }
+    } catch {
+      // Ignore malformed values such as "/" and try the Vite URL fallback.
+    }
+  }
+  return null;
+}
+
 function isNewSupabaseApiKey(value: string): boolean {
   return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
 }
@@ -29,7 +45,7 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 }
 
 function createSupabaseAdminClient() {
-  const SUPABASE_URL = process.env['SUPABASE_URL'];
+  const SUPABASE_URL = resolveSupabaseUrl();
   // New-style Supabase projects call this the "secret key" (sb_secret_...); legacy projects use the service_role JWT.
   const SUPABASE_SERVICE_ROLE_KEY = process.env['SUPABASE_SECRET_KEY'] || process.env['SUPABASE_SERVICE_ROLE_KEY'];
 
