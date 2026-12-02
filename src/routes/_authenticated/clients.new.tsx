@@ -72,6 +72,7 @@ function RegisterClient() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [servicePaymentMethod, setServicePaymentMethod] = useState("bank_transfer");
+  const [serviceQuoteAmount, setServiceQuoteAmount] = useState("");
 
   const serviceCatalog = useQuery({
     queryKey: ["client-registration-service-catalog"],
@@ -116,6 +117,9 @@ function RegisterClient() {
       }
       setErrors({});
       const v = parsed.data;
+      if (selectedService?.allow_custom_price && (!serviceQuoteAmount.trim() || !Number.isFinite(Number(serviceQuoteAmount)) || Number(serviceQuoteAmount) < 0)) {
+        throw new Error("Enter a valid agreed price for the selected service.");
+      }
       let agentId: string | null = null;
       if (form.referral_code.trim()) {
         const ref = await lookupReferral({ data: { code: form.referral_code.trim() } });
@@ -171,7 +175,7 @@ function RegisterClient() {
           service_id: selected.id,
           service_code_snapshot: selected.service_code,
           service_name_snapshot: selected.name,
-          amount: Number(selected.default_price),
+          amount: selected.allow_custom_price ? Number(serviceQuoteAmount) : Number(selected.default_price),
           currency: selected.currency,
           payment_method: servicePaymentMethod,
           payment_terms_snapshot: selected.payment_terms,
@@ -344,6 +348,7 @@ function RegisterClient() {
                   setSelectedServiceId(value);
                   const selected = (serviceCatalog.data ?? []).find((item) => item.id === value);
                   setServicePaymentMethod(selected?.payment_methods[0] ?? "bank_transfer");
+                  setServiceQuoteAmount(selected ? String(selected.default_price) : "");
                 }}>
                   <SelectTrigger><SelectValue placeholder={serviceCatalog.isLoading ? "Loading services…" : "No service selected"} /></SelectTrigger>
                   <SelectContent>
@@ -360,6 +365,9 @@ function RegisterClient() {
                     <p className="text-lg font-semibold">{formatMoney(Number(selectedService.default_price), selectedService.currency)}</p>
                     {selectedService.allow_custom_price ? <p className="text-xs text-muted-foreground">Custom pricing permitted by catalogue rules</p> : null}
                   </div>
+                  {selectedService.allow_custom_price ? <Field label="Agreed quotation amount">
+                    <Input type="number" min="0" step="0.01" value={serviceQuoteAmount} onChange={(e) => setServiceQuoteAmount(e.target.value)} />
+                  </Field> : null}
                   <Field label="Expected payment method">
                     <Select value={servicePaymentMethod} onValueChange={setServicePaymentMethod}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
