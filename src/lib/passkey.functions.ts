@@ -114,6 +114,9 @@ export const beginPasskeyRegistration = createServerFn({ method: "POST" })
         transports: credential.transports as never,
       })),
       authenticatorSelection: {
+        // Prefer the device's built-in authenticator: Face ID, Touch ID,
+        // Android biometrics/screen lock, or Windows Hello.
+        authenticatorAttachment: "platform",
         residentKey: "required",
         userVerification: "required",
       },
