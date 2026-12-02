@@ -598,14 +598,27 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
             <p className="mt-3 text-sm text-destructive">Page checks could not run. Retry after confirming the connection.</p>
           ) : (
             <div className="mt-3 divide-y">
-              {(routeChecksQuery.data ?? []).map((route) => (
-                <div key={route.path} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                  <div><p className="text-sm font-medium">{route.name}</p><p className="text-xs text-muted-foreground">{route.path}</p></div>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${route.reachable ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
-                    {route.reachable ? `Responding · HTTP ${route.httpStatus}` : route.httpStatus ? `HTTP ${route.httpStatus}` : "Connection error"}
-                  </span>
-                </div>
-              ))}
+              {(routeChecksQuery.data ?? []).map((route) => {
+                const release = (featureQuery.data ?? []).find((feature: { route_path: string; status: string }) => feature.route_path === route.path);
+                const statusLabel = release?.status === "under_development"
+                  ? "Under development"
+                  : release?.status === "hidden"
+                    ? "Hidden"
+                    : route.reachable
+                      ? "Open · HTTP " + route.httpStatus
+                      : route.httpStatus
+                        ? "HTTP error " + route.httpStatus
+                        : "Connection error";
+                const healthy = release?.status === "under_development" || release?.status === "hidden" ? null : route.reachable;
+                return (
+                  <div key={route.path} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                    <div><p className="text-sm font-medium">{route.name}</p><p className="text-xs text-muted-foreground">{route.path}</p></div>
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${healthy === null ? "bg-amber-100 text-amber-900" : healthy ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
+                      {statusLabel}
+                    </span>
+                  </div>
+                );
+              })}
               {!routeChecksQuery.data?.length && routeChecksQuery.isLoading ? <p className="py-4 text-sm text-muted-foreground">Checking page endpoints…</p> : null}
             </div>
           )}
