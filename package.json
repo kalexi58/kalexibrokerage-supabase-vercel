@@ -10,7 +10,10 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "cap:sync": "cap sync",
+    "cap:android": "cap add android",
+    "cap:ios": "cap add ios"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -75,7 +78,10 @@
     "vite-tsconfig-paths": "^6.0.2",
     "zod": "^3.24.2",
     "@simplewebauthn/browser": "13.3.0",
-    "@simplewebauthn/server": "13.3.3"
+    "@simplewebauthn/server": "13.3.3",
+    "@capacitor/core": "^8.0.0",
+    "@aparajita/capacitor-biometric-auth": "^10.0.0",
+    "@aparajita/capacitor-secure-storage": "^8.0.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
@@ -99,6 +105,7 @@
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",
     "vite": "^8.2.0",
-    "vitest": "^5.0.4"
+    "vitest": "^5.0.4",
+    "@capacitor/cli": "^8.0.0"
   }
 }
