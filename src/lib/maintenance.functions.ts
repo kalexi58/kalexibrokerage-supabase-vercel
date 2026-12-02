@@ -10,6 +10,8 @@ const settingsInput = z.object({
   maintenanceEnabled: z.boolean(),
   maintenanceMessage: z.string().trim().max(1000).nullish(),
   estimatedCompletionTime: z.string().datetime().nullish(),
+  appVersion: z.string().trim().min(1).max(32),
+  releaseNotes: z.string().trim().max(2000).nullish(),
 });
 
 async function assertSuperAdmin(supabase: SupabaseClient<Database>, userId: string) {
@@ -38,10 +40,18 @@ export const getMaintenanceAccess = createServerFn({ method: "GET" })
 
 export const getMaintenanceStatus = createServerFn({ method: "GET" }).handler(async () => {
   const state = await readMaintenanceState(supabase);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: release, error } = await supabaseAdmin
+    .from("system_maintenance")
+    .select("app_version")
+    .eq("id", MAINTENANCE_ROW_ID)
+    .single();
+  if (error) throw new Error("Could not read the system release version.");
   return {
     maintenanceEnabled: state.maintenance_enabled,
     maintenanceMessage: state.maintenance_message,
     estimatedCompletionTime: state.estimated_completion_time,
+    appVersion: release.app_version || getApplicationVersion(),
   };
 });
 
@@ -50,8 +60,13 @@ export const getMaintenanceSettings = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [state, historyResult] = await Promise.all([
+    const [state, releaseResult, historyResult] = await Promise.all([
       readMaintenanceState(context.supabase),
+      supabaseAdmin
+        .from("system_maintenance")
+        .select("app_version, app_release_notes")
+        .eq("id", MAINTENANCE_ROW_ID)
+        .single(),
       supabaseAdmin
         .from("audit_logs")
         .select("id, created_at, actor_email, action")
@@ -63,6 +78,7 @@ export const getMaintenanceSettings = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false })
         .limit(10),
     ]);
+    if (releaseResult.error) throw new Error("Could not load the system release settings.");
     if (historyResult.error) throw new Error("Could not load maintenance change history.");
 
     let updatedBy: { fullName: string; email: string } | null = null;
@@ -77,7 +93,13 @@ export const getMaintenanceSettings = createServerFn({ method: "GET" })
       if (data) updatedBy = { fullName: data.full_name, email: data.email };
     }
 
-    return { ...state, updatedBy, history: historyResult.data ?? [] };
+    return {
+      ...state,
+      appVersion: releaseResult.data.app_version,
+      releaseNotes: releaseResult.data.app_release_notes,
+      updatedBy,
+      history: historyResult.data ?? [],
+    };
   });
 
 export const getMaintenanceHealth = createServerFn({ method: "GET" })
@@ -89,10 +111,17 @@ export const getMaintenanceHealth = createServerFn({ method: "GET" })
 
     try {
       await readMaintenanceState(context.supabase);
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: release, error: releaseError } = await supabaseAdmin
+        .from("system_maintenance")
+        .select("app_version")
+        .eq("id", MAINTENANCE_ROW_ID)
+        .single();
+      if (releaseError) throw releaseError;
 
       return {
         application: "healthy" as const,
-        version: getApplicationVersion(),
+        version: release.app_version || getApplicationVersion(),
         database: "healthy" as const,
         checkedAt,
         durationMs: Date.now() - startedAt,
@@ -140,10 +169,12 @@ export const saveMaintenanceSettings = createServerFn({ method: "POST" })
         estimated_completion_time: data.estimatedCompletionTime ?? null,
         maintenance_updated_at: now,
         maintenance_updated_by: context.userId,
+        app_version: data.appVersion,
+        app_release_notes: data.releaseNotes?.trim() || null,
       })
       .eq("id", MAINTENANCE_ROW_ID)
       .select(
-        "maintenance_enabled, maintenance_message, maintenance_start_time, estimated_completion_time, maintenance_updated_at, maintenance_updated_by",
+        "maintenance_enabled, maintenance_message, maintenance_start_time, estimated_completion_time, maintenance_updated_at, maintenance_updated_by, app_version, app_release_notes",
       )
       .single();
     if (error) throw new Error(`Could not save maintenance settings: ${error.message}`);
