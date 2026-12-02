@@ -217,3 +217,26 @@ export const saveMaintenanceSettings = createServerFn({ method: "POST" })
 
     return updated;
   });
+
+
+export const getDatabaseStorageUsage = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as (
+      functionName: string,
+    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const { data, error } = await rpc("get_database_storage_usage");
+    if (error) throw new Error(`Could not read live database storage: ${error.message}`);
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || typeof row !== "object") throw new Error("Database storage metrics returned no data.");
+    return row as {
+      database_name: string;
+      used_bytes: number;
+      quota_bytes: number;
+      used_percent: number;
+      remaining_bytes: number;
+      measured_at: string;
+    };
+  });
