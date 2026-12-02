@@ -8,7 +8,9 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { getCompanyBranding } from "@/lib/brand.functions";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "../components/ui/sonner";
@@ -102,7 +104,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "manifest", href: "/api/manifest" },
       {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Sora:wght@400;500;600&display=swap",
@@ -135,7 +137,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <InterfaceThemeSync />
+      <BrandingIconSync />
       <PwaInstallRegistration />
+      <PwaInstallPrompt />
       <CalendarNotificationListener />
       <MaintenanceClientGuard />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
@@ -225,6 +229,115 @@ function PwaInstallRegistration() {
   return null;
 }
 
+
+
+function BrandingIconSync() {
+  const getBranding = useServerFn(getCompanyBranding);
+  const branding = useQuery({
+    queryKey: ["company-branding"],
+    queryFn: () => getBranding({ data: undefined }),
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  });
+
+  useEffect(() => {
+    const iconUrl = branding.data?.logoUrl ?? "/favicon.png";
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]') ?? document.createElement("link");
+    icon.rel = "icon";
+    icon.href = iconUrl;
+    document.head.appendChild(icon);
+    const appleIcon = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]') ?? document.createElement("link");
+    appleIcon.rel = "apple-touch-icon";
+    appleIcon.href = iconUrl;
+    document.head.appendChild(appleIcon);
+  }, [branding.data?.logoUrl, branding.data?.updatedAt]);
+
+  return null;
+}
+
+type InstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+};
+
+function PwaInstallPrompt() {
+  const getBranding = useServerFn(getCompanyBranding);
+  const { data: branding } = useQuery({
+    queryKey: ["company-branding"],
+    queryFn: () => getBranding({ data: undefined }),
+    staleTime: 60_000,
+  });
+  const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
+  const [visible, setVisible] = useState(false);
+  const [isIos, setIsIos] = useState(false);
+  const [showIosSteps, setShowIosSteps] = useState(false);
+
+  useEffect(() => {
+    const standalone = window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (standalone) return;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    setIsIos(ios);
+    const canRemind = () => {
+      try {
+        return Number(window.localStorage.getItem("kalexi:pwa-install-dismissed-until") ?? 0) < Date.now();
+      } catch { return true; }
+    };
+    const showAfterDelay = () => {
+      if (!canRemind()) return;
+      window.setTimeout(() => setVisible(true), 18_000);
+    };
+    const onBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setInstallEvent(event as InstallPromptEvent);
+      showAfterDelay();
+    };
+    const onInstalled = () => { setVisible(false); setInstallEvent(null); };
+    if (ios) showAfterDelay();
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  function dismiss() {
+    try {
+      window.localStorage.setItem("kalexi:pwa-install-dismissed-until", String(Date.now() + 7 * 24 * 60 * 60 * 1000));
+    } catch { /* ignore unavailable storage */ }
+    setVisible(false);
+  }
+
+  async function install() {
+    if (installEvent) {
+      await installEvent.prompt();
+      const choice = await installEvent.userChoice;
+      if (choice.outcome === "accepted") { setVisible(false); setInstallEvent(null); }
+      return;
+    }
+    if (isIos) setShowIosSteps(true);
+  }
+
+  if (!visible) return null;
+  return (
+    <div className="fixed bottom-4 left-4 right-4 z-[120] mx-auto max-w-md rounded-2xl border border-border bg-background p-4 shadow-2xl sm:bottom-6 sm:left-auto sm:right-6">
+      <div className="flex items-start gap-3">
+        <img src={branding?.logoUrl ?? "/favicon.png"} alt="Kalexi app icon" className="h-12 w-12 shrink-0 rounded-xl border bg-white object-contain p-1" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">Install Kalexi System</p>
+          <p className="mt-1 text-sm text-muted-foreground">Add the system to your device for quicker access and an app-like experience.</p>
+        </div>
+        <button type="button" onClick={dismiss} aria-label="Dismiss install reminder" className="rounded-md px-2 py-1 text-muted-foreground hover:bg-muted">×</button>
+      </div>
+      {showIosSteps ? <p className="mt-3 rounded-lg bg-muted p-3 text-sm">In Safari, tap Share, then choose “Add to Home Screen”, and confirm Add.</p> : null}
+      <div className="mt-3 flex justify-end gap-2">
+        <button type="button" onClick={dismiss} className="rounded-md border px-3 py-2 text-sm">Not now</button>
+        <button type="button" onClick={() => void install()} className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">{isIos ? "How to install" : "Install app"}</button>
+      </div>
+    </div>
+  );
+}
 
 function FeatureDevelopmentOverlay() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
