@@ -18,7 +18,6 @@ import {
 import { greeting } from "@/lib/rbac";
 import { APP_VERSION_DISPLAY } from "@/lib/app-version";
 import { getMaintenanceStatus } from "@/lib/maintenance.functions";
-import { useRefreshSession } from "@/hooks/useSession";
 import { KalexiMark } from "@/components/KalexiMark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,7 +54,6 @@ type LoginMethod = "email" | "phone";
 
 function SignInPage() {
   const navigate = useNavigate();
-  const refreshSession = useRefreshSession();
   const releaseQuery = useQuery({
     queryKey: ["maintenance-status"],
     queryFn: () => getMaintenanceStatus({ data: undefined }),
@@ -134,21 +132,30 @@ function SignInPage() {
   }
 
   async function landingRoute() {
-    // Read the session already established by sign-in. Calling getUser() here
-    // adds an unnecessary Auth API round-trip and can fail while an old refresh
-    // token is being rotated, even though password sign-in just succeeded.
+    // Password authentication has already succeeded. Confirm the locally stored
+    // session, but never let the optional agent-routing lookup hold up sign-in.
     const { data: sessionData, error } = await supabase.auth.getSession();
     if (error) throw error;
     if (!sessionData.session?.user) {
       throw new Error("Your sign-in session is missing. Please sign in again.");
     }
+
+    let agentTimeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      if (await resolveAgentAccount()) return "/agent-portal";
+      const isAgent = await Promise.race([
+        resolveAgentAccount(),
+        new Promise<boolean>((resolve) => {
+          agentTimeout = setTimeout(() => resolve(false), 2500);
+        }),
+      ]);
+      if (isAgent) return "/agent-portal";
     } catch (agentLookupError) {
-      // Agent classification must not block a valid password sign-in.
-      // Server-side Supabase URL validation reports configuration faults separately.
+      // Optional agent classification must never block a valid password sign-in.
       console.error("[Kalexi agent workspace lookup failed; using staff workspace]", agentLookupError);
+    } finally {
+      if (agentTimeout) clearTimeout(agentTimeout);
     }
+
     const saved = window.localStorage.getItem("kalexi:last-workspace");
     if (saved && saved.startsWith("/") && !saved.startsWith("//") &&
       !["/", "/maintenance", "/reset-password"].includes(saved) &&
@@ -176,7 +183,6 @@ function SignInPage() {
 
   async function openWorkspace() {
     try {
-      await refreshSession();
       await navigate({ to: await landingRoute(), replace: true });
     } catch (workspaceError) {
       console.error("[Kalexi workspace resolution failed]", workspaceError);
@@ -213,11 +219,11 @@ function SignInPage() {
       setError("Incorrect password or sign-in details. Please try again.");
       return;
     }
-    try {
-      await markSignIn();
-    } catch (error) {
+    // Audit logging is useful, but it is not part of authentication. Do not
+    // make the user wait for an optional activity write before opening the app.
+    void markSignIn().catch((error) => {
       console.error("[Kalexi login activity could not be recorded]", error);
-    }
+    });
     await openWorkspace();
   }
 
@@ -234,11 +240,9 @@ function SignInPage() {
         type: "magiclink",
       });
       if (verifyError) throw verifyError;
-      try {
-        await markSignIn();
-      } catch (activityError) {
+      void markSignIn().catch((activityError) => {
         console.error("[Kalexi passkey sign-in activity could not be recorded]", activityError);
-      }
+      });
       await openWorkspace();
     } catch (passkeyError) {
       console.error("[Kalexi passkey sign-in failed]", passkeyError);
@@ -285,11 +289,9 @@ function SignInPage() {
       );
       return;
     }
-    try {
-      await markSignIn();
-    } catch (error) {
+    void markSignIn().catch((error) => {
       console.error("[Kalexi login activity could not be recorded]", error);
-    }
+    });
     toast.success("Super Admin account activated.");
     await openWorkspace();
   }
