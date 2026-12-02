@@ -24,7 +24,7 @@ async function assertSuperAdmin(supabase: SupabaseClient<Database>, userId: stri
 export const getCompanyBranding = createServerFn({ method: "GET" }).handler(async () => {
   const { data, error } = await supabase
     .from("company_branding")
-    .select("logo_path, primary_color, accent_color")
+    .select("logo_path, primary_color, accent_color, updated_at")
     .eq("id", "default")
     .single();
   if (error) {
@@ -39,6 +39,7 @@ export const getCompanyBranding = createServerFn({ method: "GET" }).handler(asyn
     logoUrl,
     primaryColor: data.primary_color,
     accentColor: data.accent_color,
+    updatedAt: data.updated_at,
   };
 });
 
@@ -89,7 +90,7 @@ export const saveBrandAppearance = createServerFn({ method: "POST" })
         updated_by: context.userId,
       })
       .eq("id", "default")
-      .select("logo_path, primary_color, accent_color")
+      .select("logo_path, primary_color, accent_color, updated_at")
       .single();
     if (error) {
       console.error("[branding] Could not save company branding.", error);
@@ -116,6 +117,7 @@ export const saveBrandAppearance = createServerFn({ method: "POST" })
         : null,
       primaryColor: updated.primary_color,
       accentColor: updated.accent_color,
+      updatedAt: updated.updated_at,
     };
   });
 
