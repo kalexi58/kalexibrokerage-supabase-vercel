@@ -75,6 +75,7 @@ export const getMaintenanceSettings = createServerFn({ method: "GET" })
           "system.maintenance_enabled",
           "system.maintenance_disabled",
           "system.maintenance_settings_updated",
+          "system.release_version_updated",
         ])
         .order("created_at", { ascending: false })
         .limit(10),
@@ -154,7 +155,15 @@ export const saveMaintenanceSettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const before = await readMaintenanceState(context.supabase);
+    const [before, releaseBefore] = await Promise.all([
+      readMaintenanceState(context.supabase),
+      supabaseAdmin
+        .from("system_maintenance")
+        .select("app_version, app_release_notes")
+        .eq("id", MAINTENANCE_ROW_ID)
+        .single(),
+    ]);
+    if (releaseBefore.error) throw new Error("Could not read the current system release settings.");
     const now = new Date().toISOString();
     const startedAt = data.maintenanceEnabled
       ? before.maintenance_enabled
@@ -184,14 +193,21 @@ export const saveMaintenanceSettings = createServerFn({ method: "POST" })
       actor_id: context.userId,
       actor_email: (context.claims?.email as string | undefined) ?? null,
       action:
-        before.maintenance_enabled === updated.maintenance_enabled
-          ? "system.maintenance_settings_updated"
-          : data.maintenanceEnabled
+        before.maintenance_enabled !== updated.maintenance_enabled
+          ? data.maintenanceEnabled
             ? "system.maintenance_enabled"
-            : "system.maintenance_disabled",
+            : "system.maintenance_disabled"
+          : releaseBefore.data.app_version !== updated.app_version ||
+              releaseBefore.data.app_release_notes !== updated.app_release_notes
+            ? "system.release_version_updated"
+            : "system.maintenance_settings_updated",
       entity_type: "system_maintenance",
       entity_id: MAINTENANCE_ROW_ID,
-      previous_value: before as never,
+      previous_value: {
+        ...before,
+        app_version: releaseBefore.data.app_version,
+        app_release_notes: releaseBefore.data.app_release_notes,
+      } as never,
       new_value: updated as never,
     });
     if (auditError) {
