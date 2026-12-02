@@ -341,7 +341,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
         <footer className="no-print shrink-0 border-t bg-card px-4 py-2 text-center text-xs text-muted-foreground">
-          {systemStatus.data?.appVersion ? `Kalexi Systems · v${systemStatus.data.appVersion}` : APP_VERSION_DISPLAY}
+          {systemStatus.data?.appVersion ? (
+            <span title={systemStatus.data.releaseNotes ?? undefined}>
+              Kalexi Systems · v{systemStatus.data.appVersion}
+            </span>
+          ) : APP_VERSION_DISPLAY}
         </footer>
       </div>
     </div>
