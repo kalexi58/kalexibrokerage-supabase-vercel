@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -53,7 +53,6 @@ type Step = "email" | "password" | "activate";
 type LoginMethod = "email" | "phone";
 
 function SignInPage() {
-  const navigate = useNavigate();
   const releaseQuery = useQuery({
     queryKey: ["maintenance-status"],
     queryFn: () => getMaintenanceStatus({ data: undefined }),
@@ -172,14 +171,18 @@ function SignInPage() {
 
   async function openWorkspace() {
     try {
-      await navigate({ to: await landingRoute(), replace: true });
+      const target = await landingRoute();
+      // A full same-origin navigation avoids the router's client URL parser
+      // when its deployment base is misconfigured (for example, "/").
+      // The authenticated route then performs its normal server-side checks.
+      window.location.replace(target);
     } catch (workspaceError) {
       console.error("[Kalexi workspace resolution failed]", workspaceError);
       setBusy(false);
       setError(
         workspaceError instanceof Error
-          ? `Sign-in succeeded, but workspace verification failed: ${workspaceError.message}`
-          : "Sign-in succeeded, but workspace verification failed. Please sign in again.",
+          ? `Sign-in succeeded, but Kalexi could not open the workspace: ${workspaceError.message}`
+          : "Sign-in succeeded, but Kalexi could not open the workspace. Please try again.",
       );
     }
   }
