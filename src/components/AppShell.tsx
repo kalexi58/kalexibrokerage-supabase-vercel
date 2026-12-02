@@ -1,7 +1,7 @@
 ﻿import HolidayLoginAnnouncement from './HolidayLoginAnnouncement';
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Activity,
   Archive,
@@ -151,6 +151,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    if (
+      pathname !== "/" &&
+      pathname !== "/maintenance" &&
+      !pathname.startsWith("/client-register/") &&
+      !pathname.startsWith("/verify/")
+    ) {
+      window.localStorage.setItem("kalexi:last-workspace", pathname);
+    }
+  }, [pathname]);
 
   const roles = session?.roles ?? [];
   const groups = navFor(session?.access);
