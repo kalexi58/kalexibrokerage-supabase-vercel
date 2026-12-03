@@ -9,6 +9,8 @@ on:
       - 'android-web/**'
       - 'assets/**'
       - 'public/kalexi-app-icon.svg'
+      - 'scripts/**'
+      - 'src/routes/api.brand-icon.ts'
       - '.github/workflows/android-apk.yml'
       - 'package.json'
       - 'package-lock.json'
@@ -47,9 +49,7 @@ jobs:
           packages: 'platform-tools'
 
       - name: Install application dependencies
-        # The current repository lockfile is missing entries for dependencies
-        # already declared in package.json. npm install resolves that mismatch
-        # inside this disposable runner without committing lockfile changes.
+        # Resolve the repository's existing lockfile mismatch in this disposable runner.
         run: npm install --no-audit --no-fund
 
       - name: Install Capacitor tooling for this build
@@ -58,7 +58,9 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
-      - name: Generate Kalexi launcher icons
+      - name: Generate launcher icon from the live Brand Centre
+        env:
+          KALEXI_BRAND_ICON_URL: https://kalexisystem-1.vercel.app/api/brand-icon
         run: |
           node scripts/generate-android-icons.mjs
           npx capacitor-assets generate --android --assetPath assets --iconBackgroundColor '#101b33' --iconBackgroundColorDark '#101b33'
