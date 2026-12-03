@@ -1,7 +1,8 @@
-﻿import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -369,6 +370,7 @@ function PublicClientRegistration() {
             </CardContent>
           </Card>
         </div>
+        <DocumentExportToolbar />
 
         <style>{`
           @media print {
