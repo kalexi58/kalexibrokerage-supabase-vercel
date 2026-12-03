@@ -452,7 +452,7 @@ html.dark[data-interface-accent="gold"] {
   }
 
   .document-print-root [data-print-hide],
-  .document-print-root .print\\:hidden {
+  .document-print-root .print\:hidden {
     display: none !important;
   }
 
