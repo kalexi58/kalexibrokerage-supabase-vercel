@@ -60,7 +60,8 @@ jobs:
 
       - name: Generate Kalexi launcher icons
         run: |
-          npm install --no-save --package-lock=false @capacitor/assets@4
+          npm install --no-save --package-lock=false @capacitor/assets@4 sharp
+          node scripts/generate-android-icons.mjs
           npx capacitor-assets generate --android --assetPath assets --iconBackgroundColor '#101b33' --iconBackgroundColorDark '#101b33'
 
       - name: Synchronize native project
