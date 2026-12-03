@@ -289,20 +289,13 @@ export function AgentIdCard({
     const photoPng = await urlToPng(photoUrl);
     const signaturePng = await urlToPng(authorizedSignatureUrl);
     const barcodePng = await svgToPng(barcodeRef.current);
-        const logoElement = document.querySelector<HTMLImageElement>(
-      ".agent-id-front header img[alt='Kalexi Brokerage Ltd']"
-    );
-
-    if (!logoElement || !logoElement.complete || !logoElement.naturalWidth) {
-      throw new Error("The displayed Kalexi logo has not finished loading.");
-    }
-
-    const logoPng = await urlToPng(
-      logoElement.currentSrc || logoElement.src
-    );
+        // KalexiMark renders as inline SVG, not an <img>. Capture that exact
+    // displayed SVG instead of searching for a non-existent image element.
+    const logoSvg = logoContainerRef.current?.querySelector("svg") ?? null;
+    const logoPng = await svgToPng(logoSvg);
 
     if (!logoPng) {
-      throw new Error("Could not convert the actual Kalexi logo into a PDF image. Check image access and CORS settings.");
+      throw new Error("Could not convert the Kalexi logo into the PDF. Refresh the card and try again.");
     }
 
     const margin = 3.5;
