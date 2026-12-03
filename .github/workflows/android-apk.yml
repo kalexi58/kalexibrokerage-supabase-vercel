@@ -7,6 +7,8 @@ on:
     paths:
       - 'capacitor.config.ts'
       - 'android-web/**'
+      - 'assets/**'
+      - 'public/kalexi-app-icon.svg'
       - '.github/workflows/android-apk.yml'
       - 'package.json'
       - 'package-lock.json'
@@ -55,6 +57,11 @@ jobs:
 
       - name: Generate Android project
         run: npx cap add android
+
+      - name: Generate Kalexi launcher icons
+        run: |
+          npm install --no-save --package-lock=false @capacitor/assets@4
+          npx capacitor-assets generate --android --assetPath assets --iconBackgroundColor '#101b33' --iconBackgroundColorDark '#101b33'
 
       - name: Synchronize native project
         run: npx cap sync android
