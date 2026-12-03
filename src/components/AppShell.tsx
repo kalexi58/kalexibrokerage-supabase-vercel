@@ -1,4 +1,4 @@
-﻿import HolidayLoginAnnouncement from './HolidayLoginAnnouncement';
+import HolidayLoginAnnouncement from './HolidayLoginAnnouncement';
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
@@ -45,6 +45,7 @@ import { Button } from "@/components/ui/button";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { APP_VERSION_DISPLAY } from "@/lib/app-version";
 import { getMaintenanceStatus } from "@/lib/maintenance.functions";
+import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
 
 const NAV_ICONS: Record<string, LucideIcon> = {
   "/my-availability": CalendarDays,
@@ -349,6 +350,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="no-print mb-4">
             <BackButton />
           </div>
+          <DocumentExportToolbar />
           {children}
         </main>
         <footer className="no-print shrink-0 border-t bg-card px-4 py-2 text-center text-xs text-muted-foreground">
