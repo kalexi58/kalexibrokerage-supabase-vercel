@@ -85,7 +85,7 @@ function ReceiptDocument() {
         />
       </div>
 
-      <article className="mx-auto max-w-[820px] rounded-lg border bg-card p-10 shadow-[var(--shadow-panel)] print:border-0 print:shadow-none">
+      <article className="document-print-root mx-auto max-w-[820px] rounded-lg border bg-card p-10 shadow-[var(--shadow-panel)] print:border-0 print:shadow-none">
         <header className="flex items-start justify-between gap-6 border-b pb-6">
           <div className="flex items-center gap-3">
             <KalexiMark className="h-11 w-11" />
