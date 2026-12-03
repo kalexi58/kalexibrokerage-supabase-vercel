@@ -426,7 +426,7 @@ html.dark[data-interface-accent="gold"] {
     print-color-adjust: exact !important;
   }
 
-  body * {
+  body:has(.document-print-root) * {
     visibility: hidden !important;
   }
 
