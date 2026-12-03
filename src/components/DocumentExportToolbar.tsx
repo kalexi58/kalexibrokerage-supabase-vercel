@@ -63,10 +63,12 @@ export function DocumentExportToolbar() {
             clonedDocument.querySelector<HTMLElement>(".document-print-root") ??
             clonedDocument.querySelector<HTMLElement>("main.workspace-main");
           if (clonedTarget) {
-            clonedTarget.style.setProperty("height", "auto", "important");
+            clonedTarget.style.setProperty("height", height + "px", "important");
+            clonedTarget.style.setProperty("min-height", height + "px", "important");
             clonedTarget.style.setProperty("max-height", "none", "important");
             clonedTarget.style.setProperty("overflow", "visible", "important");
             clonedTarget.style.setProperty("position", "static", "important");
+            clonedTarget.style.setProperty("flex", "none", "important");
             clonedTarget.style.setProperty("width", width + "px", "important");
           }
 
@@ -79,6 +81,11 @@ export function DocumentExportToolbar() {
                 const resolved = rgbFromComputedColor(value);
                 if (resolved) element.style.setProperty(property, resolved, "important");
               }
+            }
+            if (computed.overflowY === "auto" || computed.overflowY === "scroll") {
+              element.style.setProperty("height", "auto", "important");
+              element.style.setProperty("max-height", "none", "important");
+              element.style.setProperty("overflow", "visible", "important");
             }
             if (element.classList.contains("no-print") || element.hasAttribute("data-pdf-ignore")) {
               element.style.setProperty("display", "none", "important");
