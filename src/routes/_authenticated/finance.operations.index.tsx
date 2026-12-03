@@ -372,17 +372,6 @@ function FinanceOperationsPage() {
     onError: (error: Error) => toast.error(error.message),
   });
 
-  const updateServicePrice = useMutation({
-    mutationFn: async (input: {id:string;price:number}) => {
-      if (!session) throw new Error("Your session expired. Sign in again.");
-      const { error } = await supabase.from("finance_service_catalog")
-        .update({ default_price: input.price, updated_by: session.userId, updated_at: new Date().toISOString() })
-        .eq("id",input.id);
-      if (error) throw error;
-    },
-    onSuccess: () => { toast.success("Service price updated. Existing client quotations remain unchanged."); void qc.invalidateQueries({ queryKey: ["finance-service-catalog"] }); },
-    onError: (error: Error) => toast.error(error.message),
-  });
   const updateServiceDetails = useMutation({
     mutationFn: async () => {
       if (!session || !editingService) throw new Error("Your session expired. Sign in again.");
