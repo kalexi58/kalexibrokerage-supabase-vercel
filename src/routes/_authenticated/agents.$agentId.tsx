@@ -180,11 +180,13 @@ function AgentCard() {
         }
       />
 
-      <AgentIdCard
+      <div className="document-print-root">
+        <AgentIdCard
         agent={a}
         photoUrl={photoUrl ?? null}
         onDownloadReady={handleDownloadReady}
-      />
+        />
+      </div>
 
       {canManage ? (
         <div className="no-print mt-6 max-w-xl rounded-xl border bg-card p-5">
