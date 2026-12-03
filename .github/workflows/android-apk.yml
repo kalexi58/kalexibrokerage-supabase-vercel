@@ -45,7 +45,10 @@ jobs:
           packages: 'platform-tools'
 
       - name: Install application dependencies
-        run: npm ci
+        # The current repository lockfile is missing entries for dependencies
+        # already declared in package.json. npm install resolves that mismatch
+        # inside this disposable runner without committing lockfile changes.
+        run: npm install --no-audit --no-fund
 
       - name: Install Capacitor tooling for this build
         run: npm install --no-save --package-lock=false @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
