@@ -222,7 +222,17 @@ export default function BrandTemplateManager() {
     setBusy(true);
     setStatus("");
     try {
-      const { signedUrl } = await getTemplateFile({ data: { id: template.id } });
+      let signedUrl: string;
+      if (template.source === "brand") {
+        const result = await getTemplateFile({ data: { id: template.id } });
+        signedUrl = result.signedUrl;
+      } else {
+        const { data, error } = await supabase.storage
+          .from("document-templates")
+          .createSignedUrl(template.storage_path, 900);
+        if (error || !data?.signedUrl) throw error ?? new Error("The PDF template could not be signed.");
+        signedUrl = data.signedUrl;
+      }
       previewWindow.location.href = signedUrl;
       setStatus("PDF template opened. Use the PDF viewer's print control to print the actual document.");
     } catch (error) {
