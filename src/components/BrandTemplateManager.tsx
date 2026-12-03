@@ -206,6 +206,33 @@ export default function BrandTemplateManager() {
     }
   }
 
+  async function openSelectedPdf() {
+    const template = templates.find((item) => item.id === selectedId);
+    if (!template || template.file_type !== "pdf") {
+      setStatus("Select a PDF template first.");
+      return;
+    }
+
+    const previewWindow = window.open("about:blank", "_blank");
+    if (!previewWindow) {
+      setStatus("Allow pop-ups for Kalexi System to open the PDF template.");
+      return;
+    }
+
+    setBusy(true);
+    setStatus("");
+    try {
+      const { signedUrl } = await getTemplateFile({ data: { id: template.id } });
+      previewWindow.location.href = signedUrl;
+      setStatus("PDF template opened. Use the PDF viewer's print control to print the actual document.");
+    } catch (error) {
+      previewWindow.close();
+      setStatus(error instanceof Error ? error.message : "The PDF template could not be opened.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function generateDocx() {
     const template = templates.find((item) => item.id === selectedId);
     if (!template) {
@@ -290,7 +317,7 @@ export default function BrandTemplateManager() {
     <section className="my-6 space-y-5 rounded-xl border p-5">
       <h2 className="text-xl font-semibold">Document Templates</h2>
       <p className="text-sm">
-        Import templates and assign them to departments. DOCX files can use
+        Import templates and assign them to departments. DOCX files retain their original Word layout and can use
         {" {{document_date}}, {{department}}, {{prepared_by}}, {{report_content}}, {{client_name}}, {{client_reference}}, {{client_email}}, {{transaction_reference}}, {{transaction_amount}}, {{transaction_currency}}, {{transaction_date}}, and {{transaction_purpose}}."}
       </p>
 
@@ -415,14 +442,31 @@ export default function BrandTemplateManager() {
         placeholder="Enter report content"
       />
 
-      <button
-        type="button"
-        disabled={busy}
-        onClick={generateDocx}
-        className="rounded bg-green-700 px-4 py-2 text-white disabled:opacity-50"
-      >
-        Generate DOCX
-      </button>
+      <div className="flex flex-wrap gap-2">
+        {templates.find((item) => item.id === selectedId)?.file_type === "pdf" ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={openSelectedPdf}
+            className="rounded bg-green-700 px-4 py-2 text-white disabled:opacity-50"
+          >
+            Open / print PDF template
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={generateDocx}
+            className="rounded bg-green-700 px-4 py-2 text-white disabled:opacity-50"
+          >
+            Generate DOCX
+          </button>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        DOCX templates preserve their Word layout and merge the fields above into a new document.
+        PDF templates open as the original PDF so the PDF viewer prints the document itself, not this page.
+      </p>
 
       {status && <p role="status" className="text-sm">{status}</p>}
 
