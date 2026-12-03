@@ -7,15 +7,13 @@ import { Button } from "@/components/ui/button";
 
 function safeFilename(value: string) {
   return value
-    .normalize("NFKD")
-    .replace(/[\\u0300-\\u036f]/g, "")
     .replace(/[^a-zA-Z0-9-_]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 70) || "Kalexi-document";
 }
 
 function rgbFromComputedColor(value: string) {
-  if (!value || !/oklch|oklab|color\\(/i.test(value)) return value;
+  if (!value || !(value.includes("oklch") || value.includes("oklab") || value.includes("color("))) return value;
   const probe = document.createElement("canvas").getContext("2d");
   if (!probe) return value;
   probe.fillStyle = "#000";
@@ -42,7 +40,7 @@ export function DocumentExportToolbar() {
     try {
       await document.fonts.ready;
 
-      const width = Math.max(target.scrollWidth, target.clientWidth, 720);
+      const width = Math.max(target.scrollWidth, target.clientWidth, 320);
       const height = Math.max(target.scrollHeight, target.clientHeight);
       const canvas = await html2canvas(target, {
         scale: Math.min(2, Math.max(1, 1800 / width)),
@@ -77,7 +75,7 @@ export function DocumentExportToolbar() {
             if (!computed) return;
             for (const property of ["color", "background-color", "border-color", "outline-color", "text-decoration-color"]) {
               const value = computed.getPropertyValue(property);
-              if (/oklch|oklab|color\\(/i.test(value)) {
+              if (value.includes("oklch") || value.includes("oklab") || value.includes("color(")) {
                 const resolved = rgbFromComputedColor(value);
                 if (resolved) element.style.setProperty(property, resolved, "important");
               }
