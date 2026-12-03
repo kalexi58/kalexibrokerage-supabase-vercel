@@ -145,7 +145,7 @@ function Acknowledgement() {
         />
       </div>
 
-      <main className="ack-print-root mx-auto w-full max-w-[820px] px-2 pb-8 sm:px-0">
+      <main className="ack-print-root document-print-root mx-auto w-full max-w-[820px] px-2 pb-8 sm:px-0">
         <article className="ack-paper relative overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-800 shadow-xl">
           <div className="h-2 bg-[#102B50]" />
           <div className="h-[3px] bg-[#C5A15B]" />

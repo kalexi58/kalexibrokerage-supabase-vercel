@@ -664,7 +664,7 @@ function AgentPortal() {
           <section className={box}>
             <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-display font-semibold">My official ID card</h2>
               <Button size="sm" disabled={!active} onClick={() => window.print()}>Download / print</Button></div>
-            {active ? <AgentIdCard agent={me} photoUrl={me.photoUrl} signatureUrl={me.signatureUrl} /> : <p className="text-sm text-muted-foreground">Your card is unavailable while your account is {me.status} or expired.</p>}
+            {active ? <div className="document-print-root"><AgentIdCard agent={me} photoUrl={me.photoUrl} signatureUrl={me.signatureUrl} /></div> : <p className="text-sm text-muted-foreground">Your card is unavailable while your account is {me.status} or expired.</p>}
           </section>
         )}
 

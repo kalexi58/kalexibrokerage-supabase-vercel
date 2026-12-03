@@ -59,6 +59,11 @@ function FinanceOperationsPage() {
   const canTaxView = allows(access, "finance.tax.view");
   const canTaxManage = allows(access, "finance.tax.manage");
   const [tab, setTab] = useState("payments");
+  const [editingService, setEditingService] = useState<{
+    id: string; code: string; name: string; category: string; description: string;
+    price: string; currency: string; billingUnit: string; terms: string;
+    paymentMethods: string[]; allowCustomPrice: boolean;
+  } | null>(null);
 
   const [payment, setPayment] = useState({
     category: "goods", payee: "", description: "", amount: "", currency: "UGX",
@@ -367,17 +372,42 @@ function FinanceOperationsPage() {
     onError: (error: Error) => toast.error(error.message),
   });
 
-  const updateServicePrice = useMutation({
-    mutationFn: async (input: {id:string;price:number}) => {
-      if (!session) throw new Error("Your session expired. Sign in again.");
-      const { error } = await supabase.from("finance_service_catalog")
-        .update({ default_price: input.price, updated_by: session.userId, updated_at: new Date().toISOString() })
-        .eq("id",input.id);
+  const updateServiceDetails = useMutation({
+    mutationFn: async () => {
+      if (!session || !editingService) throw new Error("Your session expired. Sign in again.");
+      if (!editingService.code.trim() || !editingService.name.trim()) {
+        throw new Error("Service code and service name are required.");
+      }
+      if (!Number.isFinite(Number(editingService.price)) || Number(editingService.price) < 0) {
+        throw new Error("Enter a valid non-negative service price.");
+      }
+      if (editingService.paymentMethods.length === 0) {
+        throw new Error("Select at least one accepted payment method.");
+      }
+      const { error } = await supabase.from("finance_service_catalog").update({
+        service_code: editingService.code.trim().toUpperCase(),
+        name: editingService.name.trim(),
+        category: editingService.category.trim() || "general",
+        description: editingService.description.trim() || null,
+        default_price: Number(editingService.price),
+        currency: editingService.currency,
+        billing_unit: editingService.billingUnit,
+        payment_terms: editingService.terms.trim() || null,
+        payment_methods: editingService.paymentMethods,
+        allow_custom_price: editingService.allowCustomPrice,
+        updated_by: session.userId,
+        updated_at: new Date().toISOString(),
+      }).eq("id", editingService.id);
       if (error) throw error;
     },
-    onSuccess: () => { toast.success("Service price updated. Existing client quotations remain unchanged."); void qc.invalidateQueries({ queryKey: ["finance-service-catalog"] }); },
+    onSuccess: () => {
+      toast.success("Service details and pricing updated. Existing client quotations remain unchanged.");
+      setEditingService(null);
+      void qc.invalidateQueries({ queryKey: ["finance-service-catalog"] });
+    },
     onError: (error: Error) => toast.error(error.message),
   });
+
   const createAsset = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.rpc("create_finance_asset_record", {
@@ -709,6 +739,23 @@ function FinanceOperationsPage() {
         </TabsContent>
 
         <TabsContent value="services" className="space-y-4">
+          {canConfigure && editingService ? <Card><CardContent className="grid gap-3 p-5 md:grid-cols-2">
+            <div className="md:col-span-2"><h2 className="font-semibold">Edit service and pricing</h2><p className="text-xs text-muted-foreground">Changes apply to future quotations. Previously issued quotations retain their original terms and amounts.</p></div>
+            <Field label="Service code"><Input value={editingService.code} onChange={(e) => setEditingService((p) => p ? {...p,code:e.target.value} : p)} /></Field>
+            <Field label="Service name"><Input value={editingService.name} onChange={(e) => setEditingService((p) => p ? {...p,name:e.target.value} : p)} /></Field>
+            <Field label="Category"><Input value={editingService.category} onChange={(e) => setEditingService((p) => p ? {...p,category:e.target.value} : p)} /></Field>
+            <Field label="Default price"><Input type="number" min="0" step="0.01" value={editingService.price} onChange={(e) => setEditingService((p) => p ? {...p,price:e.target.value} : p)} /></Field>
+            <Field label="Currency"><Select value={editingService.currency} onValueChange={(v) => setEditingService((p) => p ? {...p,currency:v} : p)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="UGX">UGX</SelectItem><SelectItem value="USD">USD</SelectItem><SelectItem value="KES">KES</SelectItem><SelectItem value="EUR">EUR</SelectItem></SelectContent></Select></Field>
+            <Field label="Billing unit"><Select value={editingService.billingUnit} onValueChange={(v) => setEditingService((p) => p ? {...p,billingUnit:v} : p)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="per_service">Per service</SelectItem><SelectItem value="per_day">Per day</SelectItem><SelectItem value="per_month">Per month</SelectItem><SelectItem value="per_transaction">Per transaction</SelectItem><SelectItem value="percentage">Percentage</SelectItem></SelectContent></Select></Field>
+            <Field label="Description"><Input value={editingService.description} onChange={(e) => setEditingService((p) => p ? {...p,description:e.target.value} : p)} /></Field>
+            <Field label="Payment terms"><Input value={editingService.terms} onChange={(e) => setEditingService((p) => p ? {...p,terms:e.target.value} : p)} /></Field>
+            <div className="md:col-span-2 flex flex-wrap gap-4 text-sm">
+              <span className="font-medium">Accepted payment methods:</span>
+              {METHODS.map((method) => <label key={method} className="flex items-center gap-2"><input type="checkbox" checked={editingService.paymentMethods.includes(method)} onChange={(e) => setEditingService((p) => p ? {...p,paymentMethods:e.target.checked ? [...p.paymentMethods,method] : p.paymentMethods.filter((v) => v!==method)} : p)} />{labelMethod(method)}</label>)}
+            </div>
+            <label className="md:col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={editingService.allowCustomPrice} onChange={(e) => setEditingService((p) => p ? {...p,allowCustomPrice:e.target.checked} : p)} /> Allow authorised staff to enter a different agreed quotation</label>
+            <div className="md:col-span-2 flex gap-2"><Button disabled={updateServiceDetails.isPending} onClick={() => updateServiceDetails.mutate()}>{updateServiceDetails.isPending ? "Saving…" : "Save service changes"}</Button><Button type="button" variant="outline" onClick={() => setEditingService(null)}>Cancel</Button></div>
+          </CardContent></Card> : null}
           {canConfigure ? <Card><CardContent className="grid gap-3 p-5 md:grid-cols-2"><div className="md:col-span-2"><h2 className="font-semibold">Add a billable service</h2><p className="text-xs text-muted-foreground">Prices are suggested quotations. Final charges can be adjusted only when custom pricing is enabled.</p></div>
             <Field label="Service code"><Input value={service.code} onChange={(e) => setService((p) => ({...p,code:e.target.value}))} /></Field>
             <Field label="Service name"><Input value={service.name} onChange={(e) => setService((p) => ({...p,name:e.target.value}))} /></Field>
@@ -725,7 +772,7 @@ function FinanceOperationsPage() {
             <label className="md:col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={service.allowCustomPrice} onChange={(e) => setService((p) => ({...p,allowCustomPrice:e.target.checked}))} /> Allow authorised staff to enter a different agreed quotation</label>
             <div className="md:col-span-2"><Button disabled={createService.isPending || !service.code.trim() || !service.name.trim() || !service.price || Number(service.price)<0 || service.paymentMethods.length===0} onClick={() => createService.mutate()}>Add service to catalogue</Button></div>
           </CardContent></Card> : <Notice text="Only Finance configuration administrators can change service names and prices." />}
-          <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Service catalogue</h2>{(services.data ?? []).length===0 ? <Notice text="No services have been configured. Add the company's approved services and prices above." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Service</th><th className="p-2">Category</th><th className="p-2">Price</th><th className="p-2">Payment methods</th><th className="p-2">Status</th>{canConfigure?<th className="p-2">Action</th>:null}</tr></thead><tbody>{(services.data ?? []).map((s) => <tr key={s.id} className="border-b"><td className="p-2"><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{s.service_code} · {s.billing_unit}</p></td><td className="p-2">{s.category}</td><td className="p-2">{formatMoney(Number(s.default_price),s.currency)}</td><td className="p-2">{s.payment_methods.map(labelMethod).join(", ")}</td><td className="p-2"><StatusPill status={s.is_active?"active":"inactive"} /></td>{canConfigure?<td className="p-2"><div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => { const value=window.prompt(`New default price for ${s.name} (${s.currency}):`,String(s.default_price)); if(value===null)return; const amount=Number(value); if(!Number.isFinite(amount)||amount<0){toast.error("Enter a valid non-negative price.");return;} updateServicePrice.mutate({id:s.id,price:amount}); }}>Change price</Button><Button size="sm" variant="outline" onClick={() => toggleService.mutate({id:s.id,is_active:s.is_active})}>{s.is_active?"Deactivate":"Activate"}</Button></div></td>:null}</tr>)}</tbody></table></div>}</CardContent></Card>
+          <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Service catalogue</h2>{(services.data ?? []).length===0 ? <Notice text="No services have been configured. Add the company's approved services and prices above." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Service</th><th className="p-2">Category</th><th className="p-2">Price</th><th className="p-2">Payment methods</th><th className="p-2">Status</th>{canConfigure?<th className="p-2">Action</th>:null}</tr></thead><tbody>{(services.data ?? []).map((s) => <tr key={s.id} className="border-b"><td className="p-2"><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{s.service_code} · {s.billing_unit}</p>{s.description ? <p className="mt-1 max-w-md text-xs text-muted-foreground">{s.description}</p> : null}{s.payment_terms ? <p className="mt-1 text-xs text-muted-foreground">Terms: {s.payment_terms}</p> : null}</td><td className="p-2">{s.category}</td><td className="p-2">{formatMoney(Number(s.default_price),s.currency)}</td><td className="p-2">{s.payment_methods.map(labelMethod).join(", ")}</td><td className="p-2"><StatusPill status={s.is_active?"active":"inactive"} /></td>{canConfigure?<td className="p-2"><div className="flex flex-wrap gap-1"><Button size="sm" variant="outline" onClick={() => setEditingService({id:s.id,code:s.service_code,name:s.name,category:s.category,description:s.description ?? "",price:String(s.default_price),currency:s.currency,billingUnit:s.billing_unit,terms:s.payment_terms ?? "",paymentMethods:[...(s.payment_methods ?? [])],allowCustomPrice:s.allow_custom_price})}>Edit details</Button><Button size="sm" variant="outline" onClick={() => toggleService.mutate({id:s.id,is_active:s.is_active})}>{s.is_active?"Deactivate":"Activate"}</Button></div></td>:null}</tr>)}</tbody></table></div>}</CardContent></Card>
           <Card><CardContent className="p-5"><h2 className="mb-3 font-semibold">Client service quotations</h2>
             {(serviceQuotes.data ?? []).length===0 ? <Notice text="No service quotations have been attached to client registrations yet." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Client</th><th className="p-2">Service</th><th className="p-2">Quoted amount</th><th className="p-2">Payment method</th><th className="p-2">Date</th><th className="p-2">Status</th></tr></thead><tbody>{(serviceQuotes.data ?? []).map((q)=><tr key={q.id} className="border-b"><td className="p-2">{(quotedClients.data ?? []).find((client)=>client.id===q.client_id)?.full_name ?? "Client"}<p className="text-xs text-muted-foreground">{(quotedClients.data ?? []).find((client)=>client.id===q.client_id)?.client_ref ?? ""}</p></td><td className="p-2">{q.service_name_snapshot}<p className="text-xs text-muted-foreground">{q.service_code_snapshot}</p></td><td className="p-2">{formatMoney(Number(q.amount),q.currency)}</td><td className="p-2">{labelMethod(q.payment_method)}</td><td className="p-2">{formatDate(q.created_at)}</td><td className="p-2"><StatusPill status={q.status}/></td></tr>)}</tbody></table></div>}
           </CardContent></Card>

@@ -407,3 +407,60 @@ html.dark[data-interface-accent="gold"] {
     margin: 0;
   }
 }
+
+
+/* Print only the document, never the surrounding application shell. */
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body:has(.document-print-root) * {
+    visibility: hidden !important;
+  }
+
+  .document-print-root,
+  .document-print-root * {
+    visibility: visible !important;
+  }
+
+  .document-print-root {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+
+  .document-print-root [data-print-hide],
+  .document-print-root .print\:hidden {
+    display: none !important;
+  }
+
+  .document-print-root table,
+  .document-print-root tr,
+  .document-print-root img,
+  .document-print-root svg {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

@@ -741,7 +741,7 @@ function RiskSearchPage() {
         Kalexi Brokerage | Evidence-led research | Treat allegations as unverified until corroborated
       </footer>
 
-      <div id="kalexi-print-report" className="hidden print:!block">
+      <div id="kalexi-print-report" className="document-print-root hidden print:!block">
         <div className="hidden print:!block">
           <h1 className="text-2xl font-bold">{reportTitle || "Kalexi Due Diligence Report"}</h1>
           <p>Kalexi Brokerage | Confidential due-diligence working document</p>

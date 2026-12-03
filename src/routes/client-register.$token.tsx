@@ -1,7 +1,8 @@
-﻿import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -306,7 +307,7 @@ function PublicClientRegistration() {
           body { background: white !important; }
         }
       `}</style>
-        <div className="mx-auto max-w-2xl">
+        <div className="document-print-root mx-auto max-w-2xl">
           <Card className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_55px_rgba(15,35,65,0.08)]">
             <CardContent className="space-y-5 p-6 text-center sm:p-9">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100 text-3xl text-green-700">
@@ -369,6 +370,7 @@ function PublicClientRegistration() {
             </CardContent>
           </Card>
         </div>
+        <DocumentExportToolbar />
 
         <style>{`
           @media print {

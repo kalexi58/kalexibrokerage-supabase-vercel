@@ -53,7 +53,7 @@ function PrintAll() {
         <div className="mb-6 flex flex-wrap gap-3"><label className="text-sm">From<Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label><label className="text-sm">To<Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label></div>
       </div>
       {q.isLoading ? <p className="text-sm text-muted-foreground">Loading receipts…</p> : null}
-      <div className="space-y-8 print:space-y-0">
+      <div className="document-print-root space-y-8 print:space-y-0">
         {rows.map((r) => (
           <article key={r.id} className="mx-auto max-w-[820px] break-after-page rounded-lg border bg-card p-10 print:border-0">
             <header className="flex items-start justify-between gap-6 border-b pb-6">
