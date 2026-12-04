@@ -1,7 +1,5 @@
-// Kalexi's staff workspace must always be loaded from the live server.
-// Do not intercept navigations or replace a failed request with a cached
-// offline page: that can hide a reachable sign-in page behind a false
-// "no internet" message on installed iOS PWAs.
+// Kalexi is an online-first operations system. This worker exists only to
+// retire older offline workers and caches that could show a false offline page.
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
@@ -17,7 +15,7 @@ self.addEventListener("activate", (event) => {
             .map((key) => caches.delete(key)),
         ),
       ),
-    ]),
+    ]).then(() => self.registration.unregister()),
   );
 });
 
