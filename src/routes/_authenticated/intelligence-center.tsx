@@ -26,6 +26,10 @@ type Report = { id: string; report_ref: string; subject: string; executive_summa
 const internalSources = [
   { table: "properties", label: "Properties", columns: ["property_ref", "name", "location", "category", "description"], select: "id,property_ref,name,location,category,description,status,verification_status" },
   { table: "land_watch_sites", label: "Land Watch sites", columns: ["site_ref", "owner_name", "site_name", "district", "county", "village"], select: "id,site_ref,owner_name,site_name,district,county,village,status,next_inspection_at" },
+  { table: "land_watch_inspections", label: "Land Watch inspections", columns: ["inspection_ref", "summary", "boundary_notes", "recommendations"], select: "id,inspection_ref,site_id,inspection_type,condition,summary,boundary_notes,recommendations,inspected_at,next_inspection_at" },
+  { table: "land_watch_incidents", label: "Land Watch incidents", columns: ["incident_ref", "incident_type", "description", "resolution_notes"], select: "id,incident_ref,site_id,incident_type,severity,description,status,resolution_notes,created_at" },
+  { table: "intelligence_relationships", label: "Knowledge relationships", columns: ["relationship_type", "description"], select: "id,from_entity_id,to_entity_id,relationship_type,description,verification_status" },
+  { table: "intelligence_reports", label: "Saved intelligence reports", columns: ["report_ref", "subject", "research_question", "executive_summary"], select: "id,report_ref,subject,research_question,executive_summary,status,created_at" },
   { table: "intelligence_entities", label: "Knowledge graph", columns: ["canonical_name", "normalized_name", "description"], select: "id,entity_type,canonical_name,description,verification_status" },
   { table: "research_intelligence_memory", label: "Research memory", columns: ["subject", "content"], select: "id,memory_type,subject,content,verification_status" },
   { table: "clients", label: "Clients", columns: ["full_name", "company_name", "phone", "email", "client_ref"], select: "id,client_ref,full_name,company_name,phone,email" },
