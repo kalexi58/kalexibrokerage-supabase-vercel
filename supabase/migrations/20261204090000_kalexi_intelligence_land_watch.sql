@@ -184,3 +184,13 @@ revoke all on public.land_watch_incidents from anon;
 grant select, insert, update on public.land_watch_incidents to authenticated;
 grant all on public.land_watch_incidents to service_role;
 
+
+-- Grant the initial Land Watch module permissions to the operational roles.
+-- Super Admin retains full access through the existing permission model.
+insert into public.role_permissions (role_key, permission)
+values
+  ('super_admin','land_watch.view'),('super_admin','land_watch.create'),('super_admin','land_watch.edit'),('super_admin','land_watch.export'),
+  ('management','land_watch.view'),('management','land_watch.create'),('management','land_watch.edit'),('management','land_watch.export'),
+  ('verification_officer','land_watch.view'),('verification_officer','land_watch.create'),('verification_officer','land_watch.edit'),
+  ('risk_officer','land_watch.view'),('risk_officer','land_watch.create'),('risk_officer','land_watch.edit')
+on conflict (role_key, permission) do nothing;
