@@ -28,6 +28,8 @@ function LandWatchPage() {
   const canCreate = allows(session?.access, "land_watch.create");
   const canEdit = allows(session?.access, "land_watch.edit");
   const [sites, setSites] = useState<Site[]>([]);
+  const [properties, setProperties] = useState<any[]>([]);
+  const [propertyId, setPropertyId] = useState("");
   const [incidents, setIncidents] = useState<any[]>([]);
   const [inspections, setInspections] = useState<Inspection[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,13 +55,15 @@ function LandWatchPage() {
 
   async function load() {
     setLoading(true);
-    const [s, i] = await Promise.all([
+    const [s, i, p] = await Promise.all([
       supabase.from("land_watch_sites").select("*").order("created_at", { ascending: false }).limit(300),
       supabase.from("land_watch_incidents").select("id,incident_ref,site_id,incident_type,severity,description,status,created_at").order("created_at", { ascending: false }).limit(100),
+      allows(session?.access, "properties.view") ? supabase.from("properties").select("id,property_ref,name,location,client_id,description").order("created_at", { ascending: false }).limit(300) : Promise.resolve({ data: [], error: null }),
     ]);
     if (s.error) toast.error("Land Watch register: " + s.error.message);
     if (i.error) toast.error("Land Watch incidents: " + i.error.message);
-    setSites((s.data ?? []) as Site[]); setIncidents(i.data ?? []); setLoading(false);
+    if (p.error) toast.error("Property register: " + p.error.message);
+    setSites((s.data ?? []) as Site[]); setIncidents(i.data ?? []); setProperties(p.data ?? []); setLoading(false);
   }
   useEffect(() => { if (canView) void load(); }, [canView]);
 
@@ -70,10 +74,24 @@ function LandWatchPage() {
     setInspections((data ?? []) as Inspection[]);
   }
 
+  async function chooseProperty(id: string) {
+    setPropertyId(id);
+    const property = properties.find(p => p.id === id);
+    if (!property) return;
+    setSiteName(property.name || "");
+    setDistrict(property.location || "");
+    setBoundary(property.description || "");
+    if (property.client_id) {
+      const { data } = await supabase.from("clients").select("full_name,phone").eq("id", property.client_id).maybeSingle();
+      if (data) { setOwner(data.full_name || ""); setContact(data.phone || ""); }
+    }
+  }
+
   async function addSite(e: FormEvent) {
     e.preventDefault();
     if (!owner.trim() || !siteName.trim()) return toast.error("Owner and site name are required.");
     const { error } = await supabase.from("land_watch_sites").insert({
+      property_id: propertyId || null,
       owner_name: owner.trim(), owner_contact: contact.trim() || null, site_name: siteName.trim(),
       district: district.trim() || null, county: county.trim() || null, village: village.trim() || null,
       land_size: size ? Number(size) : null, land_size_unit: "acres", monitoring_frequency: frequency,
@@ -150,7 +168,7 @@ function LandWatchPage() {
   return <AppShell><div className="space-y-6">
     <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#071a33] via-[#123b67] to-[#1767a5] p-6 text-white shadow-xl sm:p-8"><div className="absolute -right-12 -top-20 h-64 w-64 rounded-full bg-cyan-300/10 blur-3xl"/><div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><div className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-[.22em] text-cyan-200"><Shield size={17}/> KALEXI LAND WATCH</div><h1 className="text-3xl font-bold">Protecting land. Preserving ownership.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-blue-100">A managed land-monitoring service for owners who need regular site visits, boundary observations, evidence records and incident follow-up.</p></div>{canCreate && <Button onClick={()=>setShowSiteForm(v=>!v)} className="bg-white text-[#0b3158] hover:bg-blue-50"><Plus size={16} className="mr-2"/>Enroll a property</Button>}</div></div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[{label:"Monitored properties",value:sites.length},{label:"Active monitoring",value:active},{label:"Attention required",value:attention},{label:"Inspections overdue",value:due}].map(x=><Card key={x.label} className="p-4"><p className="text-xs text-muted-foreground">{x.label}</p><p className="mt-2 text-2xl font-bold">{x.value}</p></Card>)}</div>
-    {showSiteForm && canCreate && <Card className="p-5"><h2 className="mb-4 font-semibold">Enroll property in Land Watch</h2><form onSubmit={addSite} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"><Input value={owner} onChange={e=>setOwner(e.target.value)} placeholder="Property owner / client" required/><Input value={contact} onChange={e=>setContact(e.target.value)} placeholder="Owner contact (optional)"/><Input value={siteName} onChange={e=>setSiteName(e.target.value)} placeholder="Property / site name" required/><Input value={district} onChange={e=>setDistrict(e.target.value)} placeholder="District"/><Input value={county} onChange={e=>setCounty(e.target.value)} placeholder="County / municipality"/><Input value={village} onChange={e=>setVillage(e.target.value)} placeholder="Village / locality"/><Input value={size} onChange={e=>setSize(e.target.value)} type="number" placeholder="Land size in acres"/><Select value={frequency} onValueChange={setFrequency}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="weekly">Weekly</SelectItem><SelectItem value="fortnightly">Fortnightly</SelectItem><SelectItem value="monthly">Monthly</SelectItem><SelectItem value="quarterly">Quarterly</SelectItem></SelectContent></Select><Input value={boundary} onChange={e=>setBoundary(e.target.value)} placeholder="Boundary / access notes"/><div className="flex gap-2 sm:col-span-2 xl:col-span-3"><Button type="submit">Save monitored property</Button><Button type="button" variant="outline" onClick={()=>setShowSiteForm(false)}>Cancel</Button></div></form></Card>}
+    {showSiteForm && canCreate && <Card className="p-5"><h2 className="mb-4 font-semibold">Enroll property in Land Watch</h2><form onSubmit={addSite} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{properties.length > 0 && <Select value={propertyId || "standalone"} onValueChange={v=>void chooseProperty(v==="standalone"?"":v)}><SelectTrigger className="sm:col-span-2 xl:col-span-3"><SelectValue placeholder="Link an existing property (optional)"/></SelectTrigger><SelectContent><SelectItem value="standalone">Standalone Land Watch property</SelectItem>{properties.map(p=><SelectItem key={p.id} value={p.id}>{p.property_ref} · {p.name} · {p.location}</SelectItem>)}</SelectContent></Select>}<Input value={owner} onChange={e=>setOwner(e.target.value)} placeholder="Property owner / client" required/><Input value={contact} onChange={e=>setContact(e.target.value)} placeholder="Owner contact (optional)"/><Input value={siteName} onChange={e=>setSiteName(e.target.value)} placeholder="Property / site name" required/><Input value={district} onChange={e=>setDistrict(e.target.value)} placeholder="District"/><Input value={county} onChange={e=>setCounty(e.target.value)} placeholder="County / municipality"/><Input value={village} onChange={e=>setVillage(e.target.value)} placeholder="Village / locality"/><Input value={size} onChange={e=>setSize(e.target.value)} type="number" placeholder="Land size in acres"/><Select value={frequency} onValueChange={setFrequency}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="weekly">Weekly</SelectItem><SelectItem value="fortnightly">Fortnightly</SelectItem><SelectItem value="monthly">Monthly</SelectItem><SelectItem value="quarterly">Quarterly</SelectItem></SelectContent></Select><Input value={boundary} onChange={e=>setBoundary(e.target.value)} placeholder="Boundary / access notes"/><div className="flex gap-2 sm:col-span-2 xl:col-span-3"><Button type="submit">Save monitored property</Button><Button type="button" variant="outline" onClick={()=>setShowSiteForm(false)}>Cancel</Button></div></form></Card>}
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,.9fr)]">
       <Card className="overflow-hidden"><div className="flex items-center justify-between border-b p-4"><div><h2 className="font-semibold">Land Watch register</h2><p className="text-xs text-muted-foreground">Select a property to view inspections and record activity.</p></div><Button size="icon" variant="ghost" onClick={()=>void load()}><RefreshCw size={16}/></Button></div><div className="divide-y">{sites.map(s=><button key={s.id} type="button" onClick={()=>void selectSite(s)} className={`w-full p-4 text-left transition hover:bg-muted/40 ${selected?.id===s.id?"bg-primary/5":""}`}><div className="flex flex-wrap items-center justify-between gap-2"><div className="font-semibold">{s.site_name}</div><Badge variant={s.status==="active"?"default":s.status==="attention_required"?"destructive":"outline"}>{s.status.replaceAll("_"," ")}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{s.site_ref} · {s.owner_name} · {[s.village,s.district].filter(Boolean).join(", ") || "Location pending"}</p><p className="mt-2 text-xs text-muted-foreground">{s.land_size ? `${s.land_size} ${s.land_size_unit || "acres"} · ` : ""}{s.monitoring_frequency} monitoring · Next visit {s.next_inspection_at ? new Date(s.next_inspection_at).toLocaleDateString() : "not scheduled"}</p></button>)}{!loading && sites.length===0 && <div className="p-8 text-center text-sm text-muted-foreground">No monitored properties yet. Enroll the first property to begin.</div>}</div></Card>
       <div className="space-y-4">
