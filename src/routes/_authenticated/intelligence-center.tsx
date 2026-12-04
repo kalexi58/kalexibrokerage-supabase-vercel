@@ -24,6 +24,10 @@ type Finding = { id?: string; title: string; type: string; detail: string; sourc
 type Report = { id: string; report_ref: string; subject: string; executive_summary: string; report_body: Record<string, unknown>; created_at: string; status: string };
 
 const internalSources = [
+  { table: "properties", label: "Properties", columns: ["property_ref", "name", "location", "category", "description"], select: "id,property_ref,name,location,category,description,status,verification_status" },
+  { table: "land_watch_sites", label: "Land Watch sites", columns: ["site_ref", "owner_name", "site_name", "district", "county", "village"], select: "id,site_ref,owner_name,site_name,district,county,village,status,next_inspection_at" },
+  { table: "intelligence_entities", label: "Knowledge graph", columns: ["canonical_name", "normalized_name", "description"], select: "id,entity_type,canonical_name,description,verification_status" },
+  { table: "research_intelligence_memory", label: "Research memory", columns: ["subject", "content"], select: "id,memory_type,subject,content,verification_status" },
   { table: "clients", label: "Clients", columns: ["full_name", "company_name", "phone", "email", "client_ref"], select: "id,client_ref,full_name,company_name,phone,email" },
   { table: "companies", label: "Companies", columns: ["name", "registration_number", "country"], select: "id,name,registration_number,country,status" },
   { table: "contacts", label: "Contacts", columns: ["full_name", "role", "phone", "email"], select: "id,full_name,role,phone,email" },
@@ -66,7 +70,7 @@ function IntelligenceCenter() {
           .or(source.columns.map(c => `${c}.ilike.%${safe}%`).join(",")).limit(12);
         if (error) { failures.push(`${source.label}: ${error.message}`); continue; }
         for (const row of (data ?? []) as any[]) {
-          found.push({ id: row.id, type: source.label, title: row.full_name || row.subject_name || row.subject || row.name || row.title || row.case_ref || row.client_ref || row.document_ref || "Internal record", detail: Object.entries(row).filter(([k,v]) => k !== "id" && v != null).map(([k,v]) => `${k.replaceAll("_"," ")}: ${v}`).slice(0,7).join(" · "), verification_status: row.verification_status || row.status || "internal record", raw: row });
+          found.push({ id: row.id, type: source.label, title: row.full_name || row.subject_name || row.subject || row.name || row.title || row.case_ref || row.client_ref || row.document_ref || "Internal record", detail: Object.entries(row).filter(([k,v]) => k !== "id" && v != null).map(([k,v]) => `${k.replaceAll("_"," ")}: ${v}`).slice(0,7).join(" · ").slice(0,3000), verification_status: row.verification_status || row.status || "internal record", raw: row });
         }
       }
       setInternal(found);
