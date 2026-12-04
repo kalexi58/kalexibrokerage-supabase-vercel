@@ -184,11 +184,3 @@ revoke all on public.land_watch_incidents from anon;
 grant select, insert, update on public.land_watch_incidents to authenticated;
 grant all on public.land_watch_incidents to service_role;
 
--- Add granular Land Watch permissions without changing existing role assignments.
-insert into public.role_permissions (role, permission)
-select r.role, p.permission
-from (values ('super_admin'::text),('management'::text),('verification_officer'::text),('risk_officer'::text)) r(role)
-cross join (values ('land_watch.view'::text),('land_watch.create'::text),('land_watch.edit'::text)) p(permission)
-where not exists (
-  select 1 from public.role_permissions rp where rp.role::text = r.role and rp.permission = p.permission
-);
