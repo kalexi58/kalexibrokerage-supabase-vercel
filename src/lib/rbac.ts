@@ -103,6 +103,7 @@ export const PERMISSION_GROUPS: { module: string; label: string; actions: string
     ],
   },
   { module: "agents", label: "Digital Agents", actions: ["view", "manage"] },
+  { module: "land_watch", label: "Kalexi Land Watch", actions: ["view", "create", "edit", "export"] },
   { module: "forms", label: "Forms", actions: ["view", "create", "edit", "archive"] },
   { module: "tasks", label: "Tasks", actions: ["view", "create", "edit"] },
   {
@@ -246,9 +247,15 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/risk", label: "Risk & Investigations", permission: "risk.view" },
       { to: "/risk/search", label: "Internal Search", permission: "risk.view" },
-      { to: "/research", label: "Research", permission: "research.view" },
+      { to: "/research", label: "Research Cases", permission: "research.view" },
+      { to: "/intelligence-center", label: "Kalexi Intelligence", permission: "research.view" },
+      { to: "/intelligence-knowledge", label: "Knowledge Graph", permission: "research.view" },
       { to: "/intelligence", label: "Intelligence & Analytics", permission: "admin.users" },
     ],
+  },
+  {
+    label: "Kalexi Land Watch",
+    items: [{ to: "/land-watch", label: "Land Watch Register", permission: "land_watch.view" }],
   },
   {
     label: "Documents",
