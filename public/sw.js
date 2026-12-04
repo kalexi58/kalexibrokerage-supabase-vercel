@@ -1,11 +1,9 @@
-const CACHE_NAME = "kalexi-offline-v2";
-const OFFLINE_PAGE = "/offline.html";
-
+// Kalexi's staff workspace must always be loaded from the live server.
+// Do not intercept navigations or replace a failed request with a cached
+// offline page: that can hide a reachable sign-in page behind a false
+// "no internet" message on installed iOS PWAs.
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.add(OFFLINE_PAGE))
-  );
-  self.skipWaiting();
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
@@ -13,18 +11,14 @@ self.addEventListener("activate", (event) => {
     Promise.all([
       self.clients.claim(),
       caches.keys().then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith("kalexi-offline-"))
+            .map((key) => caches.delete(key)),
+        ),
       ),
-    ])
+    ]),
   );
 });
 
-self.addEventListener("fetch", (event) => {
-  const request = event.request;
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request).catch(async () => (await caches.match(OFFLINE_PAGE)) || Response.error())
-    );
-  }
-});
+// Intentionally no fetch handler. The browser handles every request directly.
