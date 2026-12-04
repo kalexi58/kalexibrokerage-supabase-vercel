@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Activity,
   AlertTriangle,
@@ -35,15 +35,6 @@ type Report = {
   findings: any;
 };
 
-const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"];
-const supabaseKey =
-  import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
-  import.meta.env["VITE_SUPABASE_ANON_KEY"];
-
-const db =
-  supabaseUrl && supabaseKey
-    ? createClient(supabaseUrl, supabaseKey)
-    : null;
 
 function numberValue(value: unknown): number {
   const result = Number(value ?? 0);
@@ -98,7 +89,7 @@ function IntelligenceDashboard() {
 
     try {
       const { data: sessionData, error: sessionError } =
-        await db.auth.getSession();
+        await supabase.auth.getSession();
 
       if (sessionError) throw sessionError;
 
@@ -110,7 +101,7 @@ function IntelligenceDashboard() {
         return;
       }
 
-      const { data, error: rpcError } = await db.rpc(
+      const { data, error: rpcError } = await supabase.rpc(
         "get_intelligence_reports",
         { p_limit: 50 }
       );
