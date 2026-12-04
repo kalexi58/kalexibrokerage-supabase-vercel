@@ -81,7 +81,9 @@ function IntelligenceCenter() {
       setStage("Searching public web sources");
       const { data: webData, error: webError } = await supabase.functions.invoke("external-research-search", { body: { query: term, limit: 8 } });
       if (webError) failures.push(`Public search: ${webError.message}`);
+      if (webData?.error) failures.push(`Public search: ${String(webData.error)}`);
       const webRows = Array.isArray(webData?.results) ? webData.results.slice(0, 8) : [];
+      if (!webError && !webData?.error && webRows.length === 0) failures.push("Public search returned no indexed pages. Try a more specific name, company or topic.");
       setStage("Reading public source pages");
       const readRows = await Promise.all(webRows.map(async (r: any) => {
         const sourceUrl = r.source_url || r.url;
