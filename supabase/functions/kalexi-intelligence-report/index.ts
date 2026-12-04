@@ -51,10 +51,10 @@ Research objective: ${question || "General due diligence"}
 Evidence JSON:
 ${JSON.stringify(evidence).slice(0, 42000)}`;
 
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(geminiKey), {
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json" } }),
+      headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 8192, responseMimeType: "application/json" } }),
       signal: AbortSignal.timeout(60000),
     });
     const payload = await response.json().catch(() => ({}));
@@ -75,7 +75,7 @@ ${JSON.stringify(evidence).slice(0, 42000)}`;
         ...internal.map((x: any) => ({ category: safeString(x.type, 80), title: safeString(x.title, 240), source_url: "", status: safeString(x.verification_status, 80) })),
         ...external.map((x: any) => ({ category: "Public source", title: safeString(x.title, 240), source_url: safeString(x.source_url, 1500), status: safeString(x.verification_status, 80) })),
       ],
-      generated_by: "Gemini 2.5 Flash",
+      generated_by: "Gemini 3.8 Flash",
       report_notice: "AI-assisted preliminary assessment. Not a legal opinion or official registry search.",
     };
     const { data: saved, error: saveError } = await admin.from("intelligence_reports").insert({
