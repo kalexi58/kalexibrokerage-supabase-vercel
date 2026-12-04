@@ -1,0 +1,145 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import { AlertTriangle, CalendarClock, ClipboardCheck, MapPin, Plus, RefreshCw, Shield, Camera } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { AppShell, PageHeader } from "@/components/AppShell";
+import { useSession } from "@/hooks/useSession";
+import { allows } from "@/lib/rbac";
+import { NoAccess } from "@/components/records";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/land-watch")({
+  head: () => ({ meta: [{ title: "Kalexi Land Watch — Kalexi Brokerage" }, { name: "robots", content: "noindex" }] }),
+  component: LandWatchPage,
+});
+
+type Site = { id: string; site_ref: string; owner_name: string; owner_contact: string | null; site_name: string; district: string | null; county: string | null; subcounty: string | null; village: string | null; land_size: number | null; land_size_unit: string | null; monitoring_frequency: string; next_inspection_at: string | null; status: string; boundary_description: string | null };
+type Inspection = { id: string; inspection_ref: string; inspected_at: string; condition: string; summary: string; latitude: number | null; longitude: number | null; next_inspection_at: string | null };
+
+function LandWatchPage() {
+  const { data: session } = useSession();
+  const canView = allows(session?.access, "land_watch.view");
+  const canCreate = allows(session?.access, "land_watch.create");
+  const canEdit = allows(session?.access, "land_watch.edit");
+  const [sites, setSites] = useState<Site[]>([]);
+  const [incidents, setIncidents] = useState<any[]>([]);
+  const [inspections, setInspections] = useState<Inspection[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState<Site | null>(null);
+  const [showSiteForm, setShowSiteForm] = useState(false);
+  const [showInspectionForm, setShowInspectionForm] = useState(false);
+  const [owner, setOwner] = useState("");
+  const [contact, setContact] = useState("");
+  const [siteName, setSiteName] = useState("");
+  const [district, setDistrict] = useState("");
+  const [county, setCounty] = useState("");
+  const [village, setVillage] = useState("");
+  const [size, setSize] = useState("");
+  const [frequency, setFrequency] = useState("monthly");
+  const [boundary, setBoundary] = useState("");
+  const [inspectionSummary, setInspectionSummary] = useState("");
+  const [condition, setCondition] = useState("satisfactory");
+  const [inspectionType, setInspectionType] = useState("routine");
+  const [gps, setGps] = useState<{latitude:number;longitude:number;accuracy:number}|null>(null);
+  const [incidentType, setIncidentType] = useState("encroachment");
+  const [incidentDescription, setIncidentDescription] = useState("");
+
+  async function load() {
+    setLoading(true);
+    const [s, i] = await Promise.all([
+      supabase.from("land_watch_sites").select("*").order("created_at", { ascending: false }).limit(300),
+      supabase.from("land_watch_incidents").select("id,incident_ref,site_id,incident_type,severity,description,status,created_at").order("created_at", { ascending: false }).limit(100),
+    ]);
+    if (s.error) toast.error("Land Watch register: " + s.error.message);
+    if (i.error) toast.error("Land Watch incidents: " + i.error.message);
+    setSites((s.data ?? []) as Site[]); setIncidents(i.data ?? []); setLoading(false);
+  }
+  useEffect(() => { if (canView) void load(); }, [canView]);
+
+  async function selectSite(site: Site) {
+    setSelected(site); setShowInspectionForm(false);
+    const { data, error } = await supabase.from("land_watch_inspections").select("id,inspection_ref,inspected_at,condition,summary,latitude,longitude,next_inspection_at").eq("site_id", site.id).order("inspected_at", { ascending: false }).limit(30);
+    if (error) toast.error(error.message);
+    setInspections((data ?? []) as Inspection[]);
+  }
+
+  async function addSite(e: FormEvent) {
+    e.preventDefault();
+    if (!owner.trim() || !siteName.trim()) return toast.error("Owner and site name are required.");
+    const { error } = await supabase.from("land_watch_sites").insert({
+      owner_name: owner.trim(), owner_contact: contact.trim() || null, site_name: siteName.trim(),
+      district: district.trim() || null, county: county.trim() || null, village: village.trim() || null,
+      land_size: size ? Number(size) : null, land_size_unit: "acres", monitoring_frequency: frequency,
+      boundary_description: boundary.trim() || null, assigned_to: session?.userId, created_by: session?.userId,
+      next_inspection_at: new Date(Date.now() + (frequency==="weekly"?7:frequency==="fortnightly"?14:frequency==="quarterly"?90:30)*86400000).toISOString(),
+    });
+    if (error) return toast.error(error.message);
+    toast.success("Property enrolled in Kalexi Land Watch.");
+    setOwner(""); setContact(""); setSiteName(""); setDistrict(""); setCounty(""); setVillage(""); setSize(""); setBoundary(""); setShowSiteForm(false); void load();
+  }
+
+  function captureGps() {
+    if (!navigator.geolocation) return toast.error("GPS is not available on this device.");
+    navigator.geolocation.getCurrentPosition(
+      p => { setGps({ latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy }); toast.success("Inspection GPS captured."); },
+      e => toast.error(e.message || "Could not capture GPS. Check device permissions."),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  }
+
+  async function addInspection(e: FormEvent) {
+    e.preventDefault();
+    if (!selected || !inspectionSummary.trim()) return toast.error("Select a site and enter the inspection summary.");
+    const next = new Date(Date.now() + (selected.monitoring_frequency==="weekly"?7:selected.monitoring_frequency==="fortnightly"?14:selected.monitoring_frequency==="quarterly"?90:30)*86400000).toISOString();
+    const { error } = await supabase.from("land_watch_inspections").insert({
+      site_id: selected.id, inspector_id: session?.userId, created_by: session?.userId,
+      inspection_type: inspectionType, condition, summary: inspectionSummary.trim(),
+      boundary_notes: selected.boundary_description, latitude: gps?.latitude ?? null,
+      longitude: gps?.longitude ?? null, gps_accuracy_m: gps?.accuracy ?? null,
+      next_inspection_at: next, photographs: [], documents: [],
+    });
+    if (error) return toast.error(error.message);
+    const { error: updateError } = await supabase.from("land_watch_sites").update({ next_inspection_at: next, status: condition==="satisfactory" ? "active" : "attention_required" }).eq("id", selected.id);
+    if (updateError) toast.error("Inspection saved, but site schedule update failed: " + updateError.message);
+    toast.success("Land Watch inspection saved.");
+    setInspectionSummary(""); setGps(null); setShowInspectionForm(false); await selectSite(selected); void load();
+  }
+
+  async function addIncident(e: FormEvent) {
+    e.preventDefault();
+    if (!selected || !incidentDescription.trim()) return toast.error("Select a site and describe the incident.");
+    const { error } = await supabase.from("land_watch_incidents").insert({
+      site_id: selected.id, incident_type: incidentType, description: incidentDescription.trim(),
+      severity: "medium", reported_by: session?.userId,
+    });
+    if (error) return toast.error(error.message);
+    await supabase.from("land_watch_sites").update({ status: "attention_required" }).eq("id", selected.id);
+    toast.success("Incident recorded and site flagged for attention."); setIncidentDescription(""); void load();
+  }
+
+  if (!canView) return <AppShell><PageHeader title="Kalexi Land Watch"/><NoAccess module="Land Watch"/></AppShell>;
+
+  const active = sites.filter(s=>s.status==="active").length;
+  const attention = sites.filter(s=>s.status==="attention_required").length;
+  const due = sites.filter(s=>s.next_inspection_at && new Date(s.next_inspection_at) <= new Date()).length;
+
+  return <AppShell><div className="space-y-6">
+    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#071a33] via-[#123b67] to-[#1767a5] p-6 text-white shadow-xl sm:p-8"><div className="absolute -right-12 -top-20 h-64 w-64 rounded-full bg-cyan-300/10 blur-3xl"/><div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><div className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-[.22em] text-cyan-200"><Shield size={17}/> KALEXI LAND WATCH</div><h1 className="text-3xl font-bold">Protecting land. Preserving ownership.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-blue-100">A managed land-monitoring service for owners who need regular site visits, boundary observations, evidence records and incident follow-up.</p></div>{canCreate && <Button onClick={()=>setShowSiteForm(v=>!v)} className="bg-white text-[#0b3158] hover:bg-blue-50"><Plus size={16} className="mr-2"/>Enroll a property</Button>}</div></div>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[{label:"Monitored properties",value:sites.length},{label:"Active monitoring",value:active},{label:"Attention required",value:attention},{label:"Inspections overdue",value:due}].map(x=><Card key={x.label} className="p-4"><p className="text-xs text-muted-foreground">{x.label}</p><p className="mt-2 text-2xl font-bold">{x.value}</p></Card>)}</div>
+    {showSiteForm && canCreate && <Card className="p-5"><h2 className="mb-4 font-semibold">Enroll property in Land Watch</h2><form onSubmit={addSite} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"><Input value={owner} onChange={e=>setOwner(e.target.value)} placeholder="Property owner / client" required/><Input value={contact} onChange={e=>setContact(e.target.value)} placeholder="Owner contact (optional)"/><Input value={siteName} onChange={e=>setSiteName(e.target.value)} placeholder="Property / site name" required/><Input value={district} onChange={e=>setDistrict(e.target.value)} placeholder="District"/><Input value={county} onChange={e=>setCounty(e.target.value)} placeholder="County / municipality"/><Input value={village} onChange={e=>setVillage(e.target.value)} placeholder="Village / locality"/><Input value={size} onChange={e=>setSize(e.target.value)} type="number" placeholder="Land size in acres"/><Select value={frequency} onValueChange={setFrequency}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="weekly">Weekly</SelectItem><SelectItem value="fortnightly">Fortnightly</SelectItem><SelectItem value="monthly">Monthly</SelectItem><SelectItem value="quarterly">Quarterly</SelectItem></SelectContent></Select><Input value={boundary} onChange={e=>setBoundary(e.target.value)} placeholder="Boundary / access notes"/><div className="flex gap-2 sm:col-span-2 xl:col-span-3"><Button type="submit">Save monitored property</Button><Button type="button" variant="outline" onClick={()=>setShowSiteForm(false)}>Cancel</Button></div></form></Card>}
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,.9fr)]">
+      <Card className="overflow-hidden"><div className="flex items-center justify-between border-b p-4"><div><h2 className="font-semibold">Land Watch register</h2><p className="text-xs text-muted-foreground">Select a property to view inspections and record activity.</p></div><Button size="icon" variant="ghost" onClick={()=>void load()}><RefreshCw size={16}/></Button></div><div className="divide-y">{sites.map(s=><button key={s.id} type="button" onClick={()=>void selectSite(s)} className={`w-full p-4 text-left transition hover:bg-muted/40 ${selected?.id===s.id?"bg-primary/5":""}`}><div className="flex flex-wrap items-center justify-between gap-2"><div className="font-semibold">{s.site_name}</div><Badge variant={s.status==="active"?"default":s.status==="attention_required"?"destructive":"outline"}>{s.status.replaceAll("_"," ")}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{s.site_ref} · {s.owner_name} · {[s.village,s.district].filter(Boolean).join(", ") || "Location pending"}</p><p className="mt-2 text-xs text-muted-foreground">{s.land_size ? `${s.land_size} ${s.land_size_unit || "acres"} · ` : ""}{s.monitoring_frequency} monitoring · Next visit {s.next_inspection_at ? new Date(s.next_inspection_at).toLocaleDateString() : "not scheduled"}</p></button>)}{!loading && sites.length===0 && <div className="p-8 text-center text-sm text-muted-foreground">No monitored properties yet. Enroll the first property to begin.</div>}</div></Card>
+      <div className="space-y-4">
+        <Card className="p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Property activity</h2>{selected && <Badge variant="outline">{selected.site_ref}</Badge>}</div>{selected ? <><h3 className="text-lg font-bold">{selected.site_name}</h3><p className="mt-1 text-xs text-muted-foreground">{selected.owner_name} · {[selected.village,selected.subcounty,selected.county,selected.district].filter(Boolean).join(", ")}</p><div className="mt-4 flex flex-wrap gap-2">{canCreate && <Button size="sm" onClick={()=>setShowInspectionForm(v=>!v)}><ClipboardCheck size={15} className="mr-2"/>Record inspection</Button>}</div>{showInspectionForm && <form onSubmit={addInspection} className="mt-4 space-y-3 border-t pt-4"><Select value={inspectionType} onValueChange={setInspectionType}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="routine">Routine visit</SelectItem><SelectItem value="boundary">Boundary check</SelectItem><SelectItem value="incident_follow_up">Incident follow-up</SelectItem><SelectItem value="client_requested">Client requested</SelectItem></SelectContent></Select><Select value={condition} onValueChange={setCondition}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="satisfactory">Satisfactory</SelectItem><SelectItem value="attention_required">Attention required</SelectItem><SelectItem value="incident_reported">Incident reported</SelectItem></SelectContent></Select><Textarea rows={3} value={inspectionSummary} onChange={e=>setInspectionSummary(e.target.value)} placeholder="Record site condition, boundary observations, activity and evidence..." required/><div className="flex flex-wrap items-center gap-2"><Button type="button" size="sm" variant="outline" onClick={captureGps}><MapPin size={14} className="mr-1"/>Capture GPS</Button>{gps && <span className="text-xs text-muted-foreground">{gps.latitude.toFixed(6)}, {gps.longitude.toFixed(6)} · ±{Math.round(gps.accuracy)}m</span>}</div><Button type="submit" size="sm">Save inspection</Button></form>}<div className="mt-5 border-t pt-4"><h4 className="mb-3 text-sm font-semibold">Inspection history</h4>{inspections.map(i=><div key={i.id} className="mb-3 rounded-xl border p-3"><div className="flex justify-between gap-2"><strong className="text-sm">{i.inspection_ref}</strong><Badge variant="outline">{i.condition.replaceAll("_"," ")}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{new Date(i.inspected_at).toLocaleString()}</p><p className="mt-2 text-sm">{i.summary}</p>{i.latitude && i.longitude && <p className="mt-1 text-xs text-muted-foreground">GPS: {i.latitude}, {i.longitude}</p>}</div>)}{inspections.length===0 && <p className="text-xs text-muted-foreground">No inspections recorded for this property.</p>}</div><form onSubmit={addIncident} className="mt-4 space-y-2 border-t pt-4"><h4 className="text-sm font-semibold">Report an incident</h4><Select value={incidentType} onValueChange={setIncidentType}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{["encroachment","boundary_disturbance","trespass","unauthorized_activity","dispute","damage","other"].map(x=><SelectItem key={x} value={x}>{x.replaceAll("_"," ")}</SelectItem>)}</SelectContent></Select><Textarea rows={2} value={incidentDescription} onChange={e=>setIncidentDescription(e.target.value)} placeholder="Describe the incident or concern..."/><Button size="sm" type="submit" variant="outline" disabled={!canCreate}>Log incident</Button></form></> : <div className="py-12 text-center"><MapPin size={28} className="mx-auto text-muted-foreground"/><p className="mt-3 text-sm text-muted-foreground">Select a property from the register to manage its inspections.</p></div>}</Card>
+        <Card className="p-5"><div className="mb-3 flex items-center gap-2 font-semibold"><AlertTriangle size={17} className="text-amber-600"/>Recent incidents</div>{incidents.slice(0,8).map(i=><div key={i.id} className="border-b py-3 last:border-0"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">{i.incident_type.replaceAll("_"," ")}</strong><Badge variant={i.severity==="critical"||i.severity==="high"?"destructive":"outline"}>{i.status}</Badge></div><p className="mt-1 text-xs text-muted-foreground">{i.incident_ref} · {new Date(i.created_at).toLocaleString()}</p><p className="mt-1 text-sm">{i.description}</p></div>)}{incidents.length===0 && <p className="text-xs text-muted-foreground">No incidents recorded.</p>}</Card>
+      </div>
+    </div>
+    <div className="flex items-start gap-2 rounded-xl border bg-muted/30 p-4 text-xs leading-5 text-muted-foreground"><Camera size={16} className="mt-0.5 shrink-0"/><p>Inspection records currently support GPS coordinates and structured notes. Secure photo/document uploads, client-facing reports, automated reminders and map overlays are integration tasks for the next build pass; do not treat a GPS point as a surveyed legal boundary.</p></div>
+  </div></AppShell>;
+}
