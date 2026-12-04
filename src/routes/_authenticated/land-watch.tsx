@@ -80,7 +80,7 @@ function LandWatchPage() {
 
   async function selectSite(site: Site) {
     setSelected(site); setShowInspectionForm(false);
-    const { data, error } = await supabase.from("land_watch_inspections").select("id,inspection_ref,inspected_at,condition,summary,latitude,longitude,next_inspection_at,photographs,documents").eq("site_id", site.id).order("inspected_at", { ascending: false }).limit(30);
+    const { data, error } = await supabase.from("land_watch_inspections").select("id,inspection_ref,inspected_at,condition,summary,recommendations,latitude,longitude,next_inspection_at,photographs,documents").eq("site_id", site.id).order("inspected_at", { ascending: false }).limit(30);
     if (error) toast.error(error.message);
     setInspections((data ?? []) as Inspection[]);
   }
@@ -117,6 +117,7 @@ function LandWatchPage() {
       ? await supabase.from("land_watch_sites").update(sitePayload).eq("id", editingSiteId)
       : await supabase.from("land_watch_sites").insert({ ...sitePayload, created_by: session?.userId });
     if (result.error) return toast.error(result.error.message);
+    if (editingSiteId && selected?.id === editingSiteId) setSelected({ ...selected, ...sitePayload });
     toast.success(editingSiteId ? "Land Watch property updated." : "Property enrolled in Kalexi Land Watch.");
     setOwner(""); setContact(""); setSiteName(""); setDistrict(""); setCounty(""); setVillage(""); setSize(""); setBoundary(""); setTitleReference(""); setTenureType("freehold"); setBlockNumber(""); setPlotNumber(""); setSurveyPlanReference(""); setAccessNotes(""); setSiteNotes(""); setRiskIndicators(""); setEditingSiteId(null); setShowSiteForm(false); void load();
   }
