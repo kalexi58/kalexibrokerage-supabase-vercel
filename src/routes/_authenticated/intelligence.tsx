@@ -74,14 +74,6 @@ function IntelligenceDashboard() {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const loadReports = useCallback(async (manual = false) => {
-    if (!db) {
-      setError(
-        "Supabase environment variables are missing. Configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your local environment and Vercel."
-      );
-      setLoading(false);
-      return;
-    }
-
     if (manual) setRefreshing(true);
     else setLoading(true);
 
