@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { jsPDF } from "jspdf";
 
 export const Route = createFileRoute("/_authenticated/intelligence-center")({
   head: () => ({ meta: [{ title: "Kalexi Intelligence — Kalexi Brokerage" }, { name: "robots", content: "noindex" }] }),
@@ -72,8 +73,20 @@ function IntelligenceCenter() {
       setStage("Searching public web sources");
       const { data: webData, error: webError } = await supabase.functions.invoke("external-research-search", { body: { query: term, limit: 8 } });
       if (webError) failures.push(`Public search: ${webError.message}`);
-      const webRows = Array.isArray(webData?.results) ? webData.results : [];
-      setExternal(webRows.map((r: any) => ({ id: r.id, title: r.title || r.source_name || "Public source", type: "Public web", detail: r.snippet || r.description || "Page found; full text has not yet been extracted.", source_url: r.source_url || r.url, verification_status: r.verification_status || "needs_review", raw: r })));
+      const webRows = Array.isArray(webData?.results) ? webData.results.slice(0, 8) : [];
+      setStage("Reading public source pages");
+      const readRows = await Promise.all(webRows.map(async (r: any) => {
+        const sourceUrl = r.source_url || r.url;
+        if (!sourceUrl) return { ...r, extracted_content: "", extraction_status: "missing_url" };
+        try {
+          const { data: article, error: readError } = await supabase.functions.invoke("external-research-read", { body: { url: sourceUrl } });
+          if (readError || !article?.success) return { ...r, extracted_content: "", extraction_status: "read_failed", read_error: readError?.message || article?.error || "Source text could not be extracted." };
+          return { ...r, title: article.title || r.title, published_at: article.published_at || null, extracted_content: String(article.content || "").slice(0, 12000), extraction_status: "read" };
+        } catch (readFailure: any) {
+          return { ...r, extracted_content: "", extraction_status: "read_failed", read_error: readFailure?.message || "Source reader failed." };
+        }
+      }));
+      setExternal(readRows.map((r: any) => ({ id: r.id, title: r.title || r.source_name || "Public source", type: "Public web", detail: r.extracted_content || r.snippet || r.description || r.read_error || "Page found; no article text was extracted.", source_url: r.source_url || r.url, verification_status: r.verification_status || "needs_review", raw: r })));
       setErrors(failures);
       setStage("");
       toast.success(`Research search completed. ${found.length + webRows.length} findings collected.`);
@@ -109,11 +122,57 @@ function IntelligenceCenter() {
   }
 
   function downloadReport(r: Report) {
-    const body = r.report_body || {};
-    const sections = Array.isArray(body.sections) ? body.sections as any[] : [];
-    const text = [`KALEXI BROKERAGE | CONFIDENTIAL DUE-DILIGENCE REPORT`, `Reference: ${r.report_ref}`, `Subject: ${r.subject}`, `Date: ${new Date(r.created_at).toLocaleString()}`, "", "EXECUTIVE SUMMARY", r.executive_summary, "", ...sections.flatMap(s => [String(s.heading || "Section").toUpperCase(), String(s.content || ""), ""]), "IMPORTANT: AI-assisted preliminary assessment. Verify all material facts against original records before relying on this report."].join("\n");
-    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `Kalexi-${r.report_ref}.txt`; a.click(); URL.revokeObjectURL(url);
+    const doc = new jsPDF({ unit: "mm", format: "a4" });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 18;
+    const contentWidth = pageWidth - margin * 2;
+    const sections = Array.isArray(r.report_body?.sections) ? r.report_body.sections as any[] : [];
+    let y = 58;
+    const addHeader = () => {
+      doc.setFillColor(7, 26, 51); doc.rect(0, 0, pageWidth, 34, "F");
+      doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(10);
+      doc.text("KALEXI BROKERAGE", margin, 13);
+      doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(185,220,245);
+      doc.text("DUE DILIGENCE & INTELLIGENCE", margin, 20);
+      doc.setDrawColor(40,130,190); doc.line(margin, 26, pageWidth-margin, 26);
+    };
+    const addFooter = () => {
+      const pages = doc.getNumberOfPages();
+      for (let i=1;i<=pages;i++) {
+        doc.setPage(i); doc.setDrawColor(210,220,230); doc.line(margin,pageHeight-14,pageWidth-margin,pageHeight-14);
+        doc.setFontSize(8); doc.setTextColor(110,125,140);
+        doc.text("CONFIDENTIAL - PRELIMINARY AI-ASSISTED ASSESSMENT", margin, pageHeight-8);
+        doc.text("Page " + i + " of " + pages, pageWidth-margin, pageHeight-8, {align:"right"});
+      }
+    };
+    const ensureSpace = (height:number) => { if (y+height > pageHeight-22) { doc.addPage(); addHeader(); y=46; } };
+    const addText = (value:string, size=10, bold=false) => {
+      doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(size); doc.setTextColor(38,52,68);
+      const lines = doc.splitTextToSize(value || "Not established from the available evidence.", contentWidth);
+      const lineHeight = size * 0.48;
+      for (const line of lines) { ensureSpace(lineHeight+1); doc.text(line, margin, y); y += lineHeight; }
+      y += 3;
+    };
+    addHeader();
+    doc.setTextColor(7,26,51); doc.setFont("helvetica","bold"); doc.setFontSize(22);
+    doc.text("Due Diligence &", margin, y); y += 10; doc.text("Intelligence Report", margin, y); y += 12;
+    doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(90,110,130);
+    doc.text("REPORT REFERENCE  " + r.report_ref, margin, y); y += 7;
+    doc.text("SUBJECT  " + r.subject, margin, y); y += 7;
+    doc.text("GENERATED  " + new Date(r.created_at).toLocaleString(), margin, y); y += 13;
+    doc.setDrawColor(25,105,165); doc.line(margin,y,pageWidth-margin,y); y += 9;
+    addText("EXECUTIVE SUMMARY",12,true); addText(r.executive_summary,10,false);
+    for (const section of sections) { ensureSpace(14); addText(String(section.heading || "Section").toUpperCase(),12,true); addText(String(section.content || ""),10,false); }
+    const limitations = Array.isArray(r.report_body?.limitations) ? r.report_body.limitations as string[] : [];
+    const actions = Array.isArray(r.report_body?.verification_actions) ? r.report_body.verification_actions as string[] : [];
+    if (limitations.length) { addText("LIMITATIONS",12,true); limitations.forEach(x=>addText("- "+x,9)); }
+    if (actions.length) { addText("VERIFICATION ACTIONS",12,true); actions.forEach(x=>addText("- "+x,9)); }
+    ensureSpace(26); doc.setFillColor(255,248,230); doc.roundedRect(margin,y,contentWidth,20,2,2,"F");
+    doc.setFontSize(8); doc.setTextColor(110,80,30);
+    doc.text(doc.splitTextToSize("IMPORTANT: This is an AI-assisted preliminary assessment, not a legal opinion or official registry search. Verify material claims against original evidence before relying on this report.",contentWidth-8),margin+4,y+7);
+    addFooter();
+    doc.save("Kalexi-" + r.report_ref + ".pdf");
   }
 
   if (!permitted) return <AppShell><PageHeader title="Kalexi Intelligence" /><NoAccess module="Research Intelligence" /></AppShell>;
@@ -171,6 +230,6 @@ function ReportPreview({ report, onDownload }: { report: Report; onDownload: () 
   const sections = Array.isArray(body.sections) ? body.sections as any[] : [];
   return <Card className="mx-auto max-w-4xl overflow-hidden">
     <div className="bg-gradient-to-r from-[#071a33] to-[#1767a5] p-7 text-white"><div className="text-xs font-semibold tracking-[.2em] text-cyan-200">KALEXI BROKERAGE</div><h2 className="mt-4 text-2xl font-bold">Due Diligence & Intelligence Report</h2><p className="mt-2 text-sm text-blue-100">{report.report_ref} · {new Date(report.created_at).toLocaleDateString()}</p><p className="mt-4 text-lg font-semibold">{report.subject}</p><Badge className="mt-3 bg-white/15 text-white hover:bg-white/15">{report.status}</Badge></div>
-    <div className="space-y-6 p-6 sm:p-8"><section><h3 className="mb-2 text-lg font-bold">Executive summary</h3><p className="whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{report.executive_summary}</p></section>{sections.map((s,i)=><section key={i} className="border-t pt-5"><h3 className="mb-2 font-bold">{s.heading}</h3><p className="whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{s.content}</p></section>)}<div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs leading-5 text-muted-foreground">Preliminary AI-assisted analysis. Not a legal opinion or official registry search. Validate all material claims against primary evidence.</div><div className="flex flex-wrap gap-2"><Button onClick={onDownload}>Download report (.txt)</Button><Button variant="outline" onClick={() => window.print()}>Print / Save PDF</Button></div></div>
+    <div className="space-y-6 p-6 sm:p-8"><section><h3 className="mb-2 text-lg font-bold">Executive summary</h3><p className="whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{report.executive_summary}</p></section>{sections.map((s,i)=><section key={i} className="border-t pt-5"><h3 className="mb-2 font-bold">{s.heading}</h3><p className="whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{s.content}</p></section>)}<div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs leading-5 text-muted-foreground">Preliminary AI-assisted analysis. Not a legal opinion or official registry search. Validate all material claims against primary evidence.</div><div className="flex flex-wrap gap-2"><Button onClick={onDownload}>Download branded PDF</Button><Button variant="outline" onClick={() => window.print()}>Print / Save PDF</Button></div></div>
   </Card>;
 }
