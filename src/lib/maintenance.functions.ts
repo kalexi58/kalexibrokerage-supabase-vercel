@@ -40,15 +40,27 @@ export const getMaintenanceAccess = createServerFn({ method: "GET" })
 
 export const getMaintenanceStatus = createServerFn({ method: "GET" }).handler(async () => {
   // Public startup status must not depend on the privileged service-role key.
-  // Maintenance state is exposed through the narrowly scoped public RPC;
-  // the deployment version is supplied by Vercel's server environment.
+  // Maintenance state and the administrator-managed release label are exposed
+  // through narrowly scoped, read-only public RPCs.
   const state = await readMaintenanceState(supabase);
+  const releaseRpc = supabase as unknown as {
+    rpc: (name: string) => Promise<{
+      data: { app_version: string; app_release_notes: string | null }[] | null;
+      error: { message: string } | null;
+    }>;
+  };
+  const { data: releases, error: releaseError } = await releaseRpc.rpc("get_public_system_release");
+  if (releaseError) {
+    console.error("[maintenance] Could not read the published application version.", releaseError);
+  }
+  const release = Array.isArray(releases) ? releases[0] : null;
+
   return {
     maintenanceEnabled: state.maintenance_enabled,
     maintenanceMessage: state.maintenance_message,
     estimatedCompletionTime: state.estimated_completion_time,
-    appVersion: getApplicationVersion(),
-    releaseNotes: null,
+    appVersion: release?.app_version || getApplicationVersion(),
+    releaseNotes: release?.app_release_notes ?? null,
   };
 });
 
