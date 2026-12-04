@@ -1,3 +1,6 @@
+-- Imported legacy records may not have an attributable creating user.
+alter table public.intelligence_entities alter column created_by drop not null;
+
 -- Automatically seed reviewable knowledge from property, client and company records.
 create unique index if not exists intelligence_entities_type_normalized_uidx
   on public.intelligence_entities(entity_type, normalized_name);
