@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Activity, AlertCircle, ArrowRight, BrainCircuit, Building2, CheckCircle2, Clock3, Database, FileText, Globe2, Loader2, Search, ShieldCheck, Sparkles } from "lucide-react";
+import { Activity, AlertCircle, ArrowRight, BrainCircuit, Building2, CheckCircle2, Clock3, Database, FileText, Globe2, Loader2, Search, ShieldCheck, Sparkles, Share2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { useSession } from "@/hooks/useSession";
@@ -121,6 +121,22 @@ function IntelligenceCenter() {
     setRecent((data ?? []) as Report[]);
   }
 
+  async function shareReport(r: Report) {
+    const shareText = "KALEXI BROKERAGE | " + r.report_ref + "\nSubject: " + r.subject + "\n\n" + r.executive_summary + "\n\nPreliminary AI-assisted assessment. Verify material facts against original evidence.";
+    try {
+      if (navigator.share) await navigator.share({ title: "Kalexi report " + r.report_ref, text: shareText });
+      else { await navigator.clipboard.writeText(shareText); toast.success("Report summary copied for sharing."); }
+    } catch (error: any) { if (error?.name !== "AbortError") toast.error("Sharing is unavailable on this device."); }
+  }
+
+  async function approveReport(r: Report) {
+    if (!allows(session?.access, "research.edit")) return toast.error("Research edit permission is required to approve reports.");
+    const { error } = await supabase.from("intelligence_reports").update({ status: "approved", reviewed_by: session?.userId, reviewed_at: new Date().toISOString() }).eq("id", r.id);
+    if (error) return toast.error(error.message);
+    setReport({ ...r, status: "approved" });
+    toast.success("Report marked as reviewed and approved.");
+  }
+
   function downloadReport(r: Report) {
     const doc = new jsPDF({ unit: "mm", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -219,7 +235,7 @@ function IntelligenceCenter() {
           </div>
           <div className="flex flex-col gap-3 rounded-2xl border bg-card p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold">Generate a structured due-diligence report</p><p className="text-xs text-muted-foreground">Uses the findings collected above. AI output remains preliminary until reviewed.</p></div><Button disabled={!canCreate || busy || total === 0} onClick={() => void generateReport()}><Sparkles size={16} className="mr-2"/>Generate Kalexi report<ArrowRight size={16} className="ml-2"/></Button></div><label className="flex items-start gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={aiProcessingConsent} onChange={e => setAiProcessingConsent(e.target.checked)} className="mt-0.5"/>I authorize the selected, minimized research findings to be sent to the configured external AI provider to draft this report. I understand this is an external data-processing step and the report requires human review.</label></div>
         </TabsContent>
-        <TabsContent value="report" className="mt-4">{report && <ReportPreview report={report} onDownload={() => downloadReport(report)}/>}</TabsContent>
+        <TabsContent value="report" className="mt-4">{report && <ReportPreview report={report} onDownload={() => downloadReport(report)} onShare={() => void shareReport(report)} canApprove={allows(session?.access, "research.edit")} onApprove={() => void approveReport(report)}/>}</TabsContent>
         <TabsContent value="history" className="mt-4"><Card className="divide-y">{recent.length ? recent.map(r=><div key={r.id} className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"><div><div className="font-semibold">{r.subject}</div><div className="mt-1 text-xs text-muted-foreground">{r.report_ref} · {new Date(r.created_at).toLocaleString()} · {r.status}</div><p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{r.executive_summary}</p></div><Button variant="outline" size="sm" onClick={() => { setReport(r); setTab("report"); }}>Open report</Button></div>) : <div className="p-8 text-center text-sm text-muted-foreground">No saved reports loaded. Open this tab again to refresh.</div>}</Card></TabsContent>
       </Tabs>
       <div className="flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-xs leading-5 text-muted-foreground"><ShieldCheck size={17} className="mt-0.5 shrink-0 text-amber-600"/><p><strong className="text-foreground">Investigator responsibility:</strong> Search results and AI-generated analysis are not proof of identity, ownership, misconduct or legal status. Confirm material claims against original records and keep the evidence trail. Similar names must never be treated as the same person without corroboration.</p></div>
@@ -227,11 +243,11 @@ function IntelligenceCenter() {
   </AppShell>;
 }
 
-function ReportPreview({ report, onDownload }: { report: Report; onDownload: () => void }) {
+function ReportPreview({ report, onDownload, onShare, canApprove, onApprove }: { report: Report; onDownload: () => void; onShare: () => void; canApprove: boolean; onApprove: () => void }) {
   const body = report.report_body || {};
   const sections = Array.isArray(body.sections) ? body.sections as any[] : [];
   return <Card className="mx-auto max-w-4xl overflow-hidden">
     <div className="bg-gradient-to-r from-[#071a33] to-[#1767a5] p-7 text-white"><div className="text-xs font-semibold tracking-[.2em] text-cyan-200">KALEXI BROKERAGE</div><h2 className="mt-4 text-2xl font-bold">Due Diligence & Intelligence Report</h2><p className="mt-2 text-sm text-blue-100">{report.report_ref} · {new Date(report.created_at).toLocaleDateString()}</p><p className="mt-4 text-lg font-semibold">{report.subject}</p><Badge className="mt-3 bg-white/15 text-white hover:bg-white/15">{report.status}</Badge></div>
-    <div className="space-y-6 p-6 sm:p-8"><section><h3 className="mb-2 text-lg font-bold">Executive summary</h3><p className="whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{report.executive_summary}</p></section>{sections.map((s,i)=><section key={i} className="border-t pt-5"><h3 className="mb-2 font-bold">{s.heading}</h3><p className="whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{s.content}</p></section>)}{Array.isArray(body.evidence_register) && body.evidence_register.length > 0 && <section className="border-t pt-5"><h3 className="mb-3 font-bold">Evidence register</h3><div className="space-y-2">{(body.evidence_register as any[]).map((item,i)=><div key={i} className="rounded-lg border p-3 text-xs"><div className="font-semibold">{item.title}</div><div className="mt-1 text-muted-foreground">{item.category} · {item.status}</div>{item.source_url && <a className="mt-1 block break-all text-primary underline" href={item.source_url} target="_blank" rel="noreferrer">{item.source_url}</a>}</div>)}</div></section>}<div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs leading-5 text-muted-foreground">Preliminary AI-assisted analysis. Not a legal opinion or official registry search. Validate all material claims against primary evidence.</div><div className="flex flex-wrap gap-2"><Button onClick={onDownload}>Download branded PDF</Button><Button variant="outline" onClick={() => window.print()}>Print / Save PDF</Button></div></div>
+    <div className="space-y-6 p-6 sm:p-8"><section><h3 className="mb-2 text-lg font-bold">Executive summary</h3><p className="whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{report.executive_summary}</p></section>{sections.map((s,i)=><section key={i} className="border-t pt-5"><h3 className="mb-2 font-bold">{s.heading}</h3><p className="whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{s.content}</p></section>)}{Array.isArray(body.evidence_register) && body.evidence_register.length > 0 && <section className="border-t pt-5"><h3 className="mb-3 font-bold">Evidence register</h3><div className="space-y-2">{(body.evidence_register as any[]).map((item,i)=><div key={i} className="rounded-lg border p-3 text-xs"><div className="font-semibold">{item.title}</div><div className="mt-1 text-muted-foreground">{item.category} · {item.status}</div>{item.source_url && <a className="mt-1 block break-all text-primary underline" href={item.source_url} target="_blank" rel="noreferrer">{item.source_url}</a>}</div>)}</div></section>}<div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs leading-5 text-muted-foreground">Preliminary AI-assisted analysis. Not a legal opinion or official registry search. Validate all material claims against primary evidence.</div><div className="flex flex-wrap gap-2"><Button onClick={onDownload}>Download branded PDF</Button><Button variant="outline" onClick={onShare}><Share2 size={15} className="mr-2"/>Share summary</Button><Button variant="outline" onClick={() => window.print()}>Print / Save PDF</Button>{canApprove && report.status !== "approved" && <Button variant="secondary" onClick={onApprove}><ShieldCheck size={15} className="mr-2"/>Approve reviewed report</Button>}</div></div>
   </Card>;
 }
