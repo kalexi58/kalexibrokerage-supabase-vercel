@@ -12,6 +12,14 @@ function reply(body: unknown, status = 200) {
 function safeString(value: unknown, max = 12000): string {
   return String(value ?? "").slice(0, max);
 }
+function defaultKey(secretJsonName: string): string {
+  try {
+    const value = JSON.parse(Deno.env.get(secretJsonName) ?? "{}");
+    return typeof value?.default === "string" ? value.default : "";
+  } catch {
+    return "";
+  }
+}
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "POST required." }, 405);
@@ -21,8 +29,8 @@ Deno.serve(async (req: Request) => {
     if (!token || token === authHeader) return reply({ error: "Sign in to generate reports." }, 401);
 
     const url = Deno.env.get("SUPABASE_URL") ?? "";
-    const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
-    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const anon = defaultKey("SUPABASE_PUBLISHABLE_KEYS") || Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";
+    const service = defaultKey("SUPABASE_SECRET_KEYS") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     const geminiKey = Deno.env.get("GEMINI_API_KEY") ?? "";
     if (!url || !anon || !service) return reply({ error: "Supabase function configuration is incomplete." }, 500);
     if (!geminiKey) return reply({ error: "AI report generation is not configured yet. Add GEMINI_API_KEY to Supabase Edge Function secrets, then redeploy this function." }, 503);
@@ -54,7 +62,7 @@ ${JSON.stringify(evidence).slice(0, 42000)}`;
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 8192, responseMimeType: "application/json" } }),
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 8192, responseMimeType: "application/json" } }),
       signal: AbortSignal.timeout(60000),
     });
     const payload = await response.json().catch(() => ({}));
