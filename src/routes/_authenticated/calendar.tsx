@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { format, isSameDay, parseISO } from "date-fns";
 import { enGB } from "date-fns/locale";
-import { ArrowLeft, CalendarDays, Clock, Flag, PartyPopper, Plus, RefreshCw, Sparkles } from "lucide-react";
+import { CalendarDays, Clock, Flag, PartyPopper, Plus, RefreshCw, Sparkles } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -275,11 +275,8 @@ function CompanyCalendarPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-7">
-<section className="overflow-hidden rounded-2xl border bg-gradient-to-br from-sky-50 via-white to-violet-50 p-5 shadow-sm dark:from-slate-950 dark:via-background dark:to-violet-950 md:p-8">
-        <Link to="/dashboard" className="mb-5 inline-flex items-center gap-2 rounded-lg border bg-background/80 px-3 py-2 text-sm font-medium hover:bg-muted">
-          <ArrowLeft className="h-4 w-4" /> Back to Dashboard
-        </Link>
+    <main className="mx-auto w-full max-w-[1600px] min-w-0 space-y-5 p-0">
+<section className="min-w-0 overflow-hidden rounded-2xl border bg-gradient-to-br from-sky-50 via-white to-violet-50 p-4 shadow-sm dark:from-slate-950 dark:via-background dark:to-violet-950 sm:p-5 lg:p-6">
         <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border bg-background/80 px-3 py-1.5 text-xs font-medium">
@@ -322,7 +319,7 @@ function CompanyCalendarPage() {
       {error && <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm">{error}</div>}
       {notice && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">{notice}</div>}
 
-      <section className="grid gap-6 lg:grid-cols-[minmax(300px,390px)_1fr]">
+      <section className="grid min-w-0 gap-4 xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
         <div className="rounded-2xl border bg-card p-3 shadow-sm sm:p-5">
           <div className="mb-2 flex items-center justify-between gap-3 px-2">
             <h2 className="flex items-center gap-2 font-semibold">
@@ -352,7 +349,7 @@ function CompanyCalendarPage() {
           </div>
         </div>
 
-        <div className="min-w-0 space-y-5">
+        <div className="min-w-0 space-y-4">
           <div className="rounded-2xl border bg-card p-5 shadow-sm md:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>

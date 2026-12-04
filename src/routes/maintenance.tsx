@@ -154,6 +154,9 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
         { name: "Approvals", path: "/finance/approvals" },
         { name: "Properties", path: "/properties" },
         { name: "District agent portal", path: "/agent-portal" },
+        { name: "Company calendar", path: "/calendar" },
+        { name: "Intelligence & analytics", path: "/intelligence" },
+        { name: "Agent reward redemptions", path: "/agents/redemptions" },
         { name: "Clients", path: "/clients" },
       ];
       return Promise.all(routes.map(async (route) => {
@@ -493,11 +496,11 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
         </header>
       )}
 
-      <section className="rounded-2xl border bg-white p-5 shadow-sm sm:p-8">
+      <section className="min-w-0 rounded-2xl border bg-card p-4 shadow-sm sm:p-5 lg:p-6">
         {activityMessage ? <ActivityStatus message={activityMessage} /> : null}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl font-semibold">System maintenance</h1>
+            <h2 className="font-display text-xl font-semibold">System status and controls</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Only Super Admins can change the global maintenance state.
             </p>
@@ -980,7 +983,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     </>
   );
   return embedded ? (
-    <div className="mx-auto max-w-3xl">{settingsContent}</div>
+    <div className="mx-auto w-full max-w-[1600px] min-w-0">{settingsContent}</div>
   ) : (
     <main className="min-h-svh bg-[#f6f8f7] px-4 py-8 text-[#172625] sm:px-8">
       <div className="mx-auto max-w-3xl">{settingsContent}</div>

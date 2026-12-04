@@ -17,6 +17,8 @@ import {
   FileText,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
+  TrendingUp,
   Users,
   Wallet,
 } from "lucide-react";
@@ -81,6 +83,7 @@ function IntelligenceDashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [analysing, setAnalysing] = useState(false);
 
   const loadReports = useCallback(async (manual = false) => {
     if (!db) {
@@ -135,11 +138,17 @@ function IntelligenceDashboard() {
   }, [loadReports]);
 
   const latestReport = reports[0] ?? null;
-  const summary = latestReport?.summary ?? {};
+  const operationalReport =
+    reports.find((report) => report.report_type === "operational_intelligence") ??
+    latestReport;
+  const trendReport =
+    reports.find((report) => report.report_type === "daily_trend_analysis") ?? null;
+  const summary = operationalReport?.summary ?? {};
 
   const pipeline = asArray(summary["deal_pipeline"]);
-  const demand = asArray(summary["demand"]);
-  const findings = asArray(latestReport?.findings);
+  const demand = asArray(summary["sector_location_demand"] ?? summary["demand"]);
+  const findings = asArray(operationalReport?.findings);
+  const trendFindings = asArray(trendReport?.findings);
 
   const totalPipelineValue = pipeline.reduce(
     (sum, item) => sum + numberValue(item.total_deal_value),
@@ -159,6 +168,88 @@ function IntelligenceDashboard() {
       ),
     0
   );
+
+  const programmes = useMemo(() => {
+    const items: {
+      title: string;
+      priority: "High" | "Medium" | "Opportunity" | "Monitor";
+      owner: string;
+      evidence: string;
+      action: string;
+    }[] = [];
+
+    const pendingKyc = numberValue(summary["clients_pending_kyc"]);
+    if (pendingKyc > 0) {
+      items.push({
+        title: "Client verification clearance",
+        priority: "High",
+        owner: "Verification team",
+        evidence: count(pendingKyc) + " client records are awaiting KYC review.",
+        action:
+          "Assign a verification owner to each pending file, identify missing documents and clear the queue before progressing restricted transactions.",
+      });
+    }
+
+    const missingCloseDates = numberValue(
+      summary["active_deals_missing_expected_close"],
+    );
+    if (missingCloseDates > 0) {
+      items.push({
+        title: "Deal closure discipline",
+        priority: "Medium",
+        owner: "Deals team",
+        evidence: count(missingCloseDates) + " active deals have no expected close date.",
+        action:
+          "Confirm a realistic close date, responsible owner and next action for every active deal, then review overdue milestones weekly.",
+      });
+    }
+
+    if (totalOpenRequirements > 0) {
+      const leadDemand = demand[0];
+      const segment = leadDemand
+        ? String(leadDemand.sector ?? "unspecified sector") + " in " + String(leadDemand.location ?? "an unspecified location")
+        : "the open client requirement queue";
+      items.push({
+        title: "Demand fulfilment programme",
+        priority: "Opportunity",
+        owner: "Brokerage team",
+        evidence: count(totalOpenRequirements) + " open requirements are recorded, led by " + segment + ".",
+        action:
+          "Prioritise verified inventory matching the recorded sector, location and budget. Assign each requirement to an owner and track time-to-match.",
+      });
+    }
+
+    const missingCommission = numberValue(
+      summary["non_test_transactions_without_commission"],
+    );
+    const missingDealLinks = numberValue(
+      summary["non_test_transactions_without_deal"],
+    );
+    if (missingCommission > 0 || missingDealLinks > 0) {
+      items.push({
+        title: "Transaction record quality",
+        priority: "Medium",
+        owner: "Finance team",
+        evidence: count(missingCommission) + " transactions lack a commission amount and " + count(missingDealLinks) + " are not linked to a deal.",
+        action:
+          "Reconcile each genuine transaction against its agreement and deal record. Record only verified commission values and document transactions that legitimately sit outside a deal.",
+      });
+    }
+
+    if (!items.length) {
+      items.push({
+        title: "Maintain operational discipline",
+        priority: "Monitor",
+        owner: "Management",
+        evidence:
+          "The latest operational report returned no active programme triggers.",
+        action:
+          "Continue daily data capture and review the historical trend panel for new changes or emerging exceptions.",
+      });
+    }
+
+    return items;
+  }, [summary, totalOpenRequirements, demand]);
 
   const criticalFindings = findings.filter(
     (item) =>
@@ -233,8 +324,31 @@ function IntelligenceDashboard() {
     URL.revokeObjectURL(url);
   }
 
+  async function runLearningCycle() {
+    if (!db) return;
+    setAnalysing(true);
+    setError("");
+    try {
+      const { data: sessionData, error: sessionError } = await db.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!sessionData.session) {
+        throw new Error("Sign in to Kalexi before running the learning cycle.");
+      }
+      const { error: analysisError } = await db.rpc("run_intelligence_learning_cycle");
+      if (analysisError) throw analysisError;
+      await loadReports(true);
+    } catch (e: any) {
+      setError(
+        e?.message ||
+          "The learning cycle could not be completed. Check your research permissions and database connection.",
+      );
+    } finally {
+      setAnalysing(false);
+    }
+  }
+
   return (
-    <main className="min-h-screen space-y-6 bg-slate-50 p-4 text-slate-900 sm:p-6 lg:p-8">
+    <main className="mx-auto w-full max-w-[1600px] min-w-0 space-y-5 bg-slate-50 p-0 text-slate-900">
       <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div data-kalexi-intelligence-back className="flex justify-start">
             <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
@@ -256,6 +370,15 @@ function IntelligenceDashboard() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void runLearningCycle()}
+            disabled={loading || refreshing || analysing}
+            className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-50"
+          >
+            <Sparkles size={16} className={analysing ? "animate-pulse" : ""} />
+            {analysing ? "Learning…" : "Run learning cycle"}
+          </button>
           <button
             type="button"
             onClick={() => void loadReports(true)}
@@ -343,7 +466,7 @@ function IntelligenceDashboard() {
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold">Key business metrics</h2>
           <span className="text-xs text-slate-500">
-            Source: latest saved report
+            Source: latest operational report
           </span>
         </div>
 
@@ -388,6 +511,113 @@ function IntelligenceDashboard() {
         )}
       </section>
 
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-blue-50 p-3 text-blue-700">
+              <Sparkles size={21} />
+            </div>
+            <div>
+              <h2 className="font-bold">Business improvement programmes</h2>
+              <p className="text-sm text-slate-500">
+                Practical initiatives generated from current company records and operational exceptions
+              </p>
+            </div>
+          </div>
+          <span className="text-xs text-slate-500">
+            {count(programmes.length)} active recommendations
+          </span>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {programmes.map((programme) => (
+            <article key={programme.title} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold">{programme.title}</h3>
+                <span className={"rounded-full px-2.5 py-1 text-xs font-semibold " + (
+                  programme.priority === "High"
+                    ? "bg-red-50 text-red-700"
+                    : programme.priority === "Medium"
+                      ? "bg-amber-50 text-amber-800"
+                      : programme.priority === "Opportunity"
+                        ? "bg-emerald-50 text-emerald-800"
+                        : "bg-slate-200 text-slate-700"
+                )}>
+                  {programme.priority}
+                </span>
+              </div>
+              <p className="mt-3 text-xs font-medium uppercase tracking-wide text-slate-500">
+                {programme.owner}
+              </p>
+              <p className="mt-2 text-sm text-slate-700">{programme.evidence}</p>
+              <p className="mt-3 border-t border-slate-200 pt-3 text-sm leading-6 text-slate-600">
+                {programme.action}
+              </p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-indigo-50 p-3 text-indigo-700">
+              <TrendingUp size={21} />
+            </div>
+            <div>
+              <h2 className="font-bold">Learning and historical trend analysis</h2>
+              <p className="text-sm text-slate-500">
+                Daily snapshots compared with the previous saved business baseline
+              </p>
+            </div>
+          </div>
+          <span className="text-xs text-slate-500">
+            {trendReport
+              ? count(trendReport.summary?.metrics_compared) + " metrics compared"
+              : "No trend report yet"}
+          </span>
+        </div>
+        {trendReport ? (
+          trendFindings.length ? (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {trendFindings.slice(0, 9).map((item, index) => {
+                const key = String(item.metric_key ?? "business metric");
+                const label = key.startsWith("table_count.")
+                  ? titleCase(key.split(".")[1] ?? "records") + " records"
+                  : titleCase(key.split(".").slice(0, 2).join(" "));
+                const direction = String(item.finding_type ?? "unchanged");
+                return (
+                  <article key={key + "-" + index} className="min-w-0 rounded-xl border border-slate-200 p-4">
+                    <p className="text-sm font-semibold">{label}</p>
+                    <p className="mt-2 text-xl font-bold tabular-nums">
+                      {count(item.current_value)}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                      <span>Previous: {count(item.previous_value)}</span>
+                      <span className="font-semibold capitalize">{direction}</span>
+                    </div>
+                    <p className="mt-2 text-xs text-slate-500">
+                      Change: {numberValue(item.change) > 0 ? "+" : ""}{count(item.change)}
+                      {item.change_percent == null ? "" : " · " + Number(item.change_percent).toFixed(1) + "%"}
+                    </p>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-dashed p-5 text-sm text-slate-500">
+              Historical snapshots are available, but no metric changes were returned for this comparison.
+            </p>
+          )
+        ) : (
+          <p className="rounded-xl border border-dashed p-5 text-sm text-slate-500">
+            No trend report has been generated yet. Run the learning cycle to capture the latest snapshot, compare it with historical records and update these insights.
+          </p>
+        )}
+        <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
+          This is historical pattern analysis, not a self-training predictive model. Forecasts remain disabled until they can be validated against real outcomes.
+        </p>
+      </section>
+
       <section className="grid gap-6 xl:grid-cols-2">
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-5 flex items-center gap-3">
@@ -415,7 +645,7 @@ function IntelligenceDashboard() {
                     <div className="mb-2 flex items-start justify-between gap-3 text-sm">
                       <div>
                         <p className="font-semibold">
-                          {item.category ?? "Uncategorised"}
+                          {item.sector ?? item.category ?? "Uncategorised"}
                         </p>
                         <p className="text-xs text-slate-500">
                           {count(item.deal_count)} deals
@@ -472,7 +702,7 @@ function IntelligenceDashboard() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="font-semibold">
-                        {item.category ?? "Uncategorised demand"}
+                        {item.sector ?? item.category ?? "Uncategorised demand"}
                       </p>
                       <p className="mt-1 text-sm text-slate-500">
                         {item.location || "Location not specified"}
@@ -583,6 +813,11 @@ function IntelligenceDashboard() {
                         Affected records:{" "}
                         {count(finding.affected_records)}
                       </p>
+                      {finding.recommended_action ? (
+                        <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900">
+                          Recommended action: {finding.recommended_action}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                 );
@@ -616,12 +851,12 @@ function IntelligenceDashboard() {
             <div className="rounded-xl bg-amber-50 p-4 text-amber-900">
               <CalendarDays color="#7C3AED" strokeWidth={2.2} size={22} />
               <p className="mt-2 font-semibold">
-                Historical data still required
+                {trendReport ? "Historical learning active" : "Building historical baseline"}
               </p>
               <p className="mt-1 text-sm">
-                The baseline collector records metrics, but forecasts are not
-                enabled. Build a reliable history before treating predictions
-                as business facts.
+                {trendReport
+                  ? "Kalexi now compares daily business snapshots and flags observed changes. Predictive forecasts remain disabled, so no future results are presented as facts."
+                  : "Daily snapshots are being collected. Run the learning cycle to compare the latest records with the previous snapshot and produce evidence-based operational signals."}
               </p>
             </div>
           )}
@@ -634,7 +869,7 @@ function IntelligenceDashboard() {
             <div className="flex items-center justify-between gap-2">
               <span className="text-slate-500">Latest report date</span>
               <span className="font-semibold">
-                {latestReport?.report_date ?? "Not available"}
+                {operationalReport?.report_date ?? "Not available"}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">

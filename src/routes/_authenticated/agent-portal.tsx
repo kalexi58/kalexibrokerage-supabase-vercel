@@ -194,13 +194,16 @@ function AgentPortal() {
                 <p className="mt-2 text-sm">{p.mine >= p.average ? "You're performing above the average agent — keep it up!" : `The average agent has ${p.average} clients. Share your link to climb the ranking.`}</p>
               </section>
               <section className={box}>
-                <h2 className="font-display font-semibold">My tokens</h2>
-                <p className="mt-1 text-xs text-muted-foreground">You earn a token for every client you refer. Redeem any number of tokens in your available balance.</p>
-                <p className="my-4 font-display text-5xl font-semibold text-primary">{tokens.available}</p>
+                <h2 className="font-display font-semibold">My reward points</h2>
+                <p className="mt-1 text-xs text-muted-foreground">Each eligible referred client earns one reward point. Points are tracked as tokens internally and can be redeemed for an estimated UGX 1,000 per point, subject to Finance review.</p>
+                <div className="my-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">Total earned</p><p className="mt-1 text-2xl font-semibold tabular-nums">{tokens.earned}</p></div>
+                  <div className="rounded-lg border bg-card p-3"><p className="text-xs text-muted-foreground">Available to redeem</p><p className="mt-1 text-2xl font-semibold tabular-nums text-primary">{tokens.available}</p></div>
+                </div>
                 <div className="mb-5 border-l-4 border-success pl-4"><p className="text-xs text-muted-foreground">Approximate reward value</p><p className="text-2xl font-semibold text-success">UGX {tokens.approximateValue.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Estimate only. Payment follows reward eligibility and company approval.</p></div>
-                <label className="mb-2 block text-sm font-medium" htmlFor="tokens-to-redeem">Tokens to redeem</label>
+                <label className="mb-2 block text-sm font-medium" htmlFor="points-to-redeem">Reward points to redeem</label>
                 <input
-                  id="tokens-to-redeem"
+                  id="points-to-redeem"
                   type="number"
                   min={1}
                   max={tokens.available}
@@ -211,7 +214,7 @@ function AgentPortal() {
                   disabled={!active || tokens.available === 0}
                 />
                 <p className="mb-3 text-xs text-muted-foreground">Estimated request: UGX {(Math.min(tokensToRedeem, tokens.available) * 1000).toLocaleString()}</p>
-                <Button className="w-full" disabled={!active || !tokens.available || tokensToRedeem < 1} onClick={redeem}>Request token reward</Button>
+                <Button className="w-full" disabled={!active || !tokens.available || tokensToRedeem < 1} onClick={redeem}>Request point redemption</Button>
                 {d.redemptions.length ? (
                   <ul className="mt-4 divide-y text-sm">{d.redemptions.map((r) => (
                     <li key={r.id} className="flex justify-between py-2"><span>UGX {Number(r.amount).toLocaleString()}<br /><span className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</span></span><StatusPill value={r.status} /></li>
