@@ -121,35 +121,42 @@ revoke all on function public.capture_client_intelligence() from public, anon, a
 
 -- Backfill existing property, company and client records as unverified knowledge.
 insert into public.intelligence_entities(entity_type, canonical_name, normalized_name, description, metadata, verification_status, created_by)
-select 'property', trim(p.name), lower(trim(p.name)), nullif(trim(p.description), ''),
+select distinct on (lower(trim(p.name))) 'property', trim(p.name), lower(trim(p.name)), nullif(trim(p.description), ''),
   jsonb_build_object('source_table','properties','property_id',p.id,'property_ref',p.property_ref,'category',p.category,'location',p.location,'record_status',p.status),
   'needs_review', p.created_by
 from public.properties p
 where nullif(trim(p.name),'') is not null
+order by lower(trim(p.name)), p.updated_at desc
 on conflict (entity_type, normalized_name) do update set metadata = intelligence_entities.metadata || excluded.metadata, updated_at = now();
 
 insert into public.intelligence_entities(entity_type, canonical_name, normalized_name, description, metadata, verification_status, created_by)
-select 'location', trim(p.location), lower(trim(p.location)), 'Location referenced by a Kalexi property record.',
+select distinct on (lower(trim(p.location))) 'location', trim(p.location), lower(trim(p.location)), 'Location referenced by a Kalexi property record.',
   jsonb_build_object('source_table','properties','property_id',p.id,'property_ref',p.property_ref,'district_or_locality',p.location),
   'needs_review', p.created_by
 from public.properties p
 where nullif(trim(p.location),'') is not null
+order by lower(trim(p.location)), p.updated_at desc
 on conflict (entity_type, normalized_name) do update set metadata = intelligence_entities.metadata || excluded.metadata, updated_at = now();
 
 insert into public.intelligence_entities(entity_type, canonical_name, normalized_name, description, metadata, verification_status, created_by)
-select 'company', trim(c.name), lower(trim(c.name)), nullif(trim(c.address), ''),
+select distinct on (lower(trim(c.name))) 'company', trim(c.name), lower(trim(c.name)), nullif(trim(c.address), ''),
   jsonb_build_object('source_table','companies','company_id',c.id,'company_ref',c.company_ref,'registration_number',c.registration_number,'country',c.country,'record_status',c.status),
   'needs_review', c.created_by
 from public.companies c
 where nullif(trim(c.name),'') is not null
+order by lower(trim(c.name)), c.updated_at desc
 on conflict (entity_type, normalized_name) do update set metadata = intelligence_entities.metadata || excluded.metadata, updated_at = now();
 
 insert into public.intelligence_entities(entity_type, canonical_name, normalized_name, metadata, verification_status, created_by)
-select case when lower(coalesce(c.client_type,'')) like '%corporate%' or lower(coalesce(c.client_type,'')) like '%company%' then 'company' else 'person' end,
-  coalesce(nullif(trim(c.full_name),''),nullif(trim(c.company_name),'')),
-  lower(coalesce(nullif(trim(c.full_name),''),nullif(trim(c.company_name),''))),
-  jsonb_build_object('source_table','clients','client_id',c.id,'client_ref',c.client_ref,'client_type',c.client_type,'sector',c.sector,'branch',c.branch,'record_status',c.status),
-  'needs_review', c.registered_by
-from public.clients c
-where coalesce(nullif(trim(c.full_name),''),nullif(trim(c.company_name),'')) is not null
+select distinct on (entity_type, normalized_name) entity_type, entity_name, normalized_name, metadata, 'needs_review', registered_by
+from (
+  select case when lower(coalesce(c.client_type,'')) like '%corporate%' or lower(coalesce(c.client_type,'')) like '%company%' then 'company' else 'person' end as entity_type,
+    coalesce(nullif(trim(c.full_name),''),nullif(trim(c.company_name),'')) as entity_name,
+    lower(coalesce(nullif(trim(c.full_name),''),nullif(trim(c.company_name),''))) as normalized_name,
+    jsonb_build_object('source_table','clients','client_id',c.id,'client_ref',c.client_ref,'client_type',c.client_type,'sector',c.sector,'branch',c.branch,'record_status',c.status) as metadata,
+    c.registered_by as registered_by, c.created_at
+  from public.clients c
+) c
+where entity_name is not null
+order by entity_type, normalized_name, created_at desc
 on conflict (entity_type, normalized_name) do update set metadata = intelligence_entities.metadata || excluded.metadata, updated_at = now();
