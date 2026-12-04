@@ -39,20 +39,16 @@ export const getMaintenanceAccess = createServerFn({ method: "GET" })
   });
 
 export const getMaintenanceStatus = createServerFn({ method: "GET" }).handler(async () => {
+  // Public startup status must not depend on the privileged service-role key.
+  // Maintenance state is exposed through the narrowly scoped public RPC;
+  // the deployment version is supplied by Vercel's server environment.
   const state = await readMaintenanceState(supabase);
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: release, error } = await supabaseAdmin
-    .from("system_maintenance")
-    .select("app_version, app_release_notes")
-    .eq("id", MAINTENANCE_ROW_ID)
-    .single();
-  if (error) throw new Error("Could not read the system release version.");
   return {
     maintenanceEnabled: state.maintenance_enabled,
     maintenanceMessage: state.maintenance_message,
     estimatedCompletionTime: state.estimated_completion_time,
-    appVersion: release.app_version || getApplicationVersion(),
-    releaseNotes: release.app_release_notes,
+    appVersion: getApplicationVersion(),
+    releaseNotes: null,
   };
 });
 
