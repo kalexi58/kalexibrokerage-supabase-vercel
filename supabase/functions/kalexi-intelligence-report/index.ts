@@ -71,6 +71,10 @@ ${JSON.stringify(evidence).slice(0, 42000)}`;
       overall_assessment: safeString(parsed.overall_assessment, 80),
       limitations: Array.isArray(parsed.limitations) ? parsed.limitations.map((x: unknown) => safeString(x, 800)).slice(0, 20) : [],
       verification_actions: Array.isArray(parsed.verification_actions) ? parsed.verification_actions.map((x: unknown) => safeString(x, 800)).slice(0, 20) : [],
+      evidence_register: [
+        ...internal.map((x: any) => ({ category: safeString(x.type, 80), title: safeString(x.title, 240), source_url: "", status: safeString(x.verification_status, 80) })),
+        ...external.map((x: any) => ({ category: "Public source", title: safeString(x.title, 240), source_url: safeString(x.source_url, 1500), status: safeString(x.verification_status, 80) })),
+      ],
       generated_by: "Gemini 2.5 Flash",
       report_notice: "AI-assisted preliminary assessment. Not a legal opinion or official registry search.",
     };
