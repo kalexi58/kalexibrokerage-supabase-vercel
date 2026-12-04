@@ -221,39 +221,36 @@ function MaintenanceClientGuard() {
 
 function PwaInstallRegistration() {
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
+    // Kalexi is an online-first business system. Older installed builds cached
+    // an offline fallback that could hide the live sign-in page on iOS.
+    // Remove legacy workers and their offline caches instead of registering
+    // another worker that could intercept application requests.
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker.getRegistrations()
+        .then((registrations) =>
+          Promise.all(registrations.map((registration) => registration.unregister())),
+        )
+        .catch((error) => {
+          console.error("[Kalexi PWA] Could not remove an old service worker.", error);
+        });
+    }
 
-    let refreshing = false;
-    let updateInterval: number | undefined;
-    const hadController = Boolean(navigator.serviceWorker.controller);
-    const onControllerChange = () => {
-      // Reload an already-installed app once when a newly deployed worker
-      // takes control, so old JavaScript bundles are replaced together.
-      if (!hadController || refreshing) return;
-      refreshing = true;
-      window.location.reload();
-    };
-
-    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
-    void navigator.serviceWorker
-      .register("/sw.js", { scope: "/", updateViaCache: "none" })
-      .then((registration) => {
-        void registration.update();
-        // Keep long-running installed sessions aware of new deployments too.
-        updateInterval = window.setInterval(() => void registration.update(), 15 * 60 * 1000);
-      })
-      .catch((error) => {
-        console.error("[Kalexi PWA] Service worker update check failed.", error);
-      });
-
-    return () => {
-      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
-      if (updateInterval !== undefined) window.clearInterval(updateInterval);
-    };
+    if ("caches" in window) {
+      void caches.keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((key) => key.startsWith("kalexi-offline-"))
+              .map((key) => caches.delete(key)),
+          ),
+        )
+        .catch((error) => {
+          console.error("[Kalexi PWA] Could not clear an old offline cache.", error);
+        });
+    }
   }, []);
   return null;
 }
-
 
 
 function BrandingIconSync() {
