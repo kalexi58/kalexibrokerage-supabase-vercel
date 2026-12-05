@@ -250,7 +250,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/risk/search", label: "Internal Search", permission: "risk.view" },
       { to: "/research", label: "Research", permission: "research.view" },
       { to: "/knowledge-graph", label: "Knowledge Graph", permission: "research.view" },
-      { to: "/intelligence", label: "Intelligence & Analytics", permission: "admin.users" },
+      { to: "/intelligence", label: "Intelligence & Analytics", permission: "research.view" },
     ],
   },
   {
