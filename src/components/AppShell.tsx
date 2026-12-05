@@ -335,7 +335,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   })()}
                   {g.label}
                 </p>
-                <div className="grid grid-cols-2 gap-1">
+                <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
                   {g.items.map((item) => (
                     <Button
                       asChild
@@ -364,12 +364,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         ) : null}
 
-        <main className="workspace-main min-h-0 min-w-0 flex-1 overflow-y-scroll overscroll-y-contain px-4 py-5 md:px-8 md:py-7 xl:px-10">
-          <div className="no-print mb-4">
-            <BackButton />
+        <main className="workspace-main min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6 xl:px-8">
+          <div className="mx-auto w-full min-w-0 max-w-[1600px] [&>*]:min-w-0">
+            <div className="no-print mb-3 sm:mb-4">
+              <BackButton />
+            </div>
+            <DocumentExportToolbar />
+            {children}
           </div>
-          <DocumentExportToolbar />
-          {children}
         </main>
         <footer className="no-print shrink-0 border-t border-border/80 bg-card/90 px-4 py-2.5 text-center text-[11px] tracking-wide text-muted-foreground">
           {systemStatus.data?.appVersion ? (
