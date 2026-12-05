@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { MediaGallery } from "@/components/MediaGallery";
 import { AppShell, PageHeader } from "@/components/AppShell";
@@ -250,11 +251,11 @@ function ClientDetail() {
   const completeness = Math.round((completenessFields.filter((value) => String(value ?? "").trim().length > 0).length / completenessFields.length) * 100);
   const assessment: { level: "Attention" | "In progress" | "Recorded"; message: string; detail: string }[] = [];
   if (!kycVerified) assessment.push({ level: "Attention", message: "Identity / KYC is not marked verified", detail: "Review identity information and complete the required verification checks before relying on this client record." });
-  if (activeRisks.some((item) => ["high", "critical"].includes(item.severity.toLowerCase()))) assessment.push({ level: "Attention", message: "High-severity risk case remains open", detail: "A risk officer should review the open case and record a documented outcome." });
-  if (overdueTasks.length) assessment.push({ level: "Attention", message: "Overdue client follow-up tasks", detail: `${overdueTasks.length} open task(s) have passed their due date.` });
-  if (openVerifications.length) assessment.push({ level: "In progress", message: "Verification work remains open", detail: `${openVerifications.length} verification case(s) are not yet closed or approved.` });
-  if (!registrationFiles.data?.length && !documents.data?.length) assessment.push({ level: "In progress", message: "No registration or vault documents are linked", detail: "Check whether identification and supporting documents were supplied and attached to the correct client file." });
-  if (!requirements.data?.length) assessment.push({ level: "In progress", message: "No structured requirement has been recorded", detail: "Convert the client's stated requirement into a structured requirement so matching and deal teams can work from consistent information." });
+  if (!risks.isLoading && activeRisks.some((item) => ["high", "critical"].includes(item.severity.toLowerCase()))) assessment.push({ level: "Attention", message: "High-severity risk case remains open", detail: "A risk officer should review the open case and record a documented outcome." });
+  if (!tasks.isLoading && overdueTasks.length) assessment.push({ level: "Attention", message: "Overdue client follow-up tasks", detail: `${overdueTasks.length} open task(s) have passed their due date.` });
+  if (!verifications.isLoading && openVerifications.length) assessment.push({ level: "In progress", message: "Verification work remains open", detail: `${openVerifications.length} verification case(s) are not yet closed or approved.` });
+  if (!registrationFiles.isLoading && !documents.isLoading && !registrationFiles.data?.length && !documents.data?.length) assessment.push({ level: "In progress", message: "No registration or vault documents are linked", detail: "Check whether identification and supporting documents were supplied and attached to the correct client file." });
+  if (!requirements.isLoading && !requirements.data?.length) assessment.push({ level: "In progress", message: "No structured requirement has been recorded", detail: "Convert the client's stated requirement into a structured requirement so matching and deal teams can work from consistent information." });
   if (!assessment.length) assessment.push({ level: "Recorded", message: "No outstanding warning is visible in the loaded records", detail: "This is a record-based indicator, not a guarantee that due diligence is complete or that the client is risk-free." });
 
   const DetailGrid = ({ items }: { items: [string, unknown][] }) => (
@@ -268,7 +269,7 @@ function ClientDetail() {
     </dl>
   );
 
-  const Section = ({ title, description, count, children }: { title: string; description?: string; count?: number; children: React.ReactNode }) => (
+  const Section = ({ title, description, count, children }: { title: string; description?: string; count?: number; children: ReactNode }) => (
     <section className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-panel)]">
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-4 sm:px-5">
         <div className="min-w-0">
