@@ -179,18 +179,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex h-svh min-h-0 overflow-hidden bg-background">
       <HolidayLoginAnnouncement />
       <DailyOperationsBriefing />
-      <aside className="no-print hidden w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex md:h-svh">
-        <div className="flex items-center gap-3 border-b border-sidebar-border px-5 py-5">
+      <aside className="no-print hidden w-[17rem] shrink-0 flex-col border-r border-sidebar-border bg-gradient-to-b from-sidebar via-sidebar to-navy text-sidebar-foreground md:flex md:h-svh">
+        <div className="relative flex items-center gap-3 border-b border-sidebar-border px-5 py-5 after:absolute after:bottom-0 after:left-5 after:h-px after:w-12 after:bg-sidebar-primary/80">
           <KalexiMark className="h-9 w-9" />
           <div>
-            <p className="font-display text-sm font-semibold leading-tight">KALEXI</p>
+            <p className="font-display text-sm font-semibold leading-tight tracking-[0.16em]">KALEXI</p>
             <p className="text-[11px] tracking-[0.18em] text-sidebar-foreground/60">
               BROKERAGE LTD
             </p>
           </div>
         </div>
 
-        <div className="px-5 py-4">
+        <div className="mx-3 mt-4 rounded-lg border border-sidebar-border bg-sidebar-accent/45 px-3 py-3">
           <p className="text-[11px] uppercase tracking-[0.14em] text-sidebar-primary">
             {role ? WORKSPACE_LABEL[role] : "Workspace"}
           </p>
@@ -200,9 +200,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <GlobalSearch />
         </div>
 
-        <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-4">
+        <nav aria-label="Main navigation" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 pt-2">
           {groups.map((group) => (
-            <div key={group.label} className="space-y-1">
+            <div key={group.label} className="space-y-1.5">
               <p className="flex items-center gap-2 px-3 pb-1 text-[10px] uppercase tracking-[0.16em] text-sidebar-foreground/50">
                 {(() => {
                   const GroupIcon = GROUP_ICONS[group.label] ?? Sparkles;
@@ -219,9 +219,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     key={item.to}
                     to={item.to}
-                    className={`group/nav-item flex items-center gap-2.5 rounded-lg border border-transparent px-3 py-2 text-sm transition-all duration-200 ${
+                    className={`group/nav-item relative flex items-center gap-2.5 rounded-lg border border-transparent px-3 py-2.5 text-[13px] transition-all duration-200 ${
                       active
-                        ? "border-sidebar-border bg-sidebar-accent font-medium text-sidebar-foreground shadow-sm"
+                        ? "border-sidebar-border bg-sidebar-accent font-medium text-sidebar-foreground shadow-sm before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-sidebar-primary"
                         : "text-sidebar-foreground/75 hover:translate-x-0.5 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
                     }`}
                     aria-current={active ? "page" : undefined}
@@ -247,7 +247,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ))}
         </nav>
 
-        <div className="border-t border-sidebar-border p-4">
+        <div className="border-t border-sidebar-border bg-black/10 p-4">
           <div className="flex items-center gap-3">
             <StaffAvatar
               photoUrl={session?.profile?.photo_url}
@@ -302,6 +302,24 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         </header>
 
+        <header className="no-print hidden h-[62px] shrink-0 items-center justify-between gap-5 border-b border-border/80 bg-card/90 px-6 backdrop-blur-xl md:flex">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Kalexi workspace</p>
+            <p className="mt-0.5 truncate font-display text-sm font-semibold capitalize text-foreground">{pathname.split("/").filter(Boolean).at(-1)?.replace(/[-_]/g, " ") ?? "Overview"}</p>
+          </div>
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-4">
+            <div className="w-full max-w-[340px]"><GlobalSearch /></div>
+            <div className="hidden items-center gap-2 rounded-full border border-border/80 bg-background px-3 py-1.5 xl:flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span className="text-xs font-medium text-muted-foreground">Secure workspace</span>
+            </div>
+            <div className="hidden min-w-0 text-right xl:block">
+              <p className="max-w-[170px] truncate text-xs font-semibold text-foreground">{session?.profile?.full_name}</p>
+              <p className="text-[11px] text-muted-foreground">{role ? ROLE_LABEL[role] : "Workspace user"}</p>
+            </div>
+          </div>
+        </header>
+
         {menuOpen ? (
           <nav
             aria-label="Mobile navigation"
@@ -346,14 +364,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         ) : null}
 
-        <main className="workspace-main min-h-0 min-w-0 flex-1 overflow-y-scroll overscroll-y-contain px-4 py-5 md:px-8 md:py-8">
+        <main className="workspace-main min-h-0 min-w-0 flex-1 overflow-y-scroll overscroll-y-contain px-4 py-5 md:px-8 md:py-7 xl:px-10">
           <div className="no-print mb-4">
             <BackButton />
           </div>
           <DocumentExportToolbar />
           {children}
         </main>
-        <footer className="no-print shrink-0 border-t bg-card px-4 py-2 text-center text-xs text-muted-foreground">
+        <footer className="no-print shrink-0 border-t border-border/80 bg-card/90 px-4 py-2.5 text-center text-[11px] tracking-wide text-muted-foreground">
           {systemStatus.data?.appVersion ? (
             <span title={systemStatus.data.releaseNotes ?? undefined}>
               Kalexi Systems · v{systemStatus.data.appVersion}
@@ -397,13 +415,13 @@ export function PageHeader({
 }) {
   const PageIcon = icon ?? iconForPage(title);
   return (
-    <div className="page-header mb-6 flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+    <div className="page-header mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-border/80 pb-6">
       <div className="flex min-w-0 items-center gap-3">
-        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-primary/15 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent text-primary shadow-sm transition-transform duration-200 hover:-translate-y-0.5">
+        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent text-primary shadow-sm transition-transform duration-200 hover:-translate-y-0.5">
           <PageIcon aria-hidden="true" className="h-5 w-5" />
         </div>
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+          <h1 className="font-display text-[1.65rem] font-semibold tracking-tight text-foreground">{title}</h1>
           {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
         </div>
       </div>
