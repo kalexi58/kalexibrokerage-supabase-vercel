@@ -26,6 +26,7 @@ import {
 import { createAgentCommission } from "@/lib/agent-commission.functions";
 import { groupAmountsByCurrency } from "@/lib/finance-accounting";
 import { getDevelopmentFeatureStatus } from "@/lib/maintenance.functions";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
 export const Route = createFileRoute("/_authenticated/finance/")({
   head: () => ({
@@ -354,6 +355,13 @@ function FinancePage() {
   const txRows = transactions.data ?? [];
   const invRows = invoices.data ?? [];
   const comRows = commissions.data ?? [];
+  const transactionStatusMix = ["cleared", "pending", "failed", "archived"]
+    .map((status) => ({
+      status,
+      label: titleCase(status),
+      count: txRows.filter((row) => row.status === status).length,
+    }))
+    .filter((item) => item.count > 0);
 
   const totalsFor = (metric: string) =>
     groupAmountsByCurrency(
@@ -450,6 +458,41 @@ function FinancePage() {
         value of pending and overdue invoices; partial-payment allocation and expense categorization
         are not yet modeled.
       </p>
+
+      {tab === "transactions" && transactionStatus === "all" && txRows.length > 0 ? (
+        <section className="mb-5 grid gap-4 rounded-2xl border border-primary/10 bg-gradient-to-br from-card via-card to-primary/[0.04] p-4 shadow-[var(--shadow-panel)] sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] sm:p-5">
+          <div className="flex min-w-0 flex-col justify-center">
+            <p className="label-caps">Finance control view</p>
+            <h2 className="mt-1 font-display text-lg font-semibold">Transaction status mix</h2>
+            <p className="mt-1 max-w-md text-sm text-muted-foreground">A live breakdown of the transactions currently loaded for the selected date range. Select a status in the register to inspect its records.</p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {transactionStatusMix.map((item, index) => (
+                <div key={item.status} className="flex items-center gap-2 rounded-lg border border-border/70 bg-background/70 px-3 py-2">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: ["#16856D", "#D6A84B", "#D65B5B", "#8794A5"][index % 4] }} />
+                  <span className="text-xs text-muted-foreground">{item.label}</span>
+                  <strong className="ml-auto text-sm tabular-nums">{item.count}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="relative h-[220px] min-w-0" role="img" aria-label="Donut chart of transaction statuses in the current date range">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={transactionStatusMix} dataKey="count" nameKey="label" cx="50%" cy="50%" innerRadius={58} outerRadius={88} paddingAngle={3} cornerRadius={4} stroke="none">
+                  {transactionStatusMix.map((item, index) => (
+                    <Cell key={item.status} fill={["#16856D", "#D6A84B", "#D65B5B", "#8794A5"][index % 4]} />
+                  ))}
+                </Pie>
+                <Tooltip formatter={(value) => [`${Number(value).toLocaleString()} transactions`, "Records"]} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-xs text-muted-foreground">Loaded records</span>
+              <strong className="font-display text-2xl font-semibold tabular-nums">{txRows.length.toLocaleString()}</strong>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <Tabs value={tab} onValueChange={setTab}>
         <div className="mb-4 flex flex-wrap items-center gap-2">
