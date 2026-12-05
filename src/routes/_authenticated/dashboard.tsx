@@ -23,6 +23,9 @@ import {
   CartesianGrid,
   Legend,
   ResponsiveContainer,
+  Cell,
+  Pie,
+  PieChart,
   Tooltip,
   XAxis,
   YAxis,
@@ -769,7 +772,104 @@ function Dashboard() {
                 />
               </>
             ) : null}
-            {canViewFinance ? (
+            {canViewDeals ? (
+            <section className="mt-5 grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
+              <Card className="overflow-hidden border-primary/15 bg-gradient-to-br from-card via-card to-primary/[0.045] shadow-[var(--shadow-panel)]">
+                <CardContent className="p-5 sm:p-6">
+                  <div className="mb-3 flex items-start justify-between gap-3">
+                    <div>
+                      <h2 className="font-display text-lg font-semibold">Pipeline composition</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">Share of open deals by workflow stage</p>
+                    </div>
+                    <span className="rounded-full border border-primary/15 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">Live mix</span>
+                  </div>
+                  {data.pipelineStages.length ? (
+                    <>
+                      <div className="relative h-[250px] w-full" role="img" aria-label="Donut chart showing the distribution of open deals across workflow stages">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={data.pipelineStages}
+                              dataKey="deals"
+                              nameKey="label"
+                              cx="50%"
+                              cy="50%"
+                              innerRadius={66}
+                              outerRadius={100}
+                              paddingAngle={3}
+                              cornerRadius={4}
+                              stroke="none"
+                            >
+                              {data.pipelineStages.map((stage, index) => (
+                                <Cell
+                                  key={stage.stage}
+                                  fill={["#145453", "#4F8C88", "#D6A84B", "#5B8DEF", "#8B79C6", "#D17B55", "#6B8EAF", "#94A3B8"][index % 8]}
+                                />
+                              ))}
+                            </Pie>
+                            <Tooltip formatter={(value) => [`${Number(value).toLocaleString()} deals`, "Open pipeline"]} />
+                          </PieChart>
+                        </ResponsiveContainer>
+                        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                          <span className="text-xs text-muted-foreground">Open deals</span>
+                          <strong className="font-display text-3xl font-semibold tabular-nums">{data.openDeals ?? 0}</strong>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+                        {data.pipelineStages.map((stage, index) => (
+                          <div key={stage.stage} className="flex min-w-0 items-center gap-2 text-xs">
+                            <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: ["#145453", "#4F8C88", "#D6A84B", "#5B8DEF", "#8B79C6", "#D17B55", "#6B8EAF", "#94A3B8"][index % 8] }} />
+                            <span className="truncate text-muted-foreground">{stage.label}</span>
+                            <strong className="ml-auto tabular-nums">{stage.deals}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <DataEmptyState title="No pipeline mix to display" description="Stage distribution will appear when open deals are recorded." />
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="shadow-[var(--shadow-panel)]">
+                <CardContent className="p-5 sm:p-6">
+                  <div className="mb-4">
+                    <h2 className="font-display text-lg font-semibold">Management signals</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">Operational indicators drawn from current records</p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl border border-border/70 bg-muted/35 p-4">
+                      <p className="label-caps">Largest pipeline stage</p>
+                      <p className="mt-2 font-display text-xl font-semibold">{data.pipelineStages[0]?.label ?? "No open stages"}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{data.pipelineStages[0]?.deals ?? 0} open deals in this stage</p>
+                    </div>
+                    <div className="rounded-xl border border-border/70 bg-muted/35 p-4">
+                      <p className="label-caps">Pipeline stages in use</p>
+                      <p className="mt-2 font-display text-2xl font-semibold tabular-nums">{data.pipelineStages.length}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Distinct active workflow groups</p>
+                    </div>
+                    {canViewProperties ? (
+                      <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.055] p-4">
+                        <p className="label-caps">Property verification queue</p>
+                        <p className="mt-2 font-display text-2xl font-semibold tabular-nums">{(data.propertiesPendingVerification ?? 0).toLocaleString()}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Properties awaiting review</p>
+                        <Link to="/properties" className="mt-3 inline-flex items-center text-xs font-semibold text-primary hover:underline">Review properties <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link>
+                      </div>
+                    ) : null}
+                    <div className="rounded-xl border border-primary/15 bg-primary/[0.045] p-4">
+                      <p className="label-caps">Closed this month</p>
+                      <p className="mt-2 font-display text-2xl font-semibold tabular-nums">{(data.closedThisMonth ?? 0).toLocaleString()}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Deals with a recorded close date this month</p>
+                      <Link to="/deals" className="mt-3 inline-flex items-center text-xs font-semibold text-primary hover:underline">Open deal register <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link>
+                    </div>
+                  </div>
+                  <p className="mt-4 border-t pt-3 text-xs leading-5 text-muted-foreground">These indicators describe recorded workflow data. They do not estimate unrecorded revenue or assume a deal will close.</p>
+                </CardContent>
+              </Card>
+            </section>
+          ) : null}
+
+          {canViewFinance ? (
               <>
                 <MetricCard
                   label={`Cleared revenue | ${selectedCurrency}`}
