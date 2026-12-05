@@ -47,6 +47,13 @@ const INVOICE_FILTER_STATUSES = ["open", "pending", "paid", "overdue", "cancelle
 const INVOICE_ROW_STATUSES = ["pending", "paid", "overdue", "cancelled", "archived"];
 const COMMISSION_STATUSES = ["pending", "approved", "paid", "archived"];
 
+const TX_STATUS_COLORS: Record<string, string> = {
+  cleared: "#16856D",
+  pending: "#D6A84B",
+  failed: "#D65B5B",
+  archived: "#8794A5",
+};
+
 interface TxRow {
   id: string;
   transaction_ref: string;
@@ -468,7 +475,7 @@ function FinancePage() {
             <div className="mt-4 grid grid-cols-2 gap-2">
               {transactionStatusMix.map((item, index) => (
                 <div key={item.status} className="flex items-center gap-2 rounded-lg border border-border/70 bg-background/70 px-3 py-2">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: ["#16856D", "#D6A84B", "#D65B5B", "#8794A5"][index % 4] }} />
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: TX_STATUS_COLORS[item.status] }} />
                   <span className="text-xs text-muted-foreground">{item.label}</span>
                   <strong className="ml-auto text-sm tabular-nums">{item.count}</strong>
                 </div>
