@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { format, isSameDay, parseISO } from "date-fns";
 import { enGB } from "date-fns/locale";
-import { CalendarDays, Clock, Flag, PartyPopper, Plus, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock, Flag, PartyPopper, Plus, RefreshCw, Sparkles } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -80,6 +80,7 @@ export const Route = createFileRoute("/_authenticated/calendar")({
 });
 
 function CompanyCalendarPage() {
+  const navigate = useNavigate();
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [events, setEvents] = useState<CompanyEvent[]>([]);
   const [holidays, setHolidays] = useState<PublicHoliday[]>([]);
@@ -195,6 +196,11 @@ function CompanyCalendarPage() {
     [events, selectedDate]
   );
 
+  const upcomingEvents = useMemo(
+    () => events.filter((event) => new Date(event.starts_at).getTime() >= now.getTime()),
+    [events, now]
+  );
+
   const dayHolidays = useMemo(
     () => holidays.filter((holiday) => holiday.date === format(selectedDate, "yyyy-MM-dd")),
     [holidays, selectedDate]
@@ -276,6 +282,13 @@ function CompanyCalendarPage() {
 
   return (
     <main className="mx-auto w-full max-w-[1600px] min-w-0 space-y-5 p-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button type="button" variant="outline" onClick={() => void navigate({ to: "/dashboard" })} className="gap-2 shadow-sm">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to dashboard
+        </Button>
+        <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">Kalexi workspace / Company calendar</p>
+      </div>
 <section className="min-w-0 overflow-hidden rounded-2xl border bg-gradient-to-br from-sky-50 via-white to-violet-50 p-4 shadow-sm dark:from-slate-950 dark:via-background dark:to-violet-950 sm:p-5 lg:p-6">
         <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
           <div>
@@ -314,6 +327,12 @@ function CompanyCalendarPage() {
             </p>
           </div>
         </div>
+      </section>
+
+      <section aria-label="Calendar overview" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border bg-card p-4 shadow-sm"><p className="text-xs font-medium text-muted-foreground">All company events</p><p className="mt-1 text-2xl font-semibold tabular-nums">{events.length}</p><p className="mt-1 text-xs text-muted-foreground">Events currently on the calendar</p></div>
+        <div className="rounded-xl border bg-card p-4 shadow-sm"><p className="text-xs font-medium text-muted-foreground">Upcoming events</p><p className="mt-1 text-2xl font-semibold tabular-nums">{upcomingEvents.length}</p><p className="mt-1 text-xs text-muted-foreground">Scheduled from now onward</p></div>
+        <div className="rounded-xl border bg-card p-4 shadow-sm"><p className="text-xs font-medium text-muted-foreground">Public holidays loaded</p><p className="mt-1 text-2xl font-semibold tabular-nums">{holidays.length}</p><p className="mt-1 text-xs text-muted-foreground">Uganda · current and next year</p></div>
       </section>
 
       {error && <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm">{error}</div>}
