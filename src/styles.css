@@ -645,3 +645,83 @@ a {
     min-width: 0;
   }
 }
+
+
+/* Responsive fit guard: prevent nested grids, cards and flex rows from widening the viewport. */
+.workspace-main,
+.workspace-main > *,
+.workspace-main > * > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.workspace-main :where(.grid > *, .flex > *) {
+  min-width: 0;
+}
+
+.workspace-main :where(.grid) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  .workspace-main :where(.grid) {
+    grid-template-columns: revert;
+  }
+}
+
+.workspace-main :where(img, video, canvas, svg) {
+  max-width: 100%;
+}
+
+.workspace-main :where(pre, code) {
+  overflow-wrap: anywhere;
+}
+
+.workspace-main :where(table) {
+  max-width: 100%;
+}
+
+.workspace-main :where(.overflow-x-auto, .record-scroll) {
+  max-width: 100%;
+  overscroll-behavior-inline: contain;
+}
+
+.workspace-main :where(.page-header) {
+  min-width: 0;
+}
+
+.workspace-main :where(.page-header > *, .page-header [class*="max-w-"]) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 639px) {
+  .workspace-main {
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+
+  .workspace-main :where(.flex:not(.flex-col)) {
+    flex-wrap: wrap;
+  }
+
+  .workspace-main :where(.page-header) {
+    align-items: flex-start;
+  }
+
+  .workspace-main :where(.page-header > div:last-child) {
+    width: 100%;
+  }
+
+  .workspace-main :where(.page-header > div:last-child > *) {
+    max-width: 100%;
+  }
+
+  .workspace-main :where([class*="grid-cols-"]) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .workspace-main :where(.min-w-\[) {
+    min-width: 0;
+  }
+}
