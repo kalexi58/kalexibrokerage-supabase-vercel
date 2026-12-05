@@ -726,13 +726,7 @@ function Dashboard() {
         <>
           <section
             aria-label="Company performance indicators"
-            className={`grid gap-4 sm:grid-cols-2 ${
-              canViewFinance || canViewProperties
-                ? "xl:grid-cols-4"
-                : canViewDeals
-                  ? "xl:grid-cols-3"
-                  : "xl:grid-cols-2"
-            }`}
+            className="grid min-w-0 gap-4 sm:grid-cols-2 2xl:grid-cols-4"
           >
             <MetricCard
               label="Active clients"
@@ -772,8 +766,26 @@ function Dashboard() {
                 />
               </>
             ) : null}
+          {canViewFinance ? (
+              <>
+                <MetricCard
+                  label={`Cleared revenue | ${selectedCurrency}`}
+                  value={formatMoney(currentVolume, selectedCurrency)}
+                  detail="This month; not converted across currencies"
+                  icon={Wallet}
+                />
+                <MetricCard
+                  label={`Recorded commission | ${selectedCurrency}`}
+                  value={formatMoney(currentCommission, selectedCurrency)}
+                  detail="Cleared transactions with commission recorded"
+                  icon={Wallet}
+                />
+              </>
+            ) : null}
+          </section>
+
             {canViewDeals ? (
-            <section className="mt-5 grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
+            <section className="mt-6 grid min-w-0 gap-5 2xl:grid-cols-[minmax(320px,0.9fr)_minmax(420px,1.1fr)]">
               <Card className="overflow-hidden border-primary/15 bg-gradient-to-br from-card via-card to-primary/[0.045] shadow-[var(--shadow-panel)]">
                 <CardContent className="p-5 sm:p-6">
                   <div className="mb-3 flex items-start justify-between gap-3">
@@ -868,24 +880,6 @@ function Dashboard() {
               </Card>
             </section>
           ) : null}
-
-          {canViewFinance ? (
-              <>
-                <MetricCard
-                  label={`Cleared revenue | ${selectedCurrency}`}
-                  value={formatMoney(currentVolume, selectedCurrency)}
-                  detail="This month; not converted across currencies"
-                  icon={Wallet}
-                />
-                <MetricCard
-                  label={`Recorded commission | ${selectedCurrency}`}
-                  value={formatMoney(currentCommission, selectedCurrency)}
-                  detail="Cleared transactions with commission recorded"
-                  icon={Wallet}
-                />
-              </>
-            ) : null}
-          </section>
 
           <section
             className={`mt-6 grid gap-5 ${
