@@ -119,7 +119,7 @@ function ClientsPage() {
           </Card>
         ) : clients.data && clients.data.length > 0 ? (
           <>
-            <div className="grid min-w-0 gap-3 md:hidden">
+            <div className="grid min-w-0 gap-3 xl:hidden">
               {clients.data.map((c) => (
                 <Card key={c.id} className="min-w-0 overflow-hidden p-4 shadow-[var(--shadow-panel)]">
                   <div className="flex min-w-0 items-start justify-between gap-3">
@@ -171,7 +171,7 @@ function ClientsPage() {
               ))}
             </div>
 
-            <Card className="hidden min-w-0 overflow-hidden shadow-[var(--shadow-panel)] md:block">
+            <Card className="hidden min-w-0 overflow-hidden shadow-[var(--shadow-panel)] xl:block">
               <div className="w-full overflow-x-auto">
                 <table className="w-full min-w-[760px] text-sm">
                   <thead className="bg-muted/60 text-left">
