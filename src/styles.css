@@ -603,3 +603,45 @@ a {
     animation-iteration-count: 1 !important;
   }
 }
+
+
+/* Executive analytics: readable chart surfaces and restrained data colors. */
+.workspace-main :where(.recharts-cartesian-grid-horizontal line, .recharts-cartesian-grid-vertical line) {
+  stroke: color-mix(in oklch, var(--border) 82%, transparent);
+}
+
+.workspace-main :where(.recharts-cartesian-axis-tick-value) {
+  fill: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.workspace-main :where(.recharts-tooltip-wrapper .recharts-default-tooltip) {
+  border: 1px solid var(--border) !important;
+  border-radius: 0.75rem !important;
+  background: color-mix(in oklch, var(--card) 94%, transparent) !important;
+  box-shadow: var(--shadow-raised) !important;
+  backdrop-filter: blur(12px);
+}
+
+.workspace-main :where(.recharts-legend-item-text) {
+  color: var(--muted-foreground) !important;
+  font-size: 11px;
+}
+
+.workspace-main :where(.recharts-sector:focus, .recharts-rectangle:focus) {
+  outline: none;
+}
+
+.workspace-main :where(.recharts-pie-sector) {
+  transition: opacity 160ms ease, filter 160ms ease;
+}
+
+.workspace-main :where(.recharts-pie-sector:hover) {
+  filter: brightness(1.08);
+}
+
+@media (max-width: 767px) {
+  .workspace-main :where(.recharts-responsive-container) {
+    min-width: 0;
+  }
+}
