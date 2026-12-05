@@ -97,7 +97,7 @@ function ClientsPage() {
         }
       />
 
-      <div className="mb-4 max-w-md">
+      <div className="mb-4 w-full max-w-xl min-w-0">
         <Input
           value={term}
           onChange={(e) => setTerm(e.target.value)}
@@ -106,91 +106,128 @@ function ClientsPage() {
         />
       </div>
 
-      <Card className="overflow-x-auto shadow-[var(--shadow-panel)]">
+      <div className="w-full min-w-0">
         {clients.isLoading ? (
-          <DataTableSkeleton rows={6} columns={6} />
+          <Card className="p-4"><DataTableSkeleton rows={5} columns={4} /></Card>
         ) : clients.isError ? (
-          <div className="p-4">
+          <Card className="p-4">
             <ErrorState
               title="Client records could not be retrieved"
               description="Check your connection and retry. Your records have not been changed."
               onRetry={() => void clients.refetch()}
             />
-          </div>
+          </Card>
         ) : clients.data && clients.data.length > 0 ? (
-          <table className="w-full min-w-[720px] text-sm">
-            <thead className="bg-muted/60 text-left">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">Client ID</th>
-                <th className="px-4 py-2.5 font-medium">Name</th>
-                <th className="px-4 py-2.5 font-medium">Phone</th>
-                <th className="px-4 py-2.5 font-medium">Company</th>
-                <th className="px-4 py-2.5 font-medium">Sector</th>
-                <th className="px-4 py-2.5 font-medium">Registered</th>
-                {allows(access, "clients.archive") ? (
-                  <th className="px-4 py-2.5 font-medium">Actions</th>
-                ) : null}
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <div className="grid min-w-0 gap-3 md:hidden">
               {clients.data.map((c) => (
-                <tr key={c.id} className="border-t hover:bg-muted/40">
-                  <td className="px-4 py-2.5">
-                    <Link
-                      to="/clients/$clientId"
-                      params={{ clientId: c.id }}
-                      className="ref-mono text-xs font-medium underline-offset-2 hover:underline"
-                    >
-                      {c.client_ref}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-2.5">{c.full_name}</td>
-                  <td className="px-4 py-2.5">{c.phone}</td>
-                  <td className="px-4 py-2.5">{c.company_name ?? "â€”"}</td>
-                  <td className="px-4 py-2.5">{c.sector}</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">
-                    {new Date(c.created_at).toLocaleDateString()}
-                  </td>
-                  {allows(access, "clients.archive") ? (
-                    <td className="px-4 py-2.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={archive.isPending}
-                        onClick={() => {
-                          const reason = window.prompt(
-                            `Reason for archiving ${c.full_name} (${c.client_ref})?`,
-                          );
-                          if (reason === null) return;
-                          if (reason.trim().length < 5) {
-                            toast.error("Enter an archive reason of at least 5 characters.");
-                            return;
-                          }
-                          archive.mutate({ id: c.id, reason: reason.trim() });
-                        }}
-                      >
-                        <Archive color="#64748B" strokeWidth={2.2} className="mr-1.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                        Archive
+                <Card key={c.id} className="min-w-0 overflow-hidden p-4 shadow-[var(--shadow-panel)]">
+                  <div className="flex min-w-0 items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link to="/clients/$clientId" params={{ clientId: c.id }} className="break-words font-semibold text-primary hover:underline">
+                        {c.full_name}
+                      </Link>
+                      <p className="ref-mono mt-1 text-xs text-muted-foreground">{c.client_ref}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full border px-2.5 py-1 text-xs capitalize">{c.status.replace(/_/g, " ")}</span>
+                  </div>
+                  <div className="mt-3 grid min-w-0 grid-cols-2 gap-3 text-sm">
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">Phone</p>
+                      <p className="break-words font-medium">{c.phone}</p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">Company</p>
+                      <p className="break-words font-medium">{c.company_name ?? "—"}</p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">Sector</p>
+                      <p className="break-words">{c.sector}</p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">Registered</p>
+                      <p>{new Date(c.created_at).toLocaleDateString()}</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button asChild size="sm" className="flex-1">
+                      <Link to="/clients/$clientId" params={{ clientId: c.id }}>Open full client file</Link>
+                    </Button>
+                    {allows(access, "clients.archive") ? (
+                      <Button type="button" size="sm" variant="outline" disabled={archive.isPending} onClick={() => {
+                        const reason = window.prompt(`Reason for archiving ${c.full_name} (${c.client_ref})?`);
+                        if (reason === null) return;
+                        if (reason.trim().length < 5) {
+                          toast.error("Enter an archive reason of at least 5 characters.");
+                          return;
+                        }
+                        archive.mutate({ id: c.id, reason: reason.trim() });
+                      }}>
+                        <Archive className="mr-1.5 h-4 w-4" aria-hidden="true" /> Archive
                       </Button>
-                    </td>
-                  ) : null}
-                </tr>
+                    ) : null}
+                  </div>
+                </Card>
               ))}
-            </tbody>
-          </table>
+            </div>
+
+            <Card className="hidden min-w-0 overflow-hidden shadow-[var(--shadow-panel)] md:block">
+              <div className="w-full overflow-x-auto">
+                <table className="w-full min-w-[760px] text-sm">
+                  <thead className="bg-muted/60 text-left">
+                    <tr>
+                      <th className="px-4 py-3 font-medium">Client ID</th>
+                      <th className="px-4 py-3 font-medium">Name</th>
+                      <th className="px-4 py-3 font-medium">Phone</th>
+                      <th className="px-4 py-3 font-medium">Company</th>
+                      <th className="px-4 py-3 font-medium">Sector</th>
+                      <th className="px-4 py-3 font-medium">Registered</th>
+                      {allows(access, "clients.archive") ? <th className="px-4 py-3 font-medium">Actions</th> : null}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {clients.data.map((c) => (
+                      <tr key={c.id} className="border-t hover:bg-muted/40">
+                        <td className="px-4 py-3">
+                          <Link to="/clients/$clientId" params={{ clientId: c.id }} className="ref-mono text-xs font-medium underline-offset-2 hover:underline">{c.client_ref}</Link>
+                        </td>
+                        <td className="max-w-[220px] px-4 py-3"><Link to="/clients/$clientId" params={{ clientId: c.id }} className="break-words font-medium hover:text-primary">{c.full_name}</Link></td>
+                        <td className="px-4 py-3">{c.phone}</td>
+                        <td className="max-w-[180px] break-words px-4 py-3">{c.company_name ?? "—"}</td>
+                        <td className="px-4 py-3">{c.sector}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{new Date(c.created_at).toLocaleDateString()}</td>
+                        {allows(access, "clients.archive") ? (
+                          <td className="px-4 py-3">
+                            <Button type="button" size="sm" variant="outline" disabled={archive.isPending} onClick={() => {
+                              const reason = window.prompt(`Reason for archiving ${c.full_name} (${c.client_ref})?`);
+                              if (reason === null) return;
+                              if (reason.trim().length < 5) {
+                                toast.error("Enter an archive reason of at least 5 characters.");
+                                return;
+                              }
+                              archive.mutate({ id: c.id, reason: reason.trim() });
+                            }}>
+                              <Archive className="mr-1.5 h-4 w-4" aria-hidden="true" /> Archive
+                            </Button>
+                          </td>
+                        ) : null}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </>
         ) : (
-          <DataEmptyState
-            title={term ? "No clients match that search" : "No clients registered yet"}
-            description={
-              term
-                ? "Try another client name, ID, phone number, or company."
-                : "Registered client records will appear here."
-            }
-          />
+          <Card>
+            <DataEmptyState
+              title={term ? "No clients match that search" : "No clients registered yet"}
+              description={term ? "Try another client name, ID, phone number, or company." : "Registered client records will appear here."}
+            />
+          </Card>
         )}
-      </Card>
-    </AppShell>
+      </div>
+
   );
 }
 
