@@ -227,7 +227,7 @@ function ClientsPage() {
           </Card>
         )}
       </div>
-
+    </AppShell>
   );
 }
 
