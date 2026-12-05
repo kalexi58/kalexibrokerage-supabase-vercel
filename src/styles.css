@@ -659,16 +659,6 @@ a {
   min-width: 0;
 }
 
-.workspace-main :where(.grid) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 640px) {
-  .workspace-main :where(.grid) {
-    grid-template-columns: revert;
-  }
-}
-
 .workspace-main :where(img, video, canvas, svg) {
   max-width: 100%;
 }
