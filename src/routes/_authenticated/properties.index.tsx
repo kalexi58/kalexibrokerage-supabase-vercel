@@ -178,7 +178,7 @@ function PropertiesPage() {
           className="max-w-sm"
           value={term}
           onChange={(event) => setTerm(event.target.value)}
-          placeholder="Search reference, name or location"
+          placeholder="Search reference, name, location or district"
           maxLength={100}
         />
 
