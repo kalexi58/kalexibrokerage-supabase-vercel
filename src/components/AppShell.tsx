@@ -48,7 +48,6 @@ import { Button } from "@/components/ui/button";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { APP_VERSION_DISPLAY } from "@/lib/app-version";
 import { getMaintenanceStatus } from "@/lib/maintenance.functions";
-import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
 
 const NAV_ICONS: Record<string, LucideIcon> = {
   "/my-availability": CalendarDays,
@@ -375,7 +374,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="no-print mb-3 sm:mb-4">
               <BackButton />
             </div>
-            <DocumentExportToolbar />
             {children}
           </div>
         </main>
