@@ -350,32 +350,29 @@ function IntelligenceDashboard() {
   return (
     <div className="mx-auto w-full max-w-[1600px] min-w-0 space-y-5 bg-slate-50 p-0 text-slate-900">
       <style>{`@media print { body * { visibility: hidden !important; } .intelligence-print-root, .intelligence-print-root * { visibility: visible !important; } .intelligence-print-root { display: block !important; position: absolute !important; inset: 0 !important; width: 100% !important; padding: 28px !important; background: #fff !important; color: #102a43 !important; } }`}</style>
-      <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div data-kalexi-intelligence-back className="flex justify-start">
-            <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
-              Back to Dashboard
-            </Link>
-          </div>
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-blue-700">
+      <header className="relative isolate flex flex-col justify-between gap-5 overflow-hidden rounded-3xl border border-[#24566b] bg-gradient-to-br from-[#0b2036] via-[#123e55] to-[#087b80] p-6 text-white shadow-[0_20px_55px_rgba(8,47,73,0.22)] sm:p-8 lg:flex-row lg:items-center">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full border border-cyan-100/20 bg-cyan-200/5 animate-[spin_52s_linear_infinite]" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 right-1/4 h-72 w-72 rounded-full border border-teal-100/20 bg-teal-200/10 blur-sm animate-pulse" />
+        <div className="relative z-10 min-w-0">
+          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-cyan-200">
             <Activity color="#0891B2" strokeWidth={2.2} size={17} />
             KALEXI BROKERAGE OPERATING SYSTEM
           </div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
             Intelligence & Analytics
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">
+          <p className="mt-2 max-w-2xl text-sm text-slate-200">
             Business performance, deal pipeline, market demand, compliance
             risks and intelligence reporting in one place.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="relative z-10 flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => void runLearningCycle()}
             disabled={loading || refreshing || analysing}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl border border-cyan-100/20 bg-cyan-300 px-4 py-2.5 text-sm font-bold text-[#092c3d] shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-cyan-200 disabled:opacity-50"
           >
             <Sparkles size={16} className={analysing ? "animate-pulse" : ""} />
             {analysing ? "Learning…" : "Run learning cycle"}
@@ -384,7 +381,7 @@ function IntelligenceDashboard() {
             type="button"
             onClick={() => void loadReports(true)}
             disabled={loading || refreshing}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold shadow-sm hover:bg-slate-100 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white shadow-sm backdrop-blur hover:bg-white/20 disabled:opacity-50"
           >
             <RefreshCw
               size={16}
@@ -396,7 +393,7 @@ function IntelligenceDashboard() {
             type="button"
             onClick={exportReport}
             disabled={!reports.length}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur hover:bg-white/20 disabled:opacity-50"
           >
             <Download size={16} />
             Export JSON
