@@ -1,9 +1,10 @@
+import { AppShell } from "@/components/AppShell";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/intelligence-monitor")({
-  component: IntelligenceMonitor,
+  component: () => <AppShell><IntelligenceMonitor /></AppShell>,
 });
 
 function IntelligenceMonitor() {
@@ -148,7 +149,7 @@ function IntelligenceMonitor() {
   }
 
   return (
-    <main style={{ maxWidth: 1200, margin: "0 auto", padding: 24, color: "#172033" }}>
+    <div style={{ maxWidth: 1200, margin: "0 auto", padding: 24, color: "#172033" }}>
       <p style={{ color: "#64748b", letterSpacing: 2 }}>KALEXI BROKERAGE</p>
       <h1 style={{ fontSize: 30, fontWeight: 750 }}>Intelligence Monitor</h1>
       <p>Internal records search, research activity and operational progress.</p>
@@ -186,6 +187,6 @@ function IntelligenceMonitor() {
         </article>
       ))}
       {!activity.length && <p>No activity recorded yet, or the account cannot read the activity table.</p>}
-    </main>
+    </div>
   );
 }
