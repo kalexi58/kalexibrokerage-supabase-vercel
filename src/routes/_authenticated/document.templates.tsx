@@ -1,4 +1,5 @@
-﻿import * as React from "react";
+import { AppShell } from "@/components/AppShell";
+import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 type Template = {
@@ -114,7 +115,7 @@ function DocumentTemplates() {
     (filter === "All" || item.status === filter)
   );
 
-  return <main style={{
+  return <div style={{
     minHeight: "100vh", padding: "clamp(16px,3vw,32px)", display: "grid", gap: 20,
     alignContent: "start", background: "var(--app-background, #F5F7F6)",
     color: "var(--text-primary, #172521)", fontFamily: "var(--brand-font-body, Inter, sans-serif)"
@@ -194,9 +195,8 @@ function DocumentTemplates() {
     <section style={{ ...panel, color: "var(--text-muted)", fontSize: 13 }}>
       Current limitation: templates and department assignments are stored in this browser, not securely shared through Supabase. Department selection is not server-enforced access control. Imported files remain original files; this page does not edit DOCX/PDF content or automatically generate branded reports from them.
     </section>
-  </main>;
+  </div>;
 }
 
 export const Route = createFileRoute("/_authenticated/document/templates")({
-  component: DocumentTemplates
-});
+  component: () => <AppShell><DocumentTemplates /></AppShell>,});
