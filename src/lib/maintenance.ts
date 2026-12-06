@@ -19,11 +19,17 @@ export type MaintenanceState = Pick<
 >;
 
 const MAINTENANCE_FUNCTIONS = new Set([
+  // Keep the administrator console fully operable while maintenance mode is on.
   "getMaintenanceAccess",
   "getMaintenanceStatus",
   "getMaintenanceSettings",
   "getMaintenanceHealth",
   "saveMaintenanceSettings",
+  "getDatabaseStorageUsage",
+  "getDevelopmentFeatureStatus",
+  "getFeatureReleaseSettings",
+  "saveFeatureRelease",
+  "getSystemPageErrors",
 ]);
 
 const MAINTENANCE_AUTH_FUNCTIONS = new Set(["lookupLoginIdentity", "signInWithPhone"]);
