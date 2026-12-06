@@ -170,6 +170,34 @@ function PropertyDetailPage() {
     onError: (error: Error) => toast.error(`Property review failed: ${error.message}`),
   });
 
+  const updateDistrict = useMutation({
+    mutationFn: async (district: string) => {
+      const { data, error } = await supabase
+        .from("properties")
+        .update({ district: district.trim() || null })
+        .eq("id", propertyId)
+        .select("id, property_ref, district")
+        .single();
+      if (error) throw error;
+      if (session) {
+        await logAudit({
+          actorId: session.userId,
+          actorEmail: session.email,
+          action: "property.district_updated",
+          entityType: "property",
+          entityId: propertyId,
+          newValue: { district: data.district },
+        });
+      }
+      return data;
+    },
+    onSuccess: async () => {
+      toast.success("Property district updated.");
+      await queryClient.invalidateQueries({ queryKey: ["property", propertyId] });
+    },
+    onError: (error: Error) => toast.error("District could not be updated: " + error.message),
+  });
+
   const transition = useMutation({
     mutationFn: async (nextStatus: string) => {
       const { data, error } = await supabase.rpc("transition_property_status", {
@@ -362,7 +390,21 @@ function PropertyDetailPage() {
                 ) : null}
               </PropertyValue>
               <PropertyValue label="Category" value={titleCase(asset.category)} />
-              <PropertyValue label="District" value={asset.district ?? "Not recorded"} />
+              <PropertyValue label="District" value={asset.district ?? "Not recorded"}>
+                {allows(access, "properties.edit") ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={updateDistrict.isPending}
+                    onClick={() => {
+                      const nextDistrict = window.prompt("Enter the property district.", asset.district ?? "");
+                      if (nextDistrict !== null) updateDistrict.mutate(nextDistrict);
+                    }}
+                  >
+                    {updateDistrict.isPending ? "Saving…" : "Update district"}
+                  </Button>
+                ) : null}
+              </PropertyValue>
               <PropertyValue label="Location" value={asset.location}>
                 <MapPin color="#DC2626" strokeWidth={2.2} className="mr-1 inline h-3.5 w-3.5 shrink-0" />
               </PropertyValue>
