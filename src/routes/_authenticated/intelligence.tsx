@@ -1,3 +1,4 @@
+import { AppShell } from "@/components/AppShell";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
@@ -24,7 +25,7 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/intelligence")({
-  component: IntelligenceDashboard,
+  component: () => <AppShell><IntelligenceDashboard /></AppShell>,
 });
 
 type Report = {
@@ -348,7 +349,7 @@ function IntelligenceDashboard() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] min-w-0 space-y-5 bg-slate-50 p-0 text-slate-900">
+    <div className="mx-auto w-full max-w-[1600px] min-w-0 space-y-5 bg-slate-50 p-0 text-slate-900">
       <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div data-kalexi-intelligence-back className="flex justify-start">
             <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
@@ -944,7 +945,7 @@ function IntelligenceDashboard() {
           totals.
         </span>
       </footer>
-    </main>
+    </div>
   );
 }
 
