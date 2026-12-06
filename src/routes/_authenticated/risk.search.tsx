@@ -1,3 +1,4 @@
+import { AppShell } from "@/components/AppShell";
 import "./risk.search.css";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -565,7 +566,7 @@ function RiskSearchPage() {
         </div>
       )}
 
-      <main className="ri-scroll flex-1 min-h-0 pr-1">
+      <div className="ri-scroll flex-1 min-h-0 pr-1">
         {activeTab === "results" && (
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 pb-3">
             <Panel title={`External intelligence | ${externalCount}`}>
@@ -652,7 +653,7 @@ function RiskSearchPage() {
             </div>
           </div>
         )}
-      </main>
+      </div>
 
       {readingItem && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-3 sm:p-6 no-print"
@@ -778,5 +779,5 @@ function RiskSearchPage() {
 }
 
 export const Route = createFileRoute("/_authenticated/risk/search")({
-  component: RiskSearchPage,
+  component: () => <AppShell><RiskSearchPage /></AppShell>,
 });
