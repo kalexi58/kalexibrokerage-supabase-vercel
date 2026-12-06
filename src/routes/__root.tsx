@@ -367,6 +367,12 @@ function PwaInstallPrompt() {
 
 function FeatureDevelopmentOverlay() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const getBranding = useServerFn(getCompanyBranding);
+  const branding = useQuery({
+    queryKey: ["company-branding"],
+    queryFn: () => getBranding({ data: undefined }),
+    staleTime: 60_000,
+  });
   const features = useQuery({
     queryKey: ["public-feature-release-status"],
     queryFn: () => getDevelopmentFeatureStatus({ data: undefined }),
@@ -379,58 +385,106 @@ function FeatureDevelopmentOverlay() {
   }) => item.status === "under_development" &&
     (pathname === item.route_path || pathname.startsWith(`${item.route_path}/`)));
   const active = !!feature && pathname !== "/maintenance" && !pathname.startsWith("/admin/");
+  const progress = Math.max(0, Math.min(100, Number(feature?.progress ?? 0)));
+  const circumference = 2 * Math.PI * 54;
+  const progressOffset = circumference - (progress / 100) * circumference;
 
   useEffect(() => {
     if (!active) return;
-    const htmlOverflow = document.documentElement.style.overflow;
-    const bodyOverflow = document.body.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
+    const main = document.querySelector<HTMLElement>(".workspace-main");
+    const previous = main?.style.overflowY;
+    if (main) main.style.overflowY = "hidden";
     return () => {
-      document.documentElement.style.overflow = htmlOverflow;
-      document.body.style.overflow = bodyOverflow;
+      if (main) main.style.overflowY = previous ?? "";
     };
   }, [active]);
 
   if (!active || !feature) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 top-[56px] z-[80] flex items-center justify-center overflow-hidden overscroll-none bg-[#071426] px-4 py-6 text-white md:bottom-[42px] md:left-[17rem] md:top-[62px] md:px-8">
+    <div className="fixed inset-x-0 bottom-[42px] top-[56px] z-[80] flex items-center justify-center overflow-hidden overscroll-none bg-white/30 px-4 py-5 text-slate-800 backdrop-blur-[7px] md:bottom-[42px] md:left-[17rem] md:top-[62px] md:px-8">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,rgba(26,91,116,0.38),transparent_62%)]" />
-        <div className="absolute inset-0 opacity-[0.13] [background-image:linear-gradient(rgba(148,190,210,.22)_1px,transparent_1px),linear-gradient(90deg,rgba(148,190,210,.22)_1px,transparent_1px)] [background-size:42px_42px]" />
-        <div className="absolute -left-24 top-1/4 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl animate-pulse" />
-        <div className="absolute -right-20 bottom-0 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl animate-pulse [animation-delay:700ms]" />
-        <svg viewBox="0 0 900 440" preserveAspectRatio="xMidYMid meet" className="absolute bottom-0 left-1/2 h-[48%] w-[min(100%,900px)] -translate-x-1/2 opacity-35">
-          <path d="M40 390H860" stroke="#8BC8D7" strokeWidth="2" strokeDasharray="7 9" />
-          <path d="M260 390V190H510V390M300 230H470M300 270H470M300 310H470M300 350H470" fill="none" stroke="#8BC8D7" strokeWidth="3" />
-          <path d="M245 190H525L500 160H270Z" fill="#1B6177" stroke="#8BC8D7" strokeWidth="2" />
-          <path d="M180 390V70M180 70H610M180 70L120 110M610 70L650 100M560 70V180" fill="none" stroke="#D4A85B" strokeWidth="5" strokeLinecap="round" />
-          <path d="M540 180H580L580 205H540Z" fill="#D4A85B" className="animate-bounce" />
-          <path d="M600 390V250H760V390M625 280H735M625 315H735M625 350H735" fill="none" stroke="#6AA8B9" strokeWidth="3" />
-          <path d="M660 250V215H700V250" fill="none" stroke="#6AA8B9" strokeWidth="3" />
-          <g fill="#D4A85B" opacity=".8"><rect x="90" y="360" width="55" height="30" rx="2" /><rect x="150" y="350" width="45" height="40" rx="2" /><rect x="780" y="365" width="38" height="25" rx="2" /></g>
-          <path d="M210 390L250 350M520 390L560 350" stroke="#8BC8D7" strokeWidth="2" strokeDasharray="5 7" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,rgba(255,255,255,.58),rgba(222,238,245,.20)_60%,rgba(255,255,255,.12))]" />
+        <div className="absolute inset-0 opacity-[0.20] [background-image:linear-gradient(rgba(30,80,100,.12)_1px,transparent_1px),linear-gradient(90deg,rgba(30,80,100,.12)_1px,transparent_1px)] [background-size:44px_44px]" />
+        <div className="absolute -left-24 top-1/4 h-64 w-64 rounded-full bg-cyan-300/20 blur-3xl animate-pulse" />
+        <div className="absolute -right-20 bottom-0 h-72 w-72 rounded-full bg-amber-200/25 blur-3xl animate-pulse [animation-delay:700ms]" />
+        <svg viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid meet" className="absolute bottom-0 left-1/2 h-[64%] w-[min(100%,1000px)] -translate-x-1/2 opacity-[0.62]">
+          <g fill="none" stroke="#7896A3" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M65 455H935" strokeWidth="5" />
+            <path d="M330 455V190H650V455M365 235H615M365 290H615M365 345H615M365 400H615" />
+            <path d="M310 190H670L635 155H345Z" fill="#D9E8EB" />
+            <path d="M680 455V290H860V455M710 325H830M710 370H830M710 415H830" />
+            <path d="M145 455V115M145 115H760M145 115L95 155M760 115L815 155M720 115V255" stroke="#B18B48" strokeWidth="6" />
+            <path d="M695 255H745V285H695Z" fill="#D9B56B" stroke="#A47B38" />
+            <path d="M170 455L245 380M765 455L830 390" strokeDasharray="8 9" />
+          </g>
+          <g stroke="#476C7C" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <g className="animate-[kalexi-worker-1_3.8s_ease-in-out_infinite]">
+              <circle cx="250" cy="350" r="13" fill="#D8B17A" stroke="none" />
+              <path d="M250 366V414M250 380L226 400L214 386M250 380L274 398L286 382M250 414L232 451M250 414L270 451" />
+              <path d="M234 343Q250 324 266 343" stroke="#C38A35" strokeWidth="7" />
+            </g>
+            <g className="animate-[kalexi-worker-2_4.4s_ease-in-out_infinite]">
+              <circle cx="765" cy="365" r="13" fill="#D8B17A" stroke="none" />
+              <path d="M765 381V425M765 392L738 407L727 394M765 392L790 407L805 392M765 425L748 455M765 425L784 455" />
+              <path d="M749 358Q765 339 781 358" stroke="#C38A35" strokeWidth="7" />
+            </g>
+          </g>
+          <g fill="#C99A50" stroke="#A77A37" strokeWidth="1.5">
+            <rect x="190" y="425" width="38" height="22" rx="2" />
+            <rect x="232" y="425" width="38" height="22" rx="2" />
+            <rect x="274" y="425" width="38" height="22" rx="2" />
+            <rect x="690" y="425" width="38" height="22" rx="2" />
+            <rect x="732" y="425" width="38" height="22" rx="2" />
+          </g>
+          <g className="animate-[kalexi-crane-load_3.2s_ease-in-out_infinite]" transform="translate(0 0)">
+            <rect x="700" y="285" width="34" height="26" rx="2" fill="#E2BD76" stroke="#A77A37" strokeWidth="2" />
+          </g>
+          <g fill="#B7C9CD" opacity=".85">
+            <path d="M80 455L110 420L140 455Z" /><path d="M860 455L890 420L920 455Z" />
+          </g>
         </svg>
-        <div className="absolute bottom-[18%] left-[12%] h-px w-24 animate-pulse bg-cyan-200/70" />
-        <div className="absolute right-[14%] top-[22%] h-px w-32 animate-pulse bg-amber-200/60 [animation-delay:500ms]" />
+        <style>{`
+          @keyframes kalexi-worker-1 { 0%,100% { transform: translate(0,0) rotate(0deg); } 50% { transform: translate(4px,-5px) rotate(-3deg); } }
+          @keyframes kalexi-worker-2 { 0%,100% { transform: translate(0,0) rotate(0deg); } 50% { transform: translate(-4px,-4px) rotate(3deg); } }
+          @keyframes kalexi-crane-load { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-12px,10px); } }
+        `}</style>
       </div>
-      <section className="relative z-10 w-full max-w-xl rounded-3xl border border-white/15 bg-[#0D2035]/90 px-6 py-8 text-center shadow-[0_24px_100px_rgba(0,0,0,.45)] backdrop-blur-xl sm:px-10 sm:py-10" role="status" aria-live="polite">
-        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-300/30 bg-amber-300/10 text-amber-200 shadow-[0_0_35px_rgba(245,190,92,.12)]">
-          <svg viewBox="0 0 48 48" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 40V18L24 8L40 18V40H8Z" /><path d="M17 40V27H31V40M15 20H18M23 20H26M31 20H34" /><path d="M5 43H43" /></svg>
+
+      <section className="relative z-10 w-full max-w-2xl rounded-[28px] border border-white/90 bg-white/78 px-5 py-6 text-center shadow-[0_22px_80px_rgba(30,64,80,.18)] backdrop-blur-xl sm:px-10 sm:py-8" role="status" aria-live="polite">
+        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm">
+          <img src={branding.data?.logoUrl ?? "/favicon.png"} alt="Kalexi Brokerage logo" className="h-full w-full object-contain" />
         </div>
-        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-amber-200">Kalexi System · Development workspace</p>
-        <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Under development</h2>
-        <p className="mt-2 text-lg font-medium text-white/90">{feature.name}</p>
-        <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-slate-300">{feature.description || "Our team is building and refining this workspace. It will be available when development is complete."}</p>
-        <div className="mx-auto mt-8 max-w-md text-left">
-          <div className="mb-2 flex items-center justify-between text-xs text-slate-300"><span>Development progress</span><strong className="text-white tabular-nums">{feature.progress}%</strong></div>
-          <div className="h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={`${feature.name} development progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={feature.progress}>
-            <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-amber-300 transition-all duration-700" style={{ width: `${feature.progress}%` }} />
+        <p className="text-[10px] font-semibold uppercase tracking-[.25em] text-slate-500">Kalexi Brokerage · Workspace update</p>
+        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Under development</h2>
+        <p className="mt-2 text-base font-semibold text-slate-700">{feature.name}</p>
+        <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-600">{feature.description || "This workspace is being developed and refined. It will be available when the work is complete."}</p>
+
+        <div className="mx-auto mt-5 flex max-w-lg flex-col items-center justify-center gap-4 sm:flex-row sm:gap-6">
+          <div className="relative h-36 w-36 shrink-0">
+            <svg viewBox="0 0 128 128" className="h-full w-full -rotate-90">
+              <circle cx="64" cy="64" r="54" fill="none" stroke="#E5E7EB" strokeWidth="10" />
+              <circle cx="64" cy="64" r="54" fill="none" stroke="#1593A5" strokeWidth="10" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={progressOffset} className="transition-[stroke-dashoffset] duration-1000 ease-out" />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-4xl font-bold tracking-tight text-slate-900 tabular-nums">{progress}%</span>
+              <span className="mt-1 text-[10px] font-semibold uppercase tracking-[.16em] text-slate-500">Complete</span>
+            </div>
+          </div>
+          <div className="w-full min-w-0 text-left">
+            <div className="mb-2 flex items-center justify-between gap-3 text-xs font-semibold text-slate-600">
+              <span>Development progress</span><span className="tabular-nums text-slate-900">{progress}%</span>
+            </div>
+            <div className="h-3 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label={`${feature.name} development progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+              <div className="h-full rounded-full bg-gradient-to-r from-cyan-600 via-teal-500 to-amber-400 transition-all duration-1000" style={{ width: `${progress}%` }} />
+            </div>
+            <div className="mt-3 flex items-center gap-2 text-xs font-medium text-slate-600">
+              <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-60" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" /></span>
+              Construction team at work
+            </div>
+            <p className="mt-2 text-xs leading-5 text-slate-500">The rest of Kalexi System remains available. Use the sidebar to move to another workspace.</p>
           </div>
         </div>
-        <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-cyan-200/15 bg-cyan-200/5 px-4 py-2 text-xs text-cyan-100/80"><span className="h-2 w-2 animate-pulse rounded-full bg-amber-300" />Construction in progress</div>
-        <p className="mt-5 text-[11px] leading-5 text-slate-400">Use the navigation menu to continue working in other available modules. This workspace will remain under development until it is released.</p>
       </section>
     </div>
   );
