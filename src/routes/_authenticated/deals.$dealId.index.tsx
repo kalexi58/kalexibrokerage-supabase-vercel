@@ -154,8 +154,55 @@ function DealDetailPage() {
 
   const setStage = useMutation({
     mutationFn: async (stage: DealStage) => {
+      const orderedStages = DEAL_STAGES.filter((item) => item !== "archived");
+      const currentStage = String(deal.data?.stage ?? "sourced") as DealStage;
+      const currentIndex = orderedStages.indexOf(currentStage);
+      const targetIndex = orderedStages.indexOf(stage);
+      if (targetIndex > currentIndex + 1) {
+        throw new Error("Complete the current deal stage before moving to the next one.");
+      }
+
+      if (stage === "documentation") {
+        const hasBuyer = (parties.data ?? []).some((party: any) => party.party_role === "buyer");
+        const hasSeller = (parties.data ?? []).some((party: any) => party.party_role === "seller");
+        if (!hasBuyer || !hasSeller) {
+          throw new Error("Record both the buyer and seller under Parties before entering Documentation.");
+        }
+      }
+
+      if (stage === "facilitation" || stage === "transaction") {
+        const hasAcceptedOffer = (offers.data ?? []).some((offer: any) => offer.status === "accepted");
+        if (!hasAcceptedOffer) {
+          throw new Error("An offer must be accepted before the deal can move to Facilitation or Transaction.");
+        }
+      }
+
       const patch: Record<string, unknown> = { stage };
-      if (stage === "closed") patch['closed_at'] = new Date().toISOString();
+      if (stage === "closed") {
+        const rawOutcome = window.prompt("Closing outcome: enter completed, lost, or cancelled.", "completed");
+        if (rawOutcome === null) throw new Error("Closing was cancelled.");
+        const outcome = rawOutcome.trim().toLowerCase();
+        if (!["completed", "lost", "cancelled"].includes(outcome)) {
+          throw new Error("Use one of these closing outcomes: completed, lost, or cancelled.");
+        }
+        if (outcome === "completed") {
+          const hasAcceptedOffer = (offers.data ?? []).some((offer: any) => offer.status === "accepted");
+          const hasClearedPayment = (dealTransactions.data ?? []).some((transaction: any) => transaction.status === "cleared");
+          if (!hasAcceptedOffer) throw new Error("Accept the final offer before completing the deal.");
+          if (!hasClearedPayment) throw new Error("Finance must record a cleared transaction before a deal can be marked completed.");
+        }
+        patch["status"] = "closed";
+        patch["close_outcome"] = outcome;
+        patch["closed_at"] = new Date().toISOString();
+      } else if (currentStage === "closed") {
+        if (!window.confirm("Reopen this closed deal and return it to an earlier stage?")) {
+          throw new Error("Reopening was cancelled.");
+        }
+        patch["status"] = "active";
+        patch["close_outcome"] = null;
+        patch["closed_at"] = null;
+      }
+
       const { error } = await supabase.from("deals").update(patch as never).eq("id", dealId);
       if (error) throw error;
       if (session) {
@@ -165,12 +212,40 @@ function DealDetailPage() {
           action: "deal.stage_changed",
           entityType: "deals",
           entityId: dealId,
-          newValue: { stage },
+          newValue: { stage, status: patch["status"] ?? deal.data?.status, close_outcome: patch["close_outcome"] ?? deal.data?.close_outcome },
         });
       }
     },
     onSuccess: () => {
       toast.success("Deal stage updated.");
+      qc.invalidateQueries({ queryKey: ["deal", dealId] });
+      qc.invalidateQueries({ queryKey: ["deals"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const updateOfferStatus = useMutation({
+    mutationFn: async ({ offerId, decision }: { offerId: string; decision: "accepted" | "rejected" }) => {
+      const { data, error } = await supabase.rpc("resolve_deal_offer", {
+        p_offer_id: offerId,
+        p_decision: decision,
+      });
+      if (error) throw error;
+      if (session) {
+        await logAudit({
+          actorId: session.userId,
+          actorEmail: session.email,
+          action: "deal.offer_" + decision,
+          entityType: "offers",
+          entityId: offerId,
+          newValue: { deal_id: dealId, decision },
+        });
+      }
+      return data;
+    },
+    onSuccess: (_data, variables) => {
+      toast.success(variables.decision === "accepted" ? "Offer accepted. Other pending offers were closed." : "Offer rejected.");
+      qc.invalidateQueries({ queryKey: ["deal-offers", dealId] });
       qc.invalidateQueries({ queryKey: ["deal", dealId] });
     },
     onError: (e: Error) => toast.error(e.message),
