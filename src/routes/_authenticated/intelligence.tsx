@@ -1,7 +1,7 @@
 import { AppShell } from "@/components/AppShell";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
 import {
   Activity,
   AlertTriangle,
@@ -37,16 +37,6 @@ type Report = {
   summary: Record<string, any> | null;
   findings: any;
 };
-
-const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"];
-const supabaseKey =
-  import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
-  import.meta.env["VITE_SUPABASE_ANON_KEY"];
-
-const db =
-  supabaseUrl && supabaseKey
-    ? createClient(supabaseUrl, supabaseKey)
-    : null;
 
 function numberValue(value: unknown): number {
   const result = Number(value ?? 0);
@@ -87,14 +77,6 @@ function IntelligenceDashboard() {
   const [analysing, setAnalysing] = useState(false);
 
   const loadReports = useCallback(async (manual = false) => {
-    if (!db) {
-      setError(
-        "Supabase environment variables are missing. Configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your local environment and Vercel."
-      );
-      setLoading(false);
-      return;
-    }
-
     if (manual) setRefreshing(true);
     else setLoading(true);
 
@@ -102,7 +84,7 @@ function IntelligenceDashboard() {
 
     try {
       const { data: sessionData, error: sessionError } =
-        await db.auth.getSession();
+        await supabase.auth.getSession();
 
       if (sessionError) throw sessionError;
 
@@ -114,7 +96,7 @@ function IntelligenceDashboard() {
         return;
       }
 
-      const { data, error: rpcError } = await db.rpc(
+      const { data, error: rpcError } = await supabase.rpc(
         "get_intelligence_reports",
         { p_limit: 50 }
       );
@@ -326,16 +308,15 @@ function IntelligenceDashboard() {
   }
 
   async function runLearningCycle() {
-    if (!db) return;
     setAnalysing(true);
     setError("");
     try {
-      const { data: sessionData, error: sessionError } = await db.auth.getSession();
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
       if (!sessionData.session) {
         throw new Error("Sign in to Kalexi before running the learning cycle.");
       }
-      const { error: analysisError } = await db.rpc("run_intelligence_learning_cycle");
+      const { error: analysisError } = await supabase.rpc("run_intelligence_learning_cycle");
       if (analysisError) throw analysisError;
       await loadReports(true);
     } catch (e: any) {
