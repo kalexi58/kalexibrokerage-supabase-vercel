@@ -135,12 +135,21 @@ function IntelligenceDashboard() {
     latestReport;
   const trendReport =
     reports.find((report) => report.report_type === "daily_trend_analysis") ?? null;
+  const marketReport =
+    reports.find((report) => report.report_type === "property_market_intelligence") ?? null;
   const summary = operationalReport?.summary ?? {};
+  const marketSummary = marketReport?.summary ?? {};
 
   const pipeline = asArray(summary["deal_pipeline"]);
   const demand = asArray(summary["sector_location_demand"] ?? summary["demand"]);
   const findings = asArray(operationalReport?.findings);
   const trendFindings = asArray(trendReport?.findings);
+  const marketPrices = asArray(marketSummary["property_price_statistics_by_area"]);
+  const marketSellers = asArray(marketSummary["seller_activity"]);
+  const marketSupply = asArray(marketSummary["verified_supply_by_area"]);
+  const marketBuyers = asArray(marketSummary["buyer_demand_by_area"]);
+  const marketAreas = asArray(marketSummary["area_activity"]);
+  const marketMomentum = asArray(marketSummary["observed_area_momentum"]);
 
   const totalPipelineValue = pipeline.reduce(
     (sum, item) => sum + numberValue(item.total_deal_value),
