@@ -3552,6 +3552,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: Json;
       };
+      resolve_deal_offer: {
+        Args: { p_offer_id: string; p_decision: string };
+        Returns: Json;
+      };
       get_payroll_eligible_profiles: {
         Args: Record<PropertyKey, never>;
         Returns: { profile_id:string; full_name:string; status:string }[];
