@@ -840,6 +840,7 @@ export type Database = {
           description: string | null;
           id: string;
           location: string | null;
+          district: string | null;
           priority: string;
           quantity: string | null;
           requirement_ref: string;
@@ -863,6 +864,7 @@ export type Database = {
           description?: string | null;
           id?: string;
           location?: string | null;
+          district?: string | null;
           priority?: string;
           quantity?: string | null;
           requirement_ref?: string;
@@ -886,6 +888,7 @@ export type Database = {
           description?: string | null;
           id?: string;
           location?: string | null;
+          district?: string | null;
           priority?: string;
           quantity?: string | null;
           requirement_ref?: string;
@@ -920,6 +923,7 @@ export type Database = {
           description: string;
           id: string;
           location: string;
+          district: string | null;
           name: string;
           property_ref: string;
           status: string;
@@ -940,6 +944,7 @@ export type Database = {
           description?: string;
           id?: string;
           location: string;
+          district: string | null;
           name: string;
           property_ref?: string;
           status?: string;
@@ -960,6 +965,7 @@ export type Database = {
           description?: string;
           id?: string;
           location?: string;
+          district?: string | null;
           name?: string;
           property_ref?: string;
           status?: string;
@@ -2360,6 +2366,7 @@ export type Database = {
           description: string | null;
           id: string;
           location: string | null;
+          district: string | null;
           notes: string | null;
           opportunity_ref: string;
           opportunity_type: string;
@@ -2388,6 +2395,7 @@ export type Database = {
           description?: string | null;
           id?: string;
           location?: string | null;
+          district?: string | null;
           notes?: string | null;
           opportunity_ref?: string;
           opportunity_type: string;
@@ -2416,6 +2424,7 @@ export type Database = {
           description?: string | null;
           id?: string;
           location?: string | null;
+          district?: string | null;
           notes?: string | null;
           opportunity_ref?: string;
           opportunity_type?: string;
