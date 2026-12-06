@@ -43,6 +43,7 @@ const schema = z.object({
   name: z.string().trim().min(2, "Enter a property name.").max(160),
   category: z.enum(["land", "house", "commercial", "industrial", "hotel", "rental", "other"]),
   location: z.string().trim().min(2, "Enter the property location.").max(240),
+  district: z.string().trim().max(120).optional().or(z.literal("")),
   description: z.string().trim().max(4000),
   asking_price: z
     .string()
@@ -63,6 +64,7 @@ function NewPropertyPage() {
     name: "",
     category: "",
     location: "",
+    district: "",
     description: "",
     asking_price: "",
     currency: "UGX",
@@ -130,6 +132,7 @@ function NewPropertyPage() {
           name: value.name,
           category: value.category,
           location: value.location,
+          district: value.district || null,
           description: value.description,
           asking_price: value.asking_price ? Number(value.asking_price) : null,
           currency: value.currency,
@@ -293,6 +296,11 @@ function NewPropertyPage() {
                 placeholder="District, city, and address or plot reference"
               />
               {fieldError("location")}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="property-district">District</Label>
+              <Input id="property-district" value={values.district} maxLength={120} onChange={(event) => update("district")(event.target.value)} placeholder="e.g. Wakiso" />
+              <p className="text-xs text-muted-foreground">Used for district-level property market analysis.</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="property-price">Asking price (optional)</Label>
