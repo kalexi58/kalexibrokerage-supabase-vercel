@@ -408,46 +408,97 @@ function FeatureDevelopmentOverlay() {
         <div className="absolute inset-0 opacity-[0.20] [background-image:linear-gradient(rgba(30,80,100,.12)_1px,transparent_1px),linear-gradient(90deg,rgba(30,80,100,.12)_1px,transparent_1px)] [background-size:44px_44px]" />
         <div className="absolute -left-24 top-1/4 h-64 w-64 rounded-full bg-cyan-300/20 blur-3xl animate-pulse" />
         <div className="absolute -right-20 bottom-0 h-72 w-72 rounded-full bg-amber-200/25 blur-3xl animate-pulse [animation-delay:700ms]" />
-        <svg viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid meet" className="absolute bottom-0 left-1/2 h-[64%] w-[min(100%,1000px)] -translate-x-1/2 opacity-[0.62]">
-          <g fill="none" stroke="#7896A3" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M65 455H935" strokeWidth="5" />
-            <path d="M330 455V190H650V455M365 235H615M365 290H615M365 345H615M365 400H615" />
-            <path d="M310 190H670L635 155H345Z" fill="#D9E8EB" />
-            <path d="M680 455V290H860V455M710 325H830M710 370H830M710 415H830" />
-            <path d="M145 455V115M145 115H760M145 115L95 155M760 115L815 155M720 115V255" stroke="#B18B48" strokeWidth="6" />
-            <path d="M695 255H745V285H695Z" fill="#D9B56B" stroke="#A47B38" />
-            <path d="M170 455L245 380M765 455L830 390" strokeDasharray="8 9" />
+        <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full opacity-[0.78]">
+          <defs>
+            <linearGradient id="site-sky" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#E8F7FF" stopOpacity=".78"/><stop offset="1" stopColor="#F8FCF5" stopOpacity=".2"/></linearGradient>
+            <linearGradient id="vest" x1="0" x2="1"><stop stopColor="#FBBF24"/><stop offset="1" stopColor="#F97316"/></linearGradient>
+            <filter id="soft-dust"><feGaussianBlur stdDeviation="5"/></filter>
+          </defs>
+          <rect width="1440" height="900" fill="url(#site-sky)" opacity=".46"/>
+          <g className="kalexi-site-skyline" opacity=".42" fill="#A8C9D2">
+            <path d="M0 470V310h110v160M125 470V250h130v220M270 470V345h85v125M1110 470V280h120v190M1250 470V220h120v250M1380 470V330h60v140"/>
+            <g fill="#EAF7FA"><path d="M145 280h18v24h-18zM180 280h18v24h-18zM215 280h18v24h-18zM1140 310h18v24h-18zM1175 310h18v24h-18zM1280 255h18v24h-18zM1320 255h18v24h-18z"/></g>
           </g>
-          <g stroke="#476C7C" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none">
-            <g className="animate-[kalexi-worker-1_3.8s_ease-in-out_infinite]">
-              <circle cx="250" cy="350" r="13" fill="#D8B17A" stroke="none" />
-              <path d="M250 366V414M250 380L226 400L214 386M250 380L274 398L286 382M250 414L232 451M250 414L270 451" />
-              <path d="M234 343Q250 324 266 343" stroke="#C38A35" strokeWidth="7" />
-            </g>
-            <g className="animate-[kalexi-worker-2_4.4s_ease-in-out_infinite]">
-              <circle cx="765" cy="365" r="13" fill="#D8B17A" stroke="none" />
-              <path d="M765 381V425M765 392L738 407L727 394M765 392L790 407L805 392M765 425L748 455M765 425L784 455" />
-              <path d="M749 358Q765 339 781 358" stroke="#C38A35" strokeWidth="7" />
-            </g>
+          <path d="M0 690H1440" stroke="#7999A2" strokeWidth="5"/>
+          <path d="M0 695H1440V900H0Z" fill="#DCE9DF" opacity=".46"/>
+          <g className="kalexi-building-rise" stroke="#547987" strokeWidth="5" fill="none" strokeLinejoin="round">
+            <path d="M420 690V235H920V690M455 275H885M455 365H885M455 455H885M455 545H885M455 635H885"/>
+            <path d="M420 235L470 180H870L920 235" fill="#D8EDF0"/>
+            <path d="M510 275V690M610 275V690M710 275V690M810 275V690" stroke="#A4C0C7" strokeWidth="3"/>
+            <path d="M510 365H610V455H510zM710 365H810V455H710zM510 545H610V635H510zM710 545H810V635H710z" fill="#C6E5E9" opacity=".7"/>
           </g>
-          <g fill="#C99A50" stroke="#A77A37" strokeWidth="1.5">
-            <rect x="190" y="425" width="38" height="22" rx="2" />
-            <rect x="232" y="425" width="38" height="22" rx="2" />
-            <rect x="274" y="425" width="38" height="22" rx="2" />
-            <rect x="690" y="425" width="38" height="22" rx="2" />
-            <rect x="732" y="425" width="38" height="22" rx="2" />
+          <g className="kalexi-crane" fill="none" stroke="#C18B35" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M170 690V100M170 100H1160M170 100L85 165M1160 100L1240 165M230 100L330 35H1030"/>
+            <path d="M1080 100V335" strokeWidth="4" strokeDasharray="8 8"/>
+            <path d="M1055 335H1105L1090 370H1070Z" fill="#F4B942" strokeWidth="4"/>
           </g>
-          <g className="animate-[kalexi-crane-load_3.2s_ease-in-out_infinite]" transform="translate(0 0)">
-            <rect x="700" y="285" width="34" height="26" rx="2" fill="#E2BD76" stroke="#A77A37" strokeWidth="2" />
+          <g className="kalexi-crane-load">
+            <rect x="1018" y="370" width="104" height="62" rx="7" fill="#F59E0B" stroke="#A66B18" strokeWidth="4"/>
+            <path d="M1034 390H1106M1034 407H1106" stroke="#FFF1C5" strokeWidth="6"/>
           </g>
-          <g fill="#B7C9CD" opacity=".85">
-            <path d="M80 455L110 420L140 455Z" /><path d="M860 455L890 420L920 455Z" />
+          <g className="kalexi-worker-carry">
+            <circle cx="250" cy="520" r="24" fill="#A96E45"/><path d="M225 515Q250 475 275 515" fill="#F59E0B" stroke="#B7791F" strokeWidth="5"/>
+            <path d="M250 545L250 625" stroke="#155E75" strokeWidth="25" strokeLinecap="round"/>
+            <path d="M250 560L208 590L188 572M250 560L294 578L312 557" stroke="#A96E45" strokeWidth="14" strokeLinecap="round" fill="none"/>
+            <path d="M250 625L220 682M250 625L281 682" stroke="#1E3A5F" strokeWidth="18" strokeLinecap="round"/>
+            <path d="M190 570L340 535" stroke="#B7791F" strokeWidth="12" strokeLinecap="round"/>
+            <path d="M223 548L276 548L268 585H232Z" fill="url(#vest)" stroke="#FFF7D6" strokeWidth="3"/>
+          </g>
+          <g className="kalexi-worker-hammer">
+            <circle cx="1010" cy="555" r="22" fill="#9B6546"/><path d="M986 550Q1010 512 1034 550" fill="#FBBF24" stroke="#B7791F" strokeWidth="5"/>
+            <path d="M1010 580V650" stroke="#0E7490" strokeWidth="24" strokeLinecap="round"/>
+            <path d="M1008 594L968 620L947 602M1012 594L1050 560" stroke="#9B6546" strokeWidth="13" strokeLinecap="round" fill="none"/>
+            <path d="M1008 650L982 690M1012 650L1040 690" stroke="#1E3A5F" strokeWidth="17" strokeLinecap="round"/>
+            <path d="M1047 548L1080 520" stroke="#A16207" strokeWidth="8" strokeLinecap="round"/>
+            <path d="M1077 515L1097 500" stroke="#475569" strokeWidth="13" strokeLinecap="round"/>
+            <path className="kalexi-hammer-flash" d="M1100 490l8 -19 8 19 19 -8 -9 19 18 9 -20 5 1 20 -15 -14 -15 14 2 -20 -20 -5 18 -9Z" fill="#FDE047" stroke="#F59E0B" strokeWidth="3"/>
+          </g>
+          <g className="kalexi-dust-cloud" fill="#D6A46B" opacity=".62" filter="url(#soft-dust)">
+            <circle cx="160" cy="690" r="26"/><circle cx="195" cy="678" r="34"/><circle cx="235" cy="694" r="23"/>
+          </g>
+          <g className="kalexi-dust-cloud kalexi-dust-second" fill="#C6A27A" opacity=".55" filter="url(#soft-dust)">
+            <circle cx="950" cy="692" r="25"/><circle cx="990" cy="678" r="33"/><circle cx="1030" cy="694" r="23"/>
+          </g>
+          <g className="kalexi-cable" fill="none" stroke="#2563EB" strokeWidth="7" strokeLinecap="round" strokeDasharray="14 12">
+            <path d="M1160 610C1240 610 1230 760 1320 760S1380 670 1405 690"/>
+          </g>
+          <g className="kalexi-electric" stroke="#FACC15" strokeWidth="6" fill="none" strokeLinecap="round">
+            <path d="M1305 590l-25 42h25l-12 38 45-54h-27l17-26Z"/>
+          </g>
+          <g className="kalexi-screen-float">
+            <rect x="1165" y="470" width="175" height="118" rx="10" fill="#12344A" stroke="#60A5FA" strokeWidth="6"/>
+            <rect x="1178" y="483" width="149" height="88" rx="4" fill="#CFFAFE"/>
+            <path d="M1192 548L1218 523L1240 535L1270 500L1308 518" fill="none" stroke="#0D9488" strokeWidth="6"/>
+            <circle cx="1196" cy="498" r="5" fill="#22C55E"/><circle cx="1214" cy="498" r="5" fill="#F59E0B"/>
+            <path d="M1252 588V620M1220 620H1285" stroke="#475569" strokeWidth="8" strokeLinecap="round"/>
+          </g>
+          <g className="kalex-materials">
+            <rect x="320" y="670" width="115" height="18" rx="3" fill="#D97706"/><rect x="335" y="645" width="115" height="18" rx="3" fill="#F59E0B"/>
+            <rect x="900" y="670" width="90" height="18" rx="3" fill="#B45309"/><rect x="910" y="645" width="90" height="18" rx="3" fill="#D97706"/>
           </g>
         </svg>
         <style>{`
-          @keyframes kalexi-worker-1 { 0%,100% { transform: translate(0,0) rotate(0deg); } 50% { transform: translate(4px,-5px) rotate(-3deg); } }
-          @keyframes kalexi-worker-2 { 0%,100% { transform: translate(0,0) rotate(0deg); } 50% { transform: translate(-4px,-4px) rotate(3deg); } }
-          @keyframes kalexi-crane-load { 0%,100% { transform: translate(0,0); } 50% { transform: translate(-12px,10px); } }
+          @keyframes kalexi-worker-carry { 0%,100% { transform:translate(0,0); } 18% { transform:translate(36px,-3px); } 40% { transform:translate(86px,0); } 58% { transform:translate(128px,-4px); } 78% { transform:translate(72px,0); } }
+          @keyframes kalexi-worker-hammer { 0%,35%,100% { transform:translate(0,0) rotate(0); } 42% { transform:translate(0,-8px) rotate(-18deg); } 50% { transform:translate(0,3px) rotate(22deg); } 58% { transform:translate(0,-5px) rotate(-12deg); } 66% { transform:translate(0,0) rotate(0); } }
+          @keyframes kalexi-crane { 0%,100% { transform:translateX(0); } 50% { transform:translateX(18px); } }
+          @keyframes kalexi-crane-load { 0%,100% { transform:translate(0,0); } 50% { transform:translate(-35px,90px); } }
+          @keyframes kalexi-dust { 0%,100% { transform:translate(0,0) scale(.7); opacity:.18; } 45% { transform:translate(22px,-30px) scale(1.18); opacity:.68; } }
+          @keyframes kalexi-cable { 0%,100% { stroke-dashoffset:0; opacity:.5; } 50% { stroke-dashoffset:104; opacity:1; } }
+          @keyframes kalexi-electric { 0%,35%,60%,100% { opacity:.15; } 42%,52% { opacity:1; filter:drop-shadow(0 0 12px #FACC15); } }
+          @keyframes kalexi-screen { 0%,100% { transform:translate(0,0) rotate(0); opacity:.8; } 50% { transform:translate(-24px,-14px) rotate(-3deg); opacity:1; } }
+          @keyframes kalexi-flash { 0%,75%,100% { opacity:0; transform:scale(.3); } 82%,90% { opacity:1; transform:scale(1.2); } }
+          .kalexi-worker-carry { animation:kalexi-worker-carry 9s ease-in-out infinite; }
+          .kalexi-worker-hammer { transform-origin:1010px 620px; animation:kalexi-worker-hammer 2.1s ease-in-out infinite; }
+          .kalexi-crane { animation:kalexi-crane 7s ease-in-out infinite; transform-origin:170px 100px; }
+          .kalexi-crane-load { animation:kalexi-crane-load 5s ease-in-out infinite; }
+          .kalexi-dust-cloud { animation:kalexi-dust 3.6s ease-in-out infinite; }
+          .kalexi-dust-second { animation-delay:1.8s; }
+          .kalexi-cable { animation:kalexi-cable 2.8s linear infinite; }
+          .kalexi-electric { animation:kalexi-electric 2.8s linear infinite; }
+          .kalexi-screen-float { transform-origin:1250px 530px; animation:kalexi-screen 4.2s ease-in-out infinite; }
+          .kalexi-hammer-flash { transform-origin:1100px 510px; animation:kalexi-flash 2.1s ease-in-out infinite; }
+          .kalexi-materials { animation:kalexi-worker-carry 12s ease-in-out infinite reverse; }
+          @media (prefers-reduced-motion:reduce) { .kalexi-worker-carry,.kalexi-worker-hammer,.kalexi-crane,.kalexi-crane-load,.kalexi-dust-cloud,.kalexi-cable,.kalexi-electric,.kalexi-screen-float,.kalexi-hammer-flash,.kalexi-materials { animation:none !important; } }
         `}</style>
       </div>
 
