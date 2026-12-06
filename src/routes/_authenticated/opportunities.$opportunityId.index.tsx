@@ -81,6 +81,7 @@ function OpportunityDetail() {
       owner_contact: o.owner_contact ?? "",
       source: o.source ?? "",
       location: o.location ?? "",
+      district: o.district ?? "",
       price: o.price?.toString() ?? "",
       currency: o.currency ?? "UGX",
       quantity: o.quantity ?? "",
@@ -104,6 +105,7 @@ function OpportunityDetail() {
           owner_contact: f("owner_contact") || null,
           source: f("source") || null,
           location: f("location") || null,
+          district: f("district") || null,
           price: f("price") ? Number(f("price")) : null,
           currency: f("currency"),
           quantity: f("quantity") || null,
@@ -260,6 +262,9 @@ function OpportunityDetail() {
                   <Field label="Location">
                     <Input value={f("location")} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} />
                   </Field>
+                  <Field label="District">
+                    <Input value={f("district")} onChange={(e) => setForm((f) => ({ ...f, district: e.target.value }))} placeholder="e.g. Wakiso" />
+                  </Field>
                 </div>
                 <div className="grid gap-5 sm:grid-cols-3">
                   <Field label="Price">
@@ -304,6 +309,7 @@ function OpportunityDetail() {
                     ["Owner contact", o.owner_contact ?? "—"],
                     ["Source", o.source ?? "—"],
                     ["Location", o.location ?? "—"],
+                    ["District", o.district ?? "—"],
                     ["Price", formatMoney(o.price, o.currency ?? "UGX")],
                     ["Quantity", o.quantity ?? "—"],
                     ["Availability", o.availability ?? "—"],
