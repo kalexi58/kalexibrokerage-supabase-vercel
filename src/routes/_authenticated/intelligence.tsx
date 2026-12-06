@@ -145,6 +145,7 @@ function IntelligenceDashboard() {
   const findings = asArray(operationalReport?.findings);
   const trendFindings = asArray(trendReport?.findings);
   const marketPrices = asArray(marketSummary["property_price_statistics_by_area"]);
+  const marketCompletedDeals = asArray(marketSummary["completed_deal_value_statistics_by_area"]);
   const marketSellers = asArray(marketSummary["seller_activity"]);
   const marketSupply = asArray(marketSummary["verified_supply_by_area"]);
   const marketBuyers = asArray(marketSummary["buyer_demand_by_area"]);
@@ -557,6 +558,27 @@ function IntelligenceDashboard() {
                   ))}
                 </div>
               ) : <EmptyState text="No verified, priced property listings are available yet." />}
+            </article>
+
+            <article className="min-w-0 rounded-2xl border border-slate-200 p-4 sm:p-5">
+              <div className="mb-4">
+                <h3 className="font-bold text-[#12364b]">Completed deal values</h3>
+                <p className="text-xs text-slate-500">Closed deals with a completed outcome and linked property area</p>
+              </div>
+              {marketCompletedDeals.length ? (
+                <div className="space-y-3">
+                  {marketCompletedDeals.map((item,index)=>(
+                    <div key={String(item.location)+String(item.currency)+index} className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
+                      <div className="flex items-center justify-between gap-2"><p className="font-semibold">{item.location}</p><span className="text-xs text-slate-500">{count(item.completed_deal_count)} completed deals</span></div>
+                      <div className="mt-3 grid grid-cols-3 gap-2">
+                        <div><p className="text-[10px] uppercase text-slate-500">Lowest</p><p className="mt-1 text-sm font-bold">{money(item.lowest_completed_deal_value,item.currency)}</p></div>
+                        <div><p className="text-[10px] uppercase text-slate-500">Average</p><p className="mt-1 text-sm font-bold text-emerald-800">{money(item.average_completed_deal_value,item.currency)}</p></div>
+                        <div><p className="text-[10px] uppercase text-slate-500">Highest</p><p className="mt-1 text-sm font-bold">{money(item.highest_completed_deal_value,item.currency)}</p></div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : <EmptyState text="No completed deals with a verified closing outcome and linked area are available. Asking prices are shown separately above." />}
             </article>
 
             <article className="min-w-0 rounded-2xl border border-slate-200 p-4 sm:p-5">
