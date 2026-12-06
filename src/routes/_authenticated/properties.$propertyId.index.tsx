@@ -362,6 +362,7 @@ function PropertyDetailPage() {
                 ) : null}
               </PropertyValue>
               <PropertyValue label="Category" value={titleCase(asset.category)} />
+              <PropertyValue label="District" value={asset.district ?? "Not recorded"} />
               <PropertyValue label="Location" value={asset.location}>
                 <MapPin color="#DC2626" strokeWidth={2.2} className="mr-1 inline h-3.5 w-3.5 shrink-0" />
               </PropertyValue>
