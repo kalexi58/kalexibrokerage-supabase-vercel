@@ -1,3 +1,4 @@
+import { AppShell } from "@/components/AppShell";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
@@ -6,7 +7,7 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/holidays")({
-  component: GlobalHolidaysPage,
+  component: () => <AppShell><GlobalHolidaysPage /></AppShell>,
 });
 
 type Holiday = {
