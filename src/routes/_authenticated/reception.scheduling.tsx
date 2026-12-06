@@ -1,4 +1,5 @@
-﻿import OfficerScheduleControls from "@/components/scheduling/OfficerScheduleControls";
+import { AppShell } from "@/components/AppShell";
+import OfficerScheduleControls from "@/components/scheduling/OfficerScheduleControls";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import {
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/_authenticated/reception/scheduling")({
 
     if (!allowed) throw redirect({ to: "/dashboard" });
   },
-  component: ReceptionSchedulingPage,
+  component: () => <AppShell><ReceptionSchedulingPage /></AppShell>,
 });
 
 type Officer = {
@@ -440,7 +441,7 @@ function ReceptionSchedulingPage() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-5 p-4 pb-10 md:p-7">
+    <div className="mx-auto w-full max-w-7xl space-y-5 p-4 pb-10 md:p-7">
       <OfficerScheduleControls />
       <style>{`
         @media print {
@@ -1105,7 +1106,7 @@ function ReceptionSchedulingPage() {
         Website-imported bookings can be added to this same schedule after the website
         API is connected. This page currently creates internal records.
       </p>
-    </main>
+    </div>
   );
 }
 
