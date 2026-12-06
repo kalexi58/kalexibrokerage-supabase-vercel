@@ -98,7 +98,7 @@ export const PERMISSION_GROUPS: { module: string; label: string; actions: string
     module: "finance",
     label: "Finance & Accounts",
     actions: [
-      "view", "create", "edit", "approve", "configure", "export",
+      "view", "create", "edit", "approve", "approve.self", "configure", "export",
       "payments.view", "payments.manage", "payments.approve",
       "payroll.view", "payroll.manage", "payroll.approve",
       "tax.view", "tax.manage", "reports.view",
@@ -132,6 +132,7 @@ export const ACTION_LABEL: Record<string, string> = {
   export: "Export",
   download: "Download",
   approve: "Approve",
+  "approve.self": "Approve own finance submissions (management only)",
   configure: "Configure",
   verify: "Verify",
   users: "Manage users",

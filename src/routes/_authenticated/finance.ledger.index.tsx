@@ -234,7 +234,7 @@ function FinanceLedgerPage() {
     <AppShell>
       <PageHeader
         title="General ledger"
-        description={`Chart of accounts and posted journal balances in ${baseCurrency}. Submitted entries do not affect balances until independently approved.`}
+        description={`The accounting record of approved and posted transactions in ${baseCurrency}.`}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" asChild><Link to="/finance">Finance overview</Link></Button>
@@ -255,8 +255,7 @@ function FinanceLedgerPage() {
         </p>
       ) : null}
       <p className="mb-4 rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
-        Balances include posted journals only. Transaction, invoice, commission, asset and liability
-        records are not automatically journaled yet, so this is not a complete company balance sheet.
+        Balances include posted journals only. Record ordinary company payments in Finance Operations and approve them in Finance Approvals. Approval posts the linked journal here automatically. Use New Journal for manual adjustments and corrections; pending entries never affect balances.
       </p>
 
       <div className="grid gap-5 xl:grid-cols-2">
