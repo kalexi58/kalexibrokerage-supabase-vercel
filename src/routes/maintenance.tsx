@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Activity, CheckCircle2, CircleAlert, Clock3, ServerCog } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -109,6 +109,8 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
   const [featureProgress, setFeatureProgress] = useState(0);
   const [featureStatus, setFeatureStatus] = useState<"under_development" | "ready" | "hidden">("under_development");
   const [savingFeature, setSavingFeature] = useState(false);
+  const [editingFeatureKey, setEditingFeatureKey] = useState<string | null>(null);
+  const featureFormRef = useRef<HTMLElement | null>(null);
 
   const admin = session.data?.access.isSuperAdmin ?? false;
   const statusQuery = useQuery({
@@ -283,6 +285,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
       });
       await queryClient.invalidateQueries({ queryKey: ["feature-release-settings"] });
       await queryClient.invalidateQueries({ queryKey: ["public-feature-release-status"] });
+      setEditingFeatureKey(null);
       toast.success("Feature update published. Users will see the latest progress automatically.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not publish the feature update.");
@@ -305,6 +308,8 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     setFeatureDescription(feature.description ?? "");
     setFeatureProgress(feature.progress);
     setFeatureStatus(feature.status);
+    setEditingFeatureKey(feature.feature_key);
+    featureFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   async function save(enabled: boolean) {
@@ -753,9 +758,12 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
           </div>
         </div>
 
-        <section className="mt-6 rounded-xl border bg-background p-4">
+        <section ref={featureFormRef} className="mt-6 scroll-mt-6 rounded-xl border bg-background p-4">
           <div className="mb-4">
-            <h2 className="font-semibold">Feature development tracker</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">Feature development tracker</h2>
+              {editingFeatureKey ? <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">Editing {editingFeatureKey}</span> : null}
+            </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Register a module route, describe what is being built, and publish its progress. Users opening a route marked Under development see a blurred screen with this progress bar. Mark it Ready to remove the overlay.
             </p>
@@ -800,18 +808,19 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button disabled={savingFeature || !featureKey.trim() || !featureName.trim() || !featureRoute.trim()} onClick={() => void publishFeatureUpdate()}>
-              {savingFeature ? "Updating…" : "Update"}
+            <Button type="button" disabled={savingFeature || !featureKey.trim() || !featureName.trim() || !featureRoute.trim()} onClick={() => void publishFeatureUpdate()}>
+              {savingFeature ? "Publishing…" : editingFeatureKey ? "Save feature changes" : "Publish feature update"}
             </Button>
-            <Button variant="outline" disabled={savingFeature} onClick={() => {
+            <Button type="button" variant="outline" disabled={savingFeature} onClick={() => {
               setFeatureKey("");
               setFeatureName("");
               setFeatureRoute("");
               setFeatureDescription("");
               setFeatureProgress(0);
               setFeatureStatus("under_development");
+              setEditingFeatureKey(null);
             }}>
-              Add another feature
+              {editingFeatureKey ? "Cancel edit" : "Add another feature"}
             </Button>
           </div>
           <div className="mt-5 space-y-3">
@@ -832,7 +841,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
                     <p className="font-medium">{feature.name}</p>
                     <p className="text-xs text-muted-foreground">{feature.route_path} · {feature.status.replaceAll("_", " ")}</p>
                   </div>
-                  <Button size="sm" variant="outline" onClick={() => editFeature(feature)}>Edit</Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => editFeature(feature)}>Edit</Button>
                 </div>
                 <div className="mt-3 flex items-center gap-3">
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
