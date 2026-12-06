@@ -373,9 +373,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <style>{`
             @keyframes kalexi-workspace-float { 0%,100% { transform:translate3d(0,0,0) scale(1); } 50% { transform:translate3d(18px,-18px,0) scale(1.05); } }
             @keyframes kalexi-workspace-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
-            .kalexi-workspace-content { animation:kalexi-workspace-enter .42s cubic-bezier(.2,.7,.2,1) both; }
-            .kalexi-workspace-content [data-slot="card"], .kalexi-workspace-content .rounded-2xl.border, .kalexi-workspace-content .rounded-xl.border { transition:transform .24s ease, box-shadow .24s ease, border-color .24s ease; }
-            .kalexi-workspace-content [data-slot="card"]:hover, .kalexi-workspace-content .rounded-2xl.border:hover { transform:translateY(-2px); box-shadow:0 16px 36px rgba(15,47,70,.09); border-color:rgba(13,148,136,.24); }
+            .kalexi-workspace-content { animation:kalexi-workspace-enter .42s cubic-bezier(.2,.7,.2,1) both; perspective:1400px; transform-style:preserve-3d; }
+            .kalexi-workspace-content [data-slot="card"], .kalexi-workspace-content .rounded-2xl.border, .kalexi-workspace-content .rounded-xl.border { transition:transform .24s ease, box-shadow .24s ease, border-color .24s ease; transform-style:preserve-3d; }
+            .kalexi-workspace-content [data-slot="card"]:hover, .kalexi-workspace-content .rounded-2xl.border:hover { transform:translateY(-2px) translateZ(4px) rotateX(.18deg); box-shadow:0 16px 36px rgba(15,47,70,.09); border-color:rgba(13,148,136,.24); }
             @media (prefers-reduced-motion:reduce) { .kalexi-workspace-content, .kalexi-workspace-content [data-slot="card"], .kalexi-workspace-content .rounded-2xl.border, .kalexi-workspace-content .rounded-xl.border { animation:none !important; transition:none !important; transform:none !important; } }
           `}</style>
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
