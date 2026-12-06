@@ -1,3 +1,4 @@
+import { AppShell } from "@/components/AppShell";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
@@ -8,7 +9,7 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/page-directory")({
-  component: PageDirectory,
+  component: () => <AppShell><PageDirectory /></AppShell>,
 });
 
 const pages = [
@@ -72,7 +73,7 @@ function PageDirectory() {
   }, [search, group]);
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-8">
+    <div className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
@@ -165,6 +166,6 @@ function PageDirectory() {
         Detail pages normally open from the relevant client, deal, receipt or case.
         A listed link does not override role permissions or guarantee access to restricted data.
       </p>
-    </main>
+    </div>
   );
 }
