@@ -888,6 +888,7 @@ function IntelligenceDashboard() {
                   <th className="px-5 py-3 font-semibold">Report date</th>
                   <th className="px-5 py-3 font-semibold">Generated</th>
                   <th className="px-5 py-3 font-semibold">Status</th>
+                  <th className="px-5 py-3 font-semibold">Report</th>
                 </tr>
               </thead>
               <tbody>
@@ -908,6 +909,11 @@ function IntelligenceDashboard() {
                       <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                         {report.status || "Unknown"}
                       </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <button type="button" onClick={() => setSelectedPrintReport(report)} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-cyan-300 hover:bg-cyan-50">
+                        <Printer size={14} /> Print / Save PDF
+                      </button>
                     </td>
                   </tr>
                 ))}
