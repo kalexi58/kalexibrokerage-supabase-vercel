@@ -506,12 +506,15 @@ function FinanceApprovalsPage() {
                     </div>
                     <div className="mt-3 border-t pt-3">
                       <p className="mb-2 text-xs font-medium">Journal lines</p>
-                      {journalLines.isLoading || journalAccounts.isLoading ? (
-                        <p className="text-xs text-muted-foreground">Loading journal details…</p>
+                      {journalLines.isLoading || journalAccounts.isLoading || (entry.source_type === "disbursement" && disbursements.isLoading) ? (
+                        <p className="text-xs text-muted-foreground">Loading journal and payment details…</p>
                       ) : entryLines.length === 0 ? (
-                        <p className="text-xs text-destructive">{entryLines.length === 0 ? "No journal lines were found. Review is disabled." : "The journal does not balance or its payment details are unavailable. Review is disabled."}</p>
+                        <p className="text-xs text-destructive">No journal lines were found. Review is disabled.</p>
                       ) : (
-                        <div className="space-y-1">
+                        <>
+                          {!isBalanced ? <p className="mb-2 text-xs text-destructive">This journal is not balanced. Review is disabled until the accounting lines are corrected.</p> : null}
+                          {entry.source_type === "disbursement" && !payment ? <p className="mb-2 text-xs text-destructive">The linked payment record could not be loaded. Review is disabled.</p> : null}
+                          <div className="space-y-1">
                           {entryLines.map((line) => {
                             const account = journalAccounts.data?.find((item) => item.id === line.account_id);
                             return (
@@ -533,7 +536,8 @@ function FinanceApprovalsPage() {
                               </div>
                             );
                           })}
-                        </div>
+                          </div>
+                        </>
                       )}
                     </div>
                   </div>
