@@ -22,7 +22,7 @@ import { DEAL_STAGES, DEAL_STAGE_LABEL, formatMoney, titleCase } from "@/lib/rec
 
 export const Route = createFileRoute("/_authenticated/agent-portal")({
   head: () => ({ meta: [{ title: "My Agent Dashboard — Kalexi" }, { name: "description", content: "Your referrals, approximate rewards and private Kalexi conversations." }, { property: "og:title", content: "My Agent Dashboard — Kalexi" }, { property: "og:description", content: "Your Kalexi agent performance and rewards." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
-  component: AgentPortal,
+  component: () => <AppShell><AgentPortal /></AppShell>,
 });
 
 const TIPS = [
@@ -85,12 +85,12 @@ function AgentPortal() {
 
   if (q.isLoading) return <div className="min-h-screen bg-background">{header}<p className="p-8 text-sm text-muted-foreground">Loading…</p></div>;
   if (q.isError) return <div className="min-h-screen bg-background">{header}
-    <main className="mx-auto max-w-3xl space-y-4 p-8">
+    <div className="mx-auto max-w-3xl space-y-4 p-8">
       <p className="text-sm text-destructive">
         {q.error instanceof Error ? q.error.message : "The agent dashboard could not be loaded."}
       </p>
       <Button variant="outline" onClick={() => void q.refetch()}>Retry</Button>
-    </main>
+    </div>
   </div>;
   if (!d) return <div className="min-h-screen bg-background">{header}<p className="p-8 text-sm">No agent profile is linked to this sign-in. Contact Kalexi Brokerage.</p></div>;
 
@@ -98,7 +98,7 @@ function AgentPortal() {
     const a = d.application;
     return (
       <div className="min-h-screen bg-background">{header}
-        <main className="mx-auto max-w-3xl space-y-6 px-5 py-8">
+        <div className="mx-auto max-w-3xl space-y-6 px-5 py-8">
           <div className="rounded-xl border bg-gradient-to-br from-primary/15 via-card to-card p-6">
             <p className="text-xs uppercase tracking-[0.16em] text-primary">Welcome</p>
             <h1 className="font-display text-2xl font-semibold">{a.full_name}</h1>
@@ -116,7 +116,7 @@ function AgentPortal() {
           </div>
           <div className={box}><h2 className="mb-2 font-display font-semibold">Get ready</h2>
             <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">{TIPS.map((t) => <li key={t}>{t}</li>)}</ul></div>
-        </main>
+        </div>
       </div>
     );
   }
@@ -154,7 +154,7 @@ function AgentPortal() {
 
   return (
     <div className="min-h-screen bg-background">{header}
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
         <div className="no-print border-b pb-5">
           <p className="text-xs uppercase tracking-[0.16em] text-primary">Welcome back</p>
           <h1 className="font-display text-2xl font-semibold">{me.full_name}</h1>
@@ -682,7 +682,7 @@ function AgentPortal() {
             )) : <p className="text-sm text-muted-foreground">No messages yet.</p>}
           </section>
         )}
-      </main>
+      </div>
     </div>
   );
 }
