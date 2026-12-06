@@ -373,55 +373,64 @@ function FeatureDevelopmentOverlay() {
     retry: 1,
     refetchInterval: 30_000,
   });
-  if (pathname === "/maintenance" || pathname.startsWith("/admin/")) return null;
-
   const feature = (features.data ?? []).find((item: {
     route_path: string;
     status: string;
   }) => item.status === "under_development" &&
     (pathname === item.route_path || pathname.startsWith(`${item.route_path}/`)));
+  const active = !!feature && pathname !== "/maintenance" && !pathname.startsWith("/admin/");
 
-  if (!feature) return null;
+  useEffect(() => {
+    if (!active) return;
+    const htmlOverflow = document.documentElement.style.overflow;
+    const bodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.documentElement.style.overflow = htmlOverflow;
+      document.body.style.overflow = bodyOverflow;
+    };
+  }, [active]);
+
+  if (!active || !feature) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-5 backdrop-blur-md">
-      <section
-        className="w-full max-w-md rounded-2xl border border-white/20 bg-[#101b33]/95 p-7 text-center text-white shadow-2xl"
-        role="status"
-        aria-live="polite"
-      >
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-amber-300/40 bg-amber-300/10 text-amber-200">
-          <span className="text-xl">⚙</span>
+    <div className="fixed inset-x-0 bottom-0 top-[56px] z-[80] flex items-center justify-center overflow-hidden overscroll-none bg-[#071426] px-4 py-6 text-white md:bottom-[42px] md:left-[17rem] md:top-[62px] md:px-8">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,rgba(26,91,116,0.38),transparent_62%)]" />
+        <div className="absolute inset-0 opacity-[0.13] [background-image:linear-gradient(rgba(148,190,210,.22)_1px,transparent_1px),linear-gradient(90deg,rgba(148,190,210,.22)_1px,transparent_1px)] [background-size:42px_42px]" />
+        <div className="absolute -left-24 top-1/4 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl animate-pulse" />
+        <div className="absolute -right-20 bottom-0 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl animate-pulse [animation-delay:700ms]" />
+        <svg viewBox="0 0 900 440" preserveAspectRatio="xMidYMid meet" className="absolute bottom-0 left-1/2 h-[48%] w-[min(100%,900px)] -translate-x-1/2 opacity-35">
+          <path d="M40 390H860" stroke="#8BC8D7" strokeWidth="2" strokeDasharray="7 9" />
+          <path d="M260 390V190H510V390M300 230H470M300 270H470M300 310H470M300 350H470" fill="none" stroke="#8BC8D7" strokeWidth="3" />
+          <path d="M245 190H525L500 160H270Z" fill="#1B6177" stroke="#8BC8D7" strokeWidth="2" />
+          <path d="M180 390V70M180 70H610M180 70L120 110M610 70L650 100M560 70V180" fill="none" stroke="#D4A85B" strokeWidth="5" strokeLinecap="round" />
+          <path d="M540 180H580L580 205H540Z" fill="#D4A85B" className="animate-bounce" />
+          <path d="M600 390V250H760V390M625 280H735M625 315H735M625 350H735" fill="none" stroke="#6AA8B9" strokeWidth="3" />
+          <path d="M660 250V215H700V250" fill="none" stroke="#6AA8B9" strokeWidth="3" />
+          <g fill="#D4A85B" opacity=".8"><rect x="90" y="360" width="55" height="30" rx="2" /><rect x="150" y="350" width="45" height="40" rx="2" /><rect x="780" y="365" width="38" height="25" rx="2" /></g>
+          <path d="M210 390L250 350M520 390L560 350" stroke="#8BC8D7" strokeWidth="2" strokeDasharray="5 7" />
+        </svg>
+        <div className="absolute bottom-[18%] left-[12%] h-px w-24 animate-pulse bg-cyan-200/70" />
+        <div className="absolute right-[14%] top-[22%] h-px w-32 animate-pulse bg-amber-200/60 [animation-delay:500ms]" />
+      </div>
+      <section className="relative z-10 w-full max-w-xl rounded-3xl border border-white/15 bg-[#0D2035]/90 px-6 py-8 text-center shadow-[0_24px_100px_rgba(0,0,0,.45)] backdrop-blur-xl sm:px-10 sm:py-10" role="status" aria-live="polite">
+        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-300/30 bg-amber-300/10 text-amber-200 shadow-[0_0_35px_rgba(245,190,92,.12)]">
+          <svg viewBox="0 0 48 48" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 40V18L24 8L40 18V40H8Z" /><path d="M17 40V27H31V40M15 20H18M23 20H26M31 20H34" /><path d="M5 43H43" /></svg>
         </div>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-200">
-          Under development
-        </p>
-        <h2 className="mt-2 text-2xl font-semibold">{feature.name}</h2>
-        <p className="mt-3 text-sm leading-6 text-white/75">
-          {feature.description || "This feature is being prepared and is not fully available yet."}
-        </p>
-        <div className="mt-7 text-left">
-          <div className="mb-2 flex items-center justify-between text-xs text-white/75">
-            <span>Development progress</span>
-            <strong className="text-white">{feature.progress}%</strong>
-          </div>
-          <div
-            className="h-2.5 overflow-hidden rounded-full bg-white/15"
-            role="progressbar"
-            aria-label={`${feature.name} development progress`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={feature.progress}
-          >
-            <div
-              className="h-full rounded-full bg-amber-300 transition-all duration-500"
-              style={{ width: `${feature.progress}%` }}
-            />
+        <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-amber-200">Kalexi System · Development workspace</p>
+        <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Under development</h2>
+        <p className="mt-2 text-lg font-medium text-white/90">{feature.name}</p>
+        <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-slate-300">{feature.description || "Our team is building and refining this workspace. It will be available when development is complete."}</p>
+        <div className="mx-auto mt-8 max-w-md text-left">
+          <div className="mb-2 flex items-center justify-between text-xs text-slate-300"><span>Development progress</span><strong className="text-white tabular-nums">{feature.progress}%</strong></div>
+          <div className="h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label={`${feature.name} development progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={feature.progress}>
+            <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-amber-300 transition-all duration-700" style={{ width: `${feature.progress}%` }} />
           </div>
         </div>
-        <p className="mt-5 text-xs text-white/55">
-          Progress is updated by the Kalexi system administrator.
-        </p>
+        <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-cyan-200/15 bg-cyan-200/5 px-4 py-2 text-xs text-cyan-100/80"><span className="h-2 w-2 animate-pulse rounded-full bg-amber-300" />Construction in progress</div>
+        <p className="mt-5 text-[11px] leading-5 text-slate-400">Use the navigation menu to continue working in other available modules. This workspace will remain under development until it is released.</p>
       </section>
     </div>
   );
