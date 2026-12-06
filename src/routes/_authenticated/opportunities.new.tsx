@@ -73,6 +73,7 @@ const schema = z.object({
   owner_contact: z.string().trim().max(80).optional().or(z.literal("")),
   source: z.string().trim().max(160).optional().or(z.literal("")),
   location: z.string().trim().max(160).optional().or(z.literal("")),
+  district: z.string().trim().max(120).optional().or(z.literal("")),
   price: z.string().optional(),
   currency: z.string().min(1),
   quantity: z.string().trim().max(120).optional().or(z.literal("")),
@@ -94,6 +95,7 @@ function NewOpportunity() {
     owner_contact: "",
     source: "",
     location: "",
+    district: "",
     price: "",
     currency: "UGX",
     quantity: "",
@@ -135,6 +137,7 @@ function NewOpportunity() {
           owner_contact: v.owner_contact || null,
           source: v.source || null,
           location: v.location || null,
+          district: v.district || null,
           price: v.price ? Number(v.price) : null,
           currency: v.currency,
           quantity: v.quantity || null,
@@ -218,12 +221,15 @@ function NewOpportunity() {
             </Field>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-3">
             <Field label="Source" error={errors["source"]}>
               <Input value={form.source} onChange={(e) => set("source")(e.target.value)} maxLength={160} />
             </Field>
             <Field label="Location" error={errors["location"]}>
               <Input value={form.location} onChange={(e) => set("location")(e.target.value)} maxLength={160} />
+            </Field>
+            <Field label="District" error={errors["district"]}>
+              <Input value={form.district} onChange={(e) => set("district")(e.target.value)} maxLength={120} placeholder="e.g. Wakiso" />
             </Field>
           </div>
 
