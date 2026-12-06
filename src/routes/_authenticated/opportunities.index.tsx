@@ -48,7 +48,7 @@ function OpportunitiesPage() {
       let query = supabase
         .from("opportunities")
         .select(
-          "id, opportunity_ref, title, sector, opportunity_type, price, currency, owner_name, verification_status, status",
+          "id, opportunity_ref, title, sector, opportunity_type, price, currency, owner_name, location, district, verification_status, status",
         )
         .is("archived_at", null)
         .order("created_at", { ascending: false })
@@ -58,7 +58,7 @@ function OpportunitiesPage() {
       if (verification !== "all") query = query.eq("verification_status", verification);
       const q = term.trim();
       if (q)
-        query = query.or(`opportunity_ref.ilike.%${q}%,title.ilike.%${q}%,owner_name.ilike.%${q}%`);
+        query = query.or(`opportunity_ref.ilike.%${q}%,title.ilike.%${q}%,owner_name.ilike.%${q}%,location.ilike.%${q}%,district.ilike.%${q}%`);
       const { data, error } = await query;
       if (error) throw error;
       return data ?? [];
@@ -92,7 +92,7 @@ function OpportunitiesPage() {
         <Input
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          placeholder="Search ref, title or owner"
+          placeholder="Search ref, title, owner or district"
           className="max-w-xs"
           maxLength={80}
         />
@@ -139,7 +139,7 @@ function OpportunitiesPage() {
 
       <Card className="overflow-x-auto shadow-[var(--shadow-panel)]">
         {opportunities.isLoading ? (
-          <DataTableSkeleton rows={6} columns={7} />
+          <DataTableSkeleton rows={6} columns={8} />
         ) : opportunities.isError ? (
           <div className="p-4">
             <ErrorState
@@ -149,7 +149,7 @@ function OpportunitiesPage() {
             />
           </div>
         ) : opportunities.data && opportunities.data.length > 0 ? (
-          <table className="w-full min-w-[860px] text-sm">
+          <table className="w-full min-w-[980px] text-sm">
             <thead className="bg-muted/60 text-left">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Ref</th>
@@ -157,6 +157,7 @@ function OpportunitiesPage() {
                 <th className="px-4 py-2.5 font-medium">Sector</th>
                 <th className="px-4 py-2.5 font-medium">Type</th>
                 <th className="px-4 py-2.5 font-medium">Price</th>
+                <th className="px-4 py-2.5 font-medium">District / location</th>
                 <th className="px-4 py-2.5 font-medium">Owner</th>
                 <th className="px-4 py-2.5 font-medium">Verification</th>
               </tr>
@@ -177,6 +178,10 @@ function OpportunitiesPage() {
                   <td className="px-4 py-2.5">{o.sector}</td>
                   <td className="px-4 py-2.5">{titleCase(o.opportunity_type)}</td>
                   <td className="px-4 py-2.5">{formatMoney(o.price, o.currency ?? "UGX")}</td>
+                  <td className="px-4 py-2.5">
+                    <span className="font-medium">{o.district ?? o.location ?? "—"}</span>
+                    {o.district && o.location ? <span className="block text-xs text-muted-foreground">{o.location}</span> : null}
+                  </td>
                   <td className="px-4 py-2.5">{o.owner_name ?? "—"}</td>
                   <td className="px-4 py-2.5">
                     <StatusPill value={o.verification_status} />
