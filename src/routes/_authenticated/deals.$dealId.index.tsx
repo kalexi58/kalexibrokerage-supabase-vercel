@@ -509,7 +509,7 @@ function DealDetailPage() {
                 {d['commission_rate'] ? `${d['commission_rate']}%` : "—"}
               </Field>
               <Field label="Expected close">{formatDate(d['expected_close'])}</Field>
-              <Field label="Closing outcome">{d['close_outcome'] ? titleCase(d['close_outcome']) : "Not closed"}</Field>
+              <Field label="Closing outcome">{d['close_outcome'] ? titleCase(d['close_outcome']) : d['stage'] === "closed" ? "Legacy close · outcome not recorded" : "Not closed"}</Field>
               <Field label="Closed">{formatDateTime(d['closed_at'])}</Field>
               <Field label="Opened">{formatDateTime(d['created_at'])}</Field>
             </div>
