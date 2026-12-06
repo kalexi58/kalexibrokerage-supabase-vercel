@@ -288,7 +288,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="no-print flex shrink-0 items-center justify-between gap-3 border-b bg-card px-5 py-3 md:hidden">
+        <header className="no-print relative z-[90] flex shrink-0 items-center justify-between gap-3 border-b bg-card px-5 py-3 md:hidden">
           <div className="flex items-center gap-2">
             <Button
               variant="ghost"
@@ -308,7 +308,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Button>
         </header>
 
-        <header className="no-print hidden h-[62px] shrink-0 items-center justify-between gap-5 border-b border-border/80 bg-card/90 px-6 backdrop-blur-xl md:flex">
+        <header className="no-print relative z-[90] hidden h-[62px] shrink-0 items-center justify-between gap-5 border-b border-border/80 bg-card/90 px-6 backdrop-blur-xl md:flex">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Kalexi workspace</p>
             <p className="mt-0.5 truncate font-display text-sm font-semibold capitalize text-foreground">{pathname.split("/").filter(Boolean).at(-1)?.replace(/[-_]/g, " ") ?? "Overview"}</p>
@@ -329,7 +329,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {menuOpen ? (
           <nav
             aria-label="Mobile navigation"
-            className="no-print max-h-[65svh] shrink-0 space-y-4 overflow-y-auto border-b bg-card p-4 md:hidden"
+            className="no-print relative z-[90] max-h-[65svh] shrink-0 space-y-4 overflow-y-auto border-b bg-card p-4 md:hidden"
           >
             <GlobalSearch />
             {groups.map((g) => (
