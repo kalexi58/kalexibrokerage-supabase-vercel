@@ -44,6 +44,7 @@ interface PropertyRow {
   name: string;
   category: string;
   location: string;
+  district: string | null;
   asking_price: number | null;
   currency: string;
   status: string;
@@ -70,7 +71,7 @@ function PropertiesPage() {
       let query = supabase
         .from("properties")
         .select(
-          "id, property_ref, name, category, location, asking_price, currency, status, verification_status, created_at, clients(id, full_name, client_ref)",
+          "id, property_ref, name, category, location, district, asking_price, currency, status, verification_status, created_at, clients(id, full_name, client_ref)",
         )
         .is("archived_at", null)
         .order("created_at", { ascending: false })
@@ -82,7 +83,7 @@ function PropertiesPage() {
       const search = term.trim();
       if (search) {
         query = query.or(
-          `property_ref.ilike.%${search}%,name.ilike.%${search}%,location.ilike.%${search}%`,
+          `property_ref.ilike.%${search}%,name.ilike.%${search}%,location.ilike.%${search}%,district.ilike.%${search}%`,
         );
       }
 
@@ -271,7 +272,8 @@ function PropertiesPage() {
 
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <MapPin className="h-3.5 w-3.5 shrink-0 text-red-600" />
-                        <span className="line-clamp-1">{property.location}</span>
+                        <span className="line-clamp-1 font-medium">{property.district ?? property.location}</span>
+                        {property.district ? <span className="line-clamp-1 text-xs text-muted-foreground">{property.location}</span> : null}
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
