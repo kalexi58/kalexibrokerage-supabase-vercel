@@ -50,7 +50,7 @@ function RequirementsPage() {
       let query = supabase
         .from("client_requirements")
         .select(
-          "id, requirement_ref, title, sector, status, priority, budget_min, budget_max, currency, deadline, client_id, clients(full_name, client_ref)",
+          "id, requirement_ref, title, sector, status, priority, budget_min, budget_max, currency, deadline, location, district, client_id, clients(full_name, client_ref)",
         )
         .is("archived_at", null)
         .order("created_at", { ascending: false })
@@ -58,7 +58,7 @@ function RequirementsPage() {
       if (sector !== "all") query = query.eq("sector", sector);
       if (status !== "all") query = query.eq("status", status);
       const q = term.trim();
-      if (q) query = query.or(`requirement_ref.ilike.%${q}%,title.ilike.%${q}%`);
+      if (q) query = query.or(`requirement_ref.ilike.%${q}%,title.ilike.%${q}%,location.ilike.%${q}%,district.ilike.%${q}%`);
       const { data, error } = await query;
       if (error) throw error;
       return data ?? [];
@@ -113,7 +113,7 @@ function RequirementsPage() {
         <Input
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          placeholder="Search requirement ref or title"
+          placeholder="Search ref, title or district"
           className="max-w-xs"
           maxLength={80}
         />
@@ -145,7 +145,7 @@ function RequirementsPage() {
 
       <Card className="overflow-x-auto shadow-[var(--shadow-panel)]">
         {requirements.isLoading ? (
-          <DataTableSkeleton rows={6} columns={9} />
+          <DataTableSkeleton rows={6} columns={10} />
         ) : requirements.isError ? (
           <div className="p-4">
             <ErrorState
@@ -155,7 +155,7 @@ function RequirementsPage() {
             />
           </div>
         ) : requirements.data && requirements.data.length > 0 ? (
-          <table className="w-full min-w-[860px] text-sm">
+          <table className="w-full min-w-[980px] text-sm">
             <thead className="bg-muted/60 text-left">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Ref</th>
@@ -163,6 +163,7 @@ function RequirementsPage() {
                 <th className="px-4 py-2.5 font-medium">Client</th>
                 <th className="px-4 py-2.5 font-medium">Sector</th>
                 <th className="px-4 py-2.5 font-medium">Budget</th>
+                <th className="px-4 py-2.5 font-medium">District / location</th>
                 <th className="px-4 py-2.5 font-medium">Priority</th>
                 <th className="px-4 py-2.5 font-medium">Deadline</th>
                 <th className="px-4 py-2.5 font-medium">Status</th>
@@ -199,6 +200,10 @@ function RequirementsPage() {
                   <td className="px-4 py-2.5">
                     {formatMoney(r.budget_min, r.currency ?? "UGX")} –{" "}
                     {formatMoney(r.budget_max, r.currency ?? "UGX")}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span className="font-medium">{r.district ?? r.location ?? "—"}</span>
+                    {r.district && r.location ? <span className="block text-xs text-muted-foreground">{r.location}</span> : null}
                   </td>
                   <td className="px-4 py-2.5">{titleCase(r.priority)}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">{formatDate(r.deadline)}</td>
