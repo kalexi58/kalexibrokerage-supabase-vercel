@@ -54,6 +54,8 @@ type JournalEntry = {
   base_total: number;
   created_by: string | null;
   created_at: string;
+  source_type: string | null;
+  source_id: string | null;
 };
 
 type JournalLine = {
@@ -75,6 +77,7 @@ function FinanceApprovalsPage() {
   const qc = useQueryClient();
   const canView = allows(access, "finance.view");
   const canApprove = allows(access, "finance.approve");
+  const canApproveOwn = allows(access, "finance.approve.self");
   const canConfigure = allows(access, "finance.configure");
   const [roleKey, setRoleKey] = useState("");
   const [currency, setCurrency] = useState("*");
@@ -105,7 +108,7 @@ function FinanceApprovalsPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("finance_journal_entries")
-        .select("id, journal_ref, entry_date, description, base_currency, base_total, created_by, created_at")
+        .select("id, journal_ref, entry_date, description, base_currency, base_total, created_by, created_at, source_type, source_id")
         .eq("status", "pending_approval")
         .order("created_at", { ascending: true })
         .limit(300);
@@ -113,6 +116,20 @@ function FinanceApprovalsPage() {
       return (data ?? []) as JournalEntry[];
     },
   });
+  const disbursementIds = [...new Set((journals.data ?? []).filter((entry) => entry.source_type === "disbursement" && entry.source_id).map((entry) => entry.source_id as string))];
+
+  const disbursements = useQuery({
+    queryKey: ["finance-approval-disbursements", disbursementIds.join(",")],
+    enabled: canView && disbursementIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("finance_disbursements")
+        .select("id,payment_ref,category,payee_name,description,amount,currency,payment_method,payment_reference,paid_on,status,journal_entry_id")
+        .in("id", disbursementIds);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const journalIds = (journals.data ?? []).map((entry) => entry.id);
 
 
@@ -223,6 +240,10 @@ function FinanceApprovalsPage() {
       void qc.invalidateQueries({ queryKey: ["finance-approval-journals"] });
       void qc.invalidateQueries({ queryKey: ["finance-journals"] });
       void qc.invalidateQueries({ queryKey: ["finance-account-balances"] });
+      void qc.invalidateQueries({ queryKey: ["finance-disbursements"] });
+      void qc.invalidateQueries({ queryKey: ["finance-management-metrics"] });
+      void qc.invalidateQueries({ queryKey: ["finance-posted-month-journals"] });
+      void qc.invalidateQueries({ queryKey: ["finance-posted-month-lines"] });
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -291,7 +312,7 @@ function FinanceApprovalsPage() {
     <AppShell>
       <PageHeader
         title="Finance approvals"
-        description="Review requests separately from the payment status. Approval never records a payment."
+        description="Review outgoing payments and manual journals here. Approving a payment posts its balanced journal and updates the financial records automatically."
         actions={
           <Button variant="outline" asChild>
             <Link to="/finance">Finance overview</Link>
@@ -299,7 +320,7 @@ function FinanceApprovalsPage() {
         }
       />
 
-      {transactions.isError || journals.isError || journalLines.isError || journalAccounts.isError ? (
+      {transactions.isError || journals.isError || journalLines.isError || journalAccounts.isError || disbursements.isError ? (
         <p className="mb-4 rounded-md border border-destructive/40 p-3 text-sm text-destructive">
           Some approval requests or journal details could not be loaded. Refresh the page or contact Finance.
         </p>
@@ -341,7 +362,7 @@ function FinanceApprovalsPage() {
                       <div className="flex flex-wrap gap-2">
                         <Button
                           size="sm"
-                          disabled={isSubmitter || reviewTransaction.isPending}
+                          disabled={(isSubmitter && !canApproveOwn) || reviewTransaction.isPending}
                           onClick={() =>
                             reviewTransaction.mutate({ id: transaction.id, decision: "approved" })
                           }
@@ -384,7 +405,7 @@ function FinanceApprovalsPage() {
                         </Button>
                         {isSubmitter ? (
                           <span className="self-center text-xs text-muted-foreground">
-                            You submitted this request.
+                            {canApproveOwn ? "You submitted this request. Your authorized approval will be recorded in the audit trail." : "You submitted this request. An independent approver is required."}
                           </span>
                         ) : null}
                       </div>
@@ -398,7 +419,7 @@ function FinanceApprovalsPage() {
           )}
         </Panel>
 
-        <Panel title={`Journal entries awaiting review (${journals.data?.length ?? 0})`}>
+        <Panel title={`Payments and journal entries awaiting approval (${journals.data?.length ?? 0})`}>
           {journals.isLoading ? (
             <p className="text-sm text-muted-foreground">Loading journal approvals…</p>
           ) : (journals.data ?? []).length === 0 ? (
@@ -407,12 +428,19 @@ function FinanceApprovalsPage() {
             <div className="space-y-2">
               {(journals.data ?? []).map((entry) => {
                 const isSubmitter = entry.created_by === session?.userId;
+                const payment = disbursements.data?.find((item) => item.id === entry.source_id);
                 const entryLines = (journalLines.data ?? []).filter((line) => line.journal_id === entry.id);
+                const debitTotal = entryLines.reduce((sum, line) => sum + Number(line.base_debit), 0);
+                const creditTotal = entryLines.reduce((sum, line) => sum + Number(line.base_credit), 0);
+                const isBalanced = entryLines.length >= 2 && Math.abs(debitTotal - creditTotal) < 0.005;
+                const paymentReady = entry.source_type !== "disbursement" || Boolean(payment);
                 const canReview = !journalLines.isLoading
                   && !journalLines.isError
                   && !journalAccounts.isLoading
                   && !journalAccounts.isError
-                  && entryLines.length >= 2;
+                  && !disbursements.isLoading
+                  && isBalanced
+                  && paymentReady;
                 return (
                   <div key={entry.id} className="rounded-md border p-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -421,6 +449,8 @@ function FinanceApprovalsPage() {
                         {entry.journal_ref} · {formatMoney(entry.base_total, entry.base_currency)}
                       </p>
                       <p className="text-xs text-muted-foreground">{entry.description}</p>
+                      <p className="text-xs font-medium text-primary">{entry.source_type === "disbursement" ? "Outgoing payment" : entry.source_type === "manual" ? "Manual journal adjustment" : entry.source_type ? entry.source_type.replaceAll("_", " ") : "Journal entry"}</p>
+                      {payment ? <p className="text-xs text-muted-foreground">{payment.payment_ref} · {payment.payee_name} · {payment.category.replaceAll("_", " ")} · {formatMoney(Number(payment.amount), payment.currency)} · {payment.payment_method}</p> : null}
                       <p className="mt-1 text-[11px] text-muted-foreground">
                         Entry date {entry.entry_date} · Submitted {formatDateTime(entry.created_at)}
                       </p>
@@ -429,7 +459,7 @@ function FinanceApprovalsPage() {
                       <div className="flex flex-wrap gap-2">
                         <Button
                           size="sm"
-                          disabled={isSubmitter || reviewJournal.isPending || !canReview}
+                          disabled={(isSubmitter && !canApproveOwn) || reviewJournal.isPending || !canReview}
                           onClick={() => reviewJournal.mutate({ id: entry.id, decision: "approved" })}
                         >
                           Approve & post
@@ -466,7 +496,7 @@ function FinanceApprovalsPage() {
                         </Button>
                         {isSubmitter ? (
                           <span className="self-center text-xs text-muted-foreground">
-                            You submitted this journal.
+                            {canApproveOwn ? "You submitted this entry. Your authorized approval will be recorded in the audit trail." : "You submitted this entry. An independent approver is required."}
                           </span>
                         ) : null}
                       </div>
@@ -479,7 +509,7 @@ function FinanceApprovalsPage() {
                       {journalLines.isLoading || journalAccounts.isLoading ? (
                         <p className="text-xs text-muted-foreground">Loading journal details…</p>
                       ) : entryLines.length === 0 ? (
-                        <p className="text-xs text-destructive">No journal lines were found. Review is disabled.</p>
+                        <p className="text-xs text-destructive">{entryLines.length === 0 ? "No journal lines were found. Review is disabled." : "The journal does not balance or its payment details are unavailable. Review is disabled."}</p>
                       ) : (
                         <div className="space-y-1">
                           {entryLines.map((line) => {
