@@ -44,6 +44,7 @@ const schema = z.object({
   budget_max: z.string().optional(),
   currency: z.string().min(1),
   location: z.string().trim().max(160).optional().or(z.literal("")),
+  district: z.string().trim().max(120).optional().or(z.literal("")),
   quantity: z.string().trim().max(120).optional().or(z.literal("")),
   specifications: z.string().trim().max(2000).optional().or(z.literal("")),
   deadline: z.string().optional().or(z.literal("")),
@@ -60,8 +61,8 @@ function tokenize(text: string) {
 }
 
 function scoreOpportunity(
-  req: { sector: string; title: string; description: string; budget_min: number | null; budget_max: number | null; location: string },
-  opp: { sector: string; title: string; description: string | null; price: number | null; location: string | null },
+  req: { sector: string; title: string; description: string; budget_min: number | null; budget_max: number | null; location: string; district: string },
+  opp: { sector: string; title: string; description: string | null; price: number | null; location: string | null; district: string | null },
 ) {
   let score = 0;
   const reasons: string[] = [];
@@ -80,9 +81,12 @@ function scoreOpportunity(
     }
   }
 
-  if (req.location && opp.location && opp.location.toLowerCase().includes(req.location.toLowerCase())) {
+  if (req.district && opp.district && opp.district.toLowerCase() === req.district.toLowerCase()) {
+    score += 25;
+    reasons.push("District match: " + opp.district);
+  } else if (req.location && opp.location && opp.location.toLowerCase().includes(req.location.toLowerCase())) {
     score += 20;
-    reasons.push(`Location match: ${opp.location}`);
+    reasons.push("Location match: " + opp.location);
   }
 
   const reqTokens = tokenize(`${req.title} ${req.description}`);
@@ -112,6 +116,7 @@ function NewRequirement() {
     budget_max: "",
     currency: "UGX",
     location: "",
+    district: "",
     quantity: "",
     specifications: "",
     deadline: "",
@@ -159,6 +164,7 @@ function NewRequirement() {
           budget_max,
           currency: v.currency,
           location: v.location || null,
+          district: v.district || null,
           quantity: v.quantity || null,
           specifications: v.specifications || null,
           deadline: v.deadline || null,
@@ -171,14 +177,14 @@ function NewRequirement() {
 
       const { data: opportunities } = await supabase
         .from("opportunities")
-        .select("id, sector, title, description, price, location")
+        .select("id, sector, title, description, price, location, district")
         .is("archived_at", null)
         .eq("sector", v.sector);
 
       const matches = (opportunities ?? [])
         .map((opp) => {
           const { score, reasons } = scoreOpportunity(
-            { sector: v.sector, title: v.title, description: v.description ?? "", budget_min, budget_max, location: v.location ?? "" },
+            { sector: v.sector, title: v.title, description: v.description ?? "", budget_min, budget_max, location: v.location ?? "", district: v.district ?? "" },
             opp,
           );
           return { opp, score, reasons };
@@ -321,9 +327,12 @@ function NewRequirement() {
             </Field>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-3">
             <Field label="Location" error={errors["location"]}>
               <Input value={form.location} onChange={(e) => set("location")(e.target.value)} maxLength={160} />
+            </Field>
+            <Field label="District" error={errors["district"]}>
+              <Input value={form.district} onChange={(e) => set("district")(e.target.value)} maxLength={120} placeholder="e.g. Wakiso" />
             </Field>
             <Field label="Quantity" error={errors["quantity"]}>
               <Input value={form.quantity} onChange={(e) => set("quantity")(e.target.value)} maxLength={120} />
