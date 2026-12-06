@@ -504,6 +504,173 @@ function IntelligenceDashboard() {
         )}
       </section>
 
+
+      <section className="overflow-hidden rounded-3xl border border-[#d9e7ec] bg-white shadow-[0_16px_45px_rgba(15,57,77,0.08)]">
+        <div className="flex flex-col justify-between gap-4 bg-gradient-to-r from-[#eff8fa] via-white to-[#eef8f5] p-5 sm:flex-row sm:items-center sm:p-6">
+          <div>
+            <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-teal-800">
+              <Building2 size={13} /> Market intelligence
+            </div>
+            <h2 className="text-xl font-bold tracking-tight text-[#12364b]">Property supply, buyer demand and area activity</h2>
+            <p className="mt-1 max-w-3xl text-sm text-slate-600">Analysis from verified Kalexi listings, recorded seller activity and open buyer requirements. These figures describe company records, not Uganda's entire property market.</p>
+          </div>
+          <span className="inline-flex w-fit items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm">
+            <span className={marketReport ? "h-2 w-2 rounded-full bg-emerald-500" : "h-2 w-2 rounded-full bg-amber-500"} />
+            {marketReport ? "Market report loaded" : "Awaiting first market analysis"}
+          </span>
+        </div>
+
+        <div className="grid gap-3 border-y border-slate-100 bg-[#f8fbfc] p-4 sm:grid-cols-2 xl:grid-cols-4 sm:p-5">
+          {[
+            {label:"Verified property listings",value:count(marketSummary["verified_property_listings"]),note:"Active property records"},
+            {label:"Listings with asking prices",value:count(marketSummary["priced_verified_property_listings"]),note:"Used for price ranges"},
+            {label:"Verified supply opportunities",value:count(marketSummary["verified_supply_opportunities"]),note:"Supply and sale records"},
+            {label:"Open buyer requirements",value:count(marketSummary["open_buyer_requirements"]),note:"Land and real-estate demand"}
+          ].map((item)=>(
+            <article key={item.label} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-md">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{item.label}</p>
+              <p className="mt-3 text-3xl font-bold tracking-tight text-[#12364b]">{item.value}</p>
+              <p className="mt-1 text-xs text-slate-500">{item.note}</p>
+            </article>
+          ))}
+        </div>
+
+        {marketReport ? (
+          <div className="grid gap-5 p-5 xl:grid-cols-2 sm:p-6">
+            <article className="min-w-0 rounded-2xl border border-slate-200 p-4 sm:p-5">
+              <div className="mb-4">
+                <h3 className="font-bold text-[#12364b]">Asking prices by area</h3>
+                <p className="text-xs text-slate-500">Verified listings only, grouped by currency</p>
+              </div>
+              {marketPrices.length ? (
+                <div className="space-y-3">
+                  {marketPrices.map((item,index)=>(
+                    <div key={String(item.location)+String(item.currency)+index} className="rounded-xl bg-slate-50 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-semibold text-slate-800">{item.location}</p>
+                        <span className="text-xs text-slate-500">{count(item.priced_listing_count)} priced records · {item.currency}</span>
+                      </div>
+                      <div className="mt-3 grid grid-cols-3 gap-2">
+                        <div><p className="text-[10px] uppercase text-slate-500">Lowest</p><p className="mt-1 text-sm font-bold">{money(item.lowest_asking_price,item.currency)}</p></div>
+                        <div><p className="text-[10px] uppercase text-slate-500">Average</p><p className="mt-1 text-sm font-bold text-teal-800">{money(item.average_asking_price,item.currency)}</p></div>
+                        <div><p className="text-[10px] uppercase text-slate-500">Highest</p><p className="mt-1 text-sm font-bold">{money(item.highest_asking_price,item.currency)}</p></div>
+                      </div>
+                      <p className="mt-2 text-[11px] text-slate-500">Confidence: {item.sample_confidence} · {count(item.seller_count)} recorded sellers</p>
+                    </div>
+                  ))}
+                </div>
+              ) : <EmptyState text="No verified, priced property listings are available yet." />}
+            </article>
+
+            <article className="min-w-0 rounded-2xl border border-slate-200 p-4 sm:p-5">
+              <div className="mb-4">
+                <h3 className="font-bold text-[#12364b]">Buyer demand by area</h3>
+                <p className="text-xs text-slate-500">Open land and real-estate requirements with recorded budgets</p>
+              </div>
+              {marketBuyers.length ? (
+                <div className="space-y-3">
+                  {marketBuyers.map((item,index)=>(
+                    <div key={String(item.location)+String(item.currency)+index} className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-semibold text-slate-800">{item.location}</p>
+                        <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-emerald-800">{count(item.open_buyer_requirements)} buyers</span>
+                      </div>
+                      <p className="mt-3 text-xs text-slate-500">Recorded budget range</p>
+                      <p className="text-sm font-bold">{money(item.lowest_minimum_budget,item.currency)} – {money(item.highest_maximum_budget,item.currency)}</p>
+                      <p className="mt-1 text-xs text-slate-500">Average budget ceiling: {money(item.average_maximum_budget,item.currency)}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : <EmptyState text="No open real-estate or land buyer requirements were found." />}
+            </article>
+
+            <article className="min-w-0 rounded-2xl border border-slate-200 p-4 sm:p-5">
+              <div className="mb-4">
+                <h3 className="font-bold text-[#12364b]">Seller activity</h3>
+                <p className="text-xs text-slate-500">Clients with verified property listings</p>
+              </div>
+              {marketSellers.length ? (
+                <div className="space-y-2">
+                  {marketSellers.map((seller,index)=>(
+                    <div key={String(seller.seller_client_id)+index} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3">
+                      <div><p className="font-semibold text-slate-800">{seller.seller_name}</p><p className="text-xs text-slate-500">{asArray(seller.listed_areas).join(", ")}</p></div>
+                      <span className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-slate-700">{count(seller.listing_count)} listings</span>
+                    </div>
+                  ))}
+                </div>
+              ) : <EmptyState text="Seller names appear when verified listings are linked to client records." />}
+            </article>
+
+            <article className="min-w-0 rounded-2xl border border-slate-200 p-4 sm:p-5">
+              <div className="mb-4">
+                <h3 className="font-bold text-[#12364b]">Verified supply by area</h3>
+                <p className="text-xs text-slate-500">Active supply opportunities and their asking prices</p>
+              </div>
+              {marketSupply.length ? (
+                <div className="space-y-3">
+                  {marketSupply.map((item,index)=>(
+                    <div key={String(item.location)+String(item.currency)+index} className="rounded-xl border border-cyan-100 bg-cyan-50/40 p-4">
+                      <div className="flex items-center justify-between gap-2"><p className="font-semibold">{item.location}</p><span className="text-xs font-semibold text-cyan-900">{count(item.opportunity_count)} opportunities</span></div>
+                      <p className="mt-2 text-xs text-slate-500">Recorded price range</p>
+                      <p className="font-bold">{money(item.lowest_asking_price,item.currency)} – {money(item.highest_asking_price,item.currency)}</p>
+                      {asArray(item.seller_names).length ? <p className="mt-1 text-xs text-slate-500">Listed by: {asArray(item.seller_names).join(", ")}</p> : null}
+                    </div>
+                  ))}
+                </div>
+              ) : <EmptyState text="No verified supply opportunities were found." />}
+            </article>
+
+            <article className="min-w-0 rounded-2xl border border-slate-200 p-4 sm:p-5 xl:col-span-2">
+              <div className="mb-4">
+                <h3 className="font-bold text-[#12364b]">Area activity and growth signals</h3>
+                <p className="text-xs text-slate-500">Current activity plus changes between dated Kalexi snapshots</p>
+              </div>
+              {marketAreas.length ? (
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {marketAreas.map((area,index)=>(
+                    <div key={String(area.location)+String(area.currency)+index} className="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                      <div className="mb-3 flex items-center justify-between gap-2"><p className="font-semibold">{area.location}</p><span className="text-xs text-slate-500">{count(area.activity_score)} records</span></div>
+                      <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                        <div className="rounded-lg bg-cyan-50 p-2"><p className="font-bold text-cyan-900">{count(area.verified_property_listings)}</p><p className="text-slate-500">Listings</p></div>
+                        <div className="rounded-lg bg-blue-50 p-2"><p className="font-bold text-blue-900">{count(area.verified_opportunities)}</p><p className="text-slate-500">Supply</p></div>
+                        <div className="rounded-lg bg-emerald-50 p-2"><p className="font-bold text-emerald-900">{count(area.open_buyer_requirements)}</p><p className="text-slate-500">Demand</p></div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : <EmptyState text="Area activity will appear after verified property and buyer records are analysed." />}
+              {marketMomentum.length ? (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {marketMomentum.map((item,index)=>(
+                    <div key={String(item.location)+String(item.metric_type)+index} className="rounded-xl border border-slate-200 p-4">
+                      <p className="font-semibold">{item.location}</p>
+                      <p className="mt-1 text-xs text-slate-500">{titleCase(String(item.metric_type || "market metric"))}</p>
+                      <div className="mt-3 flex items-end justify-between gap-3">
+                        <p className="text-xl font-bold">{count(item.current_value)}</p>
+                        <span className={"rounded-full px-2.5 py-1 text-xs font-bold "+(item.observed_direction==="increasing"?"bg-emerald-100 text-emerald-800":item.observed_direction==="decreasing"?"bg-rose-100 text-rose-800":"bg-slate-200 text-slate-700")}>{item.change_percent==null?item.observed_direction:String(item.change_percent)+"%"}</span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">Previous: {count(item.previous_value)} · {item.currency}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">Two comparable daily market snapshots are required before area growth signals can be calculated. The system will not invent growth rates.</p>}
+            </article>
+
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 xl:col-span-2">
+              <p className="font-bold">Data quality and interpretation</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {asArray(marketSummary["data_limitations"]).map((limitation,index)=><li key={index}>{String(limitation)}</li>)}
+              </ul>
+              <p className="mt-3 text-xs text-amber-800">Asking prices and buyer budgets are not proof of completed sale prices. Area labels follow the locations entered in Kalexi records.</p>
+            </div>
+          </div>
+        ) : (
+          <div className="p-6">
+            <EmptyState text="No property-market analysis has been saved yet. Run the learning cycle to build the first report from verified properties, supply opportunities and open buyer requirements." />
+          </div>
+        )}
+      </section>
+
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
