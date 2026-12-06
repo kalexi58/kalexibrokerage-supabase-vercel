@@ -3536,6 +3536,22 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      get_intelligence_reports: {
+        Args: { p_limit?: number };
+        Returns: {
+          id: string;
+          report_date: string;
+          generated_at: string;
+          report_type: string;
+          status: string;
+          summary: Json;
+          findings: Json;
+        }[];
+      };
+      run_intelligence_learning_cycle: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
       get_payroll_eligible_profiles: {
         Args: Record<PropertyKey, never>;
         Returns: { profile_id:string; full_name:string; status:string }[];
