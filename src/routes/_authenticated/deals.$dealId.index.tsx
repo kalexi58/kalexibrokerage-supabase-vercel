@@ -280,6 +280,8 @@ function DealDetailPage() {
   }
 
   const canEdit = allows(access, "deals.edit");
+  const orderedStages = DEAL_STAGES.filter((stage) => stage !== "archived");
+  const currentStageIndex = orderedStages.indexOf(d["stage"] as DealStage);
 
   return (
     <AppShell>
@@ -319,12 +321,14 @@ function DealDetailPage() {
 
       <div className="mb-5 overflow-x-auto rounded-lg border bg-card p-4">
         <div className="flex min-w-max items-center gap-1">
-          {DEAL_STAGES.filter((s) => s !== "archived").map((stage) => {
+          {orderedStages.map((stage) => {
             const active = d['stage'] === stage;
+            const lockedAhead = orderedStages.indexOf(stage) > currentStageIndex + 1;
             return (
               <button
                 key={stage}
-                disabled={!canEdit || setStage.isPending}
+                disabled={!canEdit || setStage.isPending || lockedAhead}
+                title={lockedAhead ? "Complete the previous stage first." : undefined}
                 onClick={() => setStage.mutate(stage)}
                 className={`rounded-md px-3 py-1.5 text-xs transition-colors ${
                   active
