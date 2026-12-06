@@ -1,3 +1,4 @@
+import { AppShell } from "@/components/AppShell";
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,7 +25,7 @@ type MemoryRecord = {
 };
 
 export const Route = createFileRoute("/_authenticated/research/rio-times-ddr")({
-  component: RioTimesDDRPage,
+  component: () => <AppShell><RioTimesDDRPage /></AppShell>,
 });
 
 function RioTimesDDRPage() {
@@ -156,7 +157,7 @@ function RioTimesDDRPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
+    <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
       <style>{`
         @media print {
           body { background: white !important; color: #111 !important; }
@@ -330,6 +331,6 @@ function RioTimesDDRPage() {
           </button>
         </form>
       </section>
-    </main>
+    </div>
   );
 }
