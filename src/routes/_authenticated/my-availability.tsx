@@ -13,7 +13,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { BackButton } from "@/components/AppShell";
+import { AppShell } from "@/components/AppShell";
 
 export const Route = createFileRoute("/_authenticated/my-availability")({
   component: () => <AppShell><MyAvailabilityPage /></AppShell>,
@@ -391,9 +391,6 @@ function MyAvailabilityPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6">
-      <div className="mb-2">
-        <BackButton />
-      </div>
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
