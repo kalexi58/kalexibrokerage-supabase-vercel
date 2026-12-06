@@ -42,8 +42,8 @@ function tokenize(text: string) {
 }
 
 function scoreOpportunity(
-  req: { sector: string; title: string; description: string; budget_min: number | null; budget_max: number | null; location: string },
-  opp: { sector: string; title: string; description: string | null; price: number | null; location: string | null },
+  req: { sector: string; title: string; description: string; budget_min: number | null; budget_max: number | null; location: string; district: string },
+  opp: { sector: string; title: string; description: string | null; price: number | null; location: string | null; district: string | null },
 ) {
   let score = 0;
   const reasons: string[] = [];
@@ -59,9 +59,12 @@ function scoreOpportunity(
       reasons.push("Price within client budget");
     }
   }
-  if (req.location && opp.location && opp.location.toLowerCase().includes(req.location.toLowerCase())) {
+  if (req.district && opp.district && opp.district.toLowerCase() === req.district.toLowerCase()) {
+    score += 25;
+    reasons.push("District match: " + opp.district);
+  } else if (req.location && opp.location && opp.location.toLowerCase().includes(req.location.toLowerCase())) {
     score += 20;
-    reasons.push(`Location match: ${opp.location}`);
+    reasons.push("Location match: " + opp.location);
   }
   const reqTokens = tokenize(`${req.title} ${req.description}`);
   const oppTokens = tokenize(`${opp.title} ${opp.description ?? ""}`);
@@ -102,7 +105,7 @@ function RequirementDetail() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("opportunity_matches")
-        .select("*, opportunities(id, opportunity_ref, title, sector, price, currency, location, verification_status)")
+        .select("*, opportunities(id, opportunity_ref, title, sector, price, currency, location, district, verification_status)")
         .eq("requirement_id", requirementId)
         .is("archived_at", null)
         .order("score", { ascending: false });
@@ -122,6 +125,7 @@ function RequirementDetail() {
       budget_max: r.budget_max?.toString() ?? "",
       currency: r.currency ?? "UGX",
       location: r.location ?? "",
+      district: r.district ?? "",
       quantity: r.quantity ?? "",
       specifications: r.specifications ?? "",
       deadline: r.deadline ?? "",
@@ -143,6 +147,7 @@ function RequirementDetail() {
           budget_max: f("budget_max") ? Number(f("budget_max")) : null,
           currency: f("currency"),
           location: f("location") || null,
+          district: f("district") || null,
           quantity: f("quantity") || null,
           specifications: f("specifications") || null,
           deadline: f("deadline") || null,
@@ -181,14 +186,14 @@ function RequirementDetail() {
 
       const { data: opportunities } = await supabase
         .from("opportunities")
-        .select("id, sector, title, description, price, location")
+        .select("id, sector, title, description, price, location, district")
         .is("archived_at", null)
         .eq("sector", r.sector);
 
       const computed = (opportunities ?? [])
         .map((opp) => {
           const { score, reasons } = scoreOpportunity(
-            { sector: r.sector, title: r.title, description: r.description ?? "", budget_min: r.budget_min, budget_max: r.budget_max, location: r.location ?? "" },
+            { sector: r.sector, title: r.title, description: r.description ?? "", budget_min: r.budget_min, budget_max: r.budget_max, location: r.location ?? "", district: r.district ?? "" },
             opp,
           );
           return { opp, score, reasons };
@@ -354,9 +359,12 @@ function RequirementDetail() {
                     </Select>
                   </Field>
                 </div>
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid gap-5 sm:grid-cols-3">
                   <Field label="Location">
                     <Input value={f("location")} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} />
+                  </Field>
+                  <Field label="District">
+                    <Input value={f("district")} onChange={(e) => setForm((f) => ({ ...f, district: e.target.value }))} placeholder="e.g. Wakiso" />
                   </Field>
                   <Field label="Quantity">
                     <Input value={f("quantity")} onChange={(e) => setForm((f) => ({ ...f, quantity: e.target.value }))} />
@@ -395,6 +403,7 @@ function RequirementDetail() {
                   ["Status", r.status],
                   ["Budget", `${formatMoney(r.budget_min, r.currency ?? "UGX")} – ${formatMoney(r.budget_max, r.currency ?? "UGX")}`],
                   ["Location", r.location ?? "—"],
+                  ["District", r.district ?? "—"],
                   ["Quantity", r.quantity ?? "—"],
                   ["Deadline", formatDate(r.deadline)],
                   ["Description", r.description ?? "—"],
