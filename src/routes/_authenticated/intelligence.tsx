@@ -15,7 +15,7 @@ import {
   CircleDollarSign,
   ClipboardList,
   Download,
-  FileText,
+  Printer,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -75,6 +75,7 @@ function IntelligenceDashboard() {
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [analysing, setAnalysing] = useState(false);
+  const [selectedPrintReport, setSelectedPrintReport] = useState<Report | null>(null);
 
   const loadReports = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
@@ -119,6 +120,14 @@ function IntelligenceDashboard() {
   useEffect(() => {
     void loadReports();
   }, [loadReports]);
+
+  useEffect(() => {
+    if (!selectedPrintReport) return;
+    const timer = window.setTimeout(() => window.print(), 250);
+    const reset = () => setSelectedPrintReport(null);
+    window.addEventListener("afterprint", reset);
+    return () => { window.clearTimeout(timer); window.removeEventListener("afterprint", reset); };
+  }, [selectedPrintReport]);
 
   const latestReport = reports[0] ?? null;
   const operationalReport =
@@ -381,14 +390,6 @@ function IntelligenceDashboard() {
           >
             <Download size={16} />
             Export JSON
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-slate-100"
-          >
-            <FileText color="#475569" strokeWidth={2.2} size={16} />
-            Print report
           </button>
         </div>
       </header>
