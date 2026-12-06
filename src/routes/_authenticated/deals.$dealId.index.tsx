@@ -411,9 +411,19 @@ function DealDetailPage() {
                       </p>
                       <p className="text-xs text-muted-foreground">{o.terms ?? "No terms noted"}</p>
                     </div>
-                    <div className="text-right">
+                    <div className="flex flex-col items-end gap-2">
                       <StatusPill value={o.status} />
-                      <p className="mt-1 text-[11px] text-muted-foreground">
+                      {canEdit && ["pending", "submitted"].includes(String(o.status).toLowerCase()) ? (
+                        <div className="flex gap-2">
+                          <Button size="sm" disabled={updateOfferStatus.isPending} onClick={() => updateOfferStatus.mutate({ offerId: o.id, decision: "accepted" })}>
+                            Accept
+                          </Button>
+                          <Button size="sm" variant="outline" disabled={updateOfferStatus.isPending} onClick={() => updateOfferStatus.mutate({ offerId: o.id, decision: "rejected" })}>
+                            Reject
+                          </Button>
+                        </div>
+                      ) : null}
+                      <p className="text-[11px] text-muted-foreground">
                         {formatDateTime(o.offered_at)}
                       </p>
                     </div>
