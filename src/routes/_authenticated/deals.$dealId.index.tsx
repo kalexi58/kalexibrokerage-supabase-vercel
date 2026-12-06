@@ -282,6 +282,15 @@ function DealDetailPage() {
   const canEdit = allows(access, "deals.edit");
   const orderedStages = DEAL_STAGES.filter((stage) => stage !== "archived");
   const currentStageIndex = orderedStages.indexOf(d["stage"] as DealStage);
+  const readinessItems = [
+    { label: "Buyer and seller recorded", complete: (parties.data ?? []).some((party: any) => party.party_role === "buyer") && (parties.data ?? []).some((party: any) => party.party_role === "seller") },
+    { label: "Offer accepted", complete: (offers.data ?? []).some((offer: any) => offer.status === "accepted") },
+    { label: "Negotiation activity logged", complete: (negotiations.data ?? []).length > 0 },
+    { label: "Cleared payment recorded", complete: (dealTransactions.data ?? []).some((transaction: any) => transaction.status === "cleared") },
+    { label: "Receipt issued", complete: (dealTransactions.data ?? []).some((transaction: any) => transaction.receipt && !transaction.receipt.archived_at) },
+  ];
+  const readinessCompleteCount = readinessItems.filter((item) => item.complete).length;
+  const readinessPercent = Math.round((readinessCompleteCount / readinessItems.length) * 100);
 
   return (
     <AppShell>
@@ -500,9 +509,31 @@ function DealDetailPage() {
                 {d['commission_rate'] ? `${d['commission_rate']}%` : "—"}
               </Field>
               <Field label="Expected close">{formatDate(d['expected_close'])}</Field>
+              <Field label="Closing outcome">{d['close_outcome'] ? titleCase(d['close_outcome']) : "Not closed"}</Field>
               <Field label="Closed">{formatDateTime(d['closed_at'])}</Field>
               <Field label="Opened">{formatDateTime(d['created_at'])}</Field>
             </div>
+          </Panel>
+
+          <Panel title="Close-out readiness">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <span className="text-xs text-muted-foreground">Transaction checklist</span>
+              <span className="text-sm font-bold text-primary">{readinessCompleteCount}/{readinessItems.length} complete</span>
+            </div>
+            <div className="mb-4 h-2 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-gradient-to-r from-cyan-600 to-emerald-500 transition-all duration-500" style={{ width: String(readinessPercent) + "%" }} />
+            </div>
+            <div className="space-y-3">
+              {readinessItems.map((item) => (
+                <div key={item.label} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-foreground">{item.label}</span>
+                  <span className={item.complete ? "rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700" : "rounded-full bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-700"}>
+                    {item.complete ? "Complete" : "Pending"}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">A completed deal requires an accepted offer and a cleared payment. A receipt should follow the cleared transaction.</p>
           </Panel>
 
           <Panel title="Notes">
