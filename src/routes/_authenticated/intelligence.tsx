@@ -509,7 +509,7 @@ function IntelligenceDashboard() {
             <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-teal-800">
               <Building2 size={13} /> Market intelligence
             </div>
-            <h2 className="text-xl font-bold tracking-tight text-[#12364b]">Property supply, buyer demand and area activity</h2>
+            <h2 className="text-xl font-bold tracking-tight text-[#12364b]">Property supply, buyer demand and district activity</h2>
             <p className="mt-1 max-w-3xl text-sm text-slate-600">Analysis from verified Kalexi listings, recorded seller activity and open buyer requirements. These figures describe company records, not Uganda's entire property market.</p>
           </div>
           <span className="inline-flex w-fit items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm">
@@ -537,7 +537,7 @@ function IntelligenceDashboard() {
           <div className="grid gap-5 p-5 xl:grid-cols-2 sm:p-6">
             <article className="min-w-0 rounded-2xl border border-slate-200 p-4 sm:p-5">
               <div className="mb-4">
-                <h3 className="font-bold text-[#12364b]">Asking prices by area</h3>
+                <h3 className="font-bold text-[#12364b]">Asking prices by district / area</h3>
                 <p className="text-xs text-slate-500">Verified listings only, grouped by currency</p>
               </div>
               {marketPrices.length ? (
@@ -583,7 +583,7 @@ function IntelligenceDashboard() {
 
             <article className="min-w-0 rounded-2xl border border-slate-200 p-4 sm:p-5">
               <div className="mb-4">
-                <h3 className="font-bold text-[#12364b]">Buyer demand by area</h3>
+                <h3 className="font-bold text-[#12364b]">Buyer demand by district / area</h3>
                 <p className="text-xs text-slate-500">Open land and real-estate requirements with recorded budgets</p>
               </div>
               {marketBuyers.length ? (
@@ -622,7 +622,7 @@ function IntelligenceDashboard() {
 
             <article className="min-w-0 rounded-2xl border border-slate-200 p-4 sm:p-5">
               <div className="mb-4">
-                <h3 className="font-bold text-[#12364b]">Verified supply by area</h3>
+                <h3 className="font-bold text-[#12364b]">Verified supply by district / area</h3>
                 <p className="text-xs text-slate-500">Active supply opportunities and their asking prices</p>
               </div>
               {marketSupply.length ? (
@@ -641,7 +641,7 @@ function IntelligenceDashboard() {
 
             <article className="min-w-0 rounded-2xl border border-slate-200 p-4 sm:p-5 xl:col-span-2">
               <div className="mb-4">
-                <h3 className="font-bold text-[#12364b]">Area activity and growth signals</h3>
+                <h3 className="font-bold text-[#12364b]">District activity and growth signals</h3>
                 <p className="text-xs text-slate-500">Current activity plus changes between dated Kalexi snapshots</p>
               </div>
               {marketAreas.length ? (
