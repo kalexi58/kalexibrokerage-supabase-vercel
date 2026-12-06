@@ -369,11 +369,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
         ) : null}
 
-        <main className="workspace-main min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6 xl:px-8">
-          <div className="mx-auto w-full min-w-0 max-w-[1600px] [&>*]:min-w-0">
-            <div className="no-print mb-3 sm:mb-4">
-              <BackButton />
-            </div>
+        <main className="workspace-main relative isolate min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-[linear-gradient(135deg,#f8fbfd_0%,#f4f8fb_48%,#f9fbfd_100%)] px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6 xl:px-8">
+          <style>{`
+            @keyframes kalexi-workspace-float { 0%,100% { transform:translate3d(0,0,0) scale(1); } 50% { transform:translate3d(18px,-18px,0) scale(1.05); } }
+            @keyframes kalexi-workspace-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+            .kalexi-workspace-content { animation:kalexi-workspace-enter .42s cubic-bezier(.2,.7,.2,1) both; }
+            .kalexi-workspace-content [data-slot="card"], .kalexi-workspace-content .rounded-2xl.border, .kalexi-workspace-content .rounded-xl.border { transition:transform .24s ease, box-shadow .24s ease, border-color .24s ease; }
+            .kalexi-workspace-content [data-slot="card"]:hover, .kalexi-workspace-content .rounded-2xl.border:hover { transform:translateY(-2px); box-shadow:0 16px 36px rgba(15,47,70,.09); border-color:rgba(13,148,136,.24); }
+            @media (prefers-reduced-motion:reduce) { .kalexi-workspace-content, .kalexi-workspace-content [data-slot="card"], .kalexi-workspace-content .rounded-2xl.border, .kalexi-workspace-content .rounded-xl.border { animation:none !important; transition:none !important; transform:none !important; } }
+          `}</style>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+            <div className="absolute -right-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-cyan-300/10 blur-3xl animate-[kalexi-workspace-float_19s_ease-in-out_infinite]" />
+            <div className="absolute -bottom-40 left-[16%] h-[26rem] w-[26rem] rounded-full bg-blue-300/10 blur-3xl animate-[kalexi-workspace-float_23s_ease-in-out_infinite_reverse]" />
+            <div className="absolute right-[28%] top-[28%] h-40 w-40 rounded-full border border-teal-500/[0.06] animate-[spin_54s_linear_infinite]" />
+          </div>
+          <div className="kalexi-workspace-content relative z-10 mx-auto w-full min-w-0 max-w-[1600px] [&>*]:min-w-0">
             {children}
           </div>
         </main>
