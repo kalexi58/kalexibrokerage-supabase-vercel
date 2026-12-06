@@ -93,7 +93,17 @@ function DealsPage() {
 
   const rows = deals.data ?? [];
   const visibleRows = stage === "all" ? rows : rows.filter((d) => d.stage === stage);
-  const totalValue = rows.reduce((sum, d) => sum + Number(d.value ?? 0), 0);
+  const openRows = rows.filter((deal) => deal.stage !== "closed");
+  const closedRows = rows.filter((deal) => deal.stage === "closed");
+  const overdueRows = openRows.filter((deal) =>
+    deal.expected_close ? new Date(deal.expected_close).getTime() < new Date().setHours(0, 0, 0, 0) : false
+  );
+  const valueByCurrency = Array.from(
+    openRows.reduce((totals, deal) => {
+      totals.set(deal.currency, (totals.get(deal.currency) ?? 0) + Number(deal.value ?? 0));
+      return totals;
+    }, new Map<string, number>()).entries()
+  ).sort((a, b) => a[0].localeCompare(b[0]));
 
   return (
     <AppShell>
