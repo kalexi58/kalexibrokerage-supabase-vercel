@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { canViewCompanyCalendar } from "@/lib/agents.functions";
 import { ALL_ROLES, ROLE_LABEL } from "@/lib/rbac";
 import { GlobalHolidaysPage } from "./holidays";
+import { AppShell } from "@/components/AppShell";
 
 type CompanyEvent = {
   id: string;
@@ -281,7 +282,8 @@ function CompanyCalendarPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] min-w-0 space-y-5 p-0">
+    <AppShell>
+    <div className="mx-auto w-full max-w-[1600px] min-w-0 space-y-5 p-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button type="button" variant="outline" onClick={() => void navigate({ to: "/dashboard" })} className="gap-2 shadow-sm">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -543,6 +545,7 @@ function CompanyCalendarPage() {
       </section>
       <GlobalHolidaysPage />
       <p className="text-xs text-muted-foreground">Company events are stored in Supabase. Public holidays are fetched from an external service and require an internet connection. Calendar display uses Kampala time.</p>
-    </main>
+    </div>
+    </AppShell>
   );
 }
