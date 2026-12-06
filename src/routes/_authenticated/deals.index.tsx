@@ -100,7 +100,8 @@ function DealsPage() {
   );
   const valueByCurrency = Array.from(
     openRows.reduce((totals, deal) => {
-      totals.set(deal.currency, (totals.get(deal.currency) ?? 0) + Number(deal.value ?? 0));
+      const currency = deal.currency || "UGX";
+      totals.set(currency, (totals.get(currency) ?? 0) + Number(deal.value ?? 0));
       return totals;
     }, new Map<string, number>()).entries()
   ).sort((a, b) => a[0].localeCompare(b[0]));
