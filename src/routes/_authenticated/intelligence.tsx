@@ -340,6 +340,7 @@ function IntelligenceDashboard() {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] min-w-0 space-y-5 bg-slate-50 p-0 text-slate-900">
+      <style>{`@media print { body * { visibility: hidden !important; } .intelligence-print-root, .intelligence-print-root * { visibility: visible !important; } .intelligence-print-root { display: block !important; position: absolute !important; inset: 0 !important; width: 100% !important; padding: 28px !important; background: #fff !important; color: #102a43 !important; } }`}</style>
       <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div data-kalexi-intelligence-back className="flex justify-start">
             <Link to="/dashboard" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
@@ -920,6 +921,20 @@ function IntelligenceDashboard() {
         )}
       </section>
 
+      {selectedPrintReport ? (
+        <section className="intelligence-print-root hidden">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-800">Kalexi Brokerage Ltd · Intelligence Division</p>
+          <h1 className="mt-3 text-3xl font-bold">{titleCase(selectedPrintReport.report_type || "Intelligence report")}</h1>
+          <p className="mt-2 border-b pb-4 text-sm text-slate-500">
+            Report date: {selectedPrintReport.report_date || "Not recorded"} · Generated: {selectedPrintReport.generated_at ? new Date(selectedPrintReport.generated_at).toLocaleString() : "Not recorded"} · Status: {selectedPrintReport.status || "Unknown"}
+          </p>
+          <h2 className="mt-6 text-lg font-bold">Report summary and metrics</h2>
+          <pre className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-4 text-xs">{JSON.stringify(selectedPrintReport.summary ?? {}, null, 2)}</pre>
+          <h2 className="mt-6 text-lg font-bold">Findings and analysis</h2>
+          <pre className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-4 text-xs">{JSON.stringify(selectedPrintReport.findings ?? [], null, 2)}</pre>
+          <p className="mt-8 border-t pt-3 text-xs text-slate-500">Internal business intelligence · Source: Kalexi Brokerage operating records</p>
+        </section>
+      ) : null}
       <footer className="flex flex-col gap-2 border-t border-slate-200 pt-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
         <span>Kalexi Brokerage · Internal business intelligence</span>
         <span>
