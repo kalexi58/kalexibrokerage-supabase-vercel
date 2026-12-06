@@ -119,22 +119,31 @@ function DealsPage() {
         }
       />
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-lg border bg-card p-4">
           <p className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Open deals</p>
-          <p className="mt-1 text-2xl font-semibold">{rows.length}</p>
+          <p className="mt-1 text-2xl font-semibold">{openRows.length}</p>
         </div>
         <div className="rounded-lg border bg-card p-4">
           <p className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
             Pipeline value
           </p>
-          <p className="mt-1 text-2xl font-semibold">{formatMoney(totalValue, "UGX")}</p>
+          <div className="mt-2 space-y-1">
+            {valueByCurrency.length ? valueByCurrency.map(([currency, amount]) => (
+              <p key={currency} className="text-lg font-semibold">{formatMoney(amount, currency)}</p>
+            )) : <p className="text-2xl font-semibold">—</p>}
+          </div>
         </div>
         <div className="rounded-lg border bg-card p-4">
           <p className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Closed</p>
           <p className="mt-1 text-2xl font-semibold">
-            {rows.filter((d) => d.stage === "closed").length}
+            {closedRows.length}
           </p>
+        </div>
+        <div className="rounded-lg border bg-card p-4">
+          <p className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">Overdue follow-up</p>
+          <p className="mt-1 text-2xl font-semibold">{overdueRows.length}</p>
+          <p className="mt-1 text-xs text-muted-foreground">Open deals past expected close</p>
         </div>
       </div>
 
