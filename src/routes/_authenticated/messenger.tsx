@@ -167,7 +167,7 @@ function StaffMessengerPage() {
       if (attachment) {
         const safeName = attachment.name.replace(/[^a-zA-Z0-9._-]/g, "_");
         uploadedPath = `${activeChannel.id}/${session.userId}/${crypto.randomUUID()}-${safeName}`;
-        const { error: uploadError } = await supabase.storage.from("kalexi-messenger").upload(uploadedPath, attachment, { contentType: attachment.type || "application/octet-stream", upsert: false });
+        const { error: uploadError } = await supabase.storage.from("kalexi-messenger").upload(uploadedPath, attachment, { contentType: attachment.type.split(";")[0] || "application/octet-stream", upsert: false });
         if (uploadError) throw uploadError;
       }
       const messageType = attachment?.type.startsWith("audio/") ? "voice" : attachment ? "file" : "text";
@@ -179,7 +179,7 @@ function StaffMessengerPage() {
         client_id: clientId || null,
         attachment_path: uploadedPath,
         attachment_name: attachment?.name ?? null,
-        attachment_mime: attachment?.type ?? null,
+        attachment_mime: attachment?.type.split(";")[0] ?? null,
         attachment_size: attachment?.size ?? null,
         expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       });
