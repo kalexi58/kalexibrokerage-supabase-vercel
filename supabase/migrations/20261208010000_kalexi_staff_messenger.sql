@@ -44,13 +44,13 @@ as $$
     where c.id = p_channel_id
       and public.is_active_staff(auth.uid())
       and public.has_permission(auth.uid(), 'messenger.view')
-      and (c.channel_type = 'company' or lower(trim(coalesce(p.department,''))) = lower(trim(coalesce(c.department,''))))
+      and (c.channel_type = 'company' or public.has_role(auth.uid(), 'super_admin'::public.app_role) or lower(trim(coalesce(p.department,''))) = lower(trim(coalesce(c.department,''))))
   );
 $$;
 drop policy if exists staff_channels_read on public.staff_channels;
 create policy staff_channels_read on public.staff_channels for select to authenticated
 using (public.is_active_staff(auth.uid()) and public.has_permission(auth.uid(), 'messenger.view')
-  and (channel_type = 'company' or exists (select 1 from public.profiles p where p.id = auth.uid()
+  and (channel_type = 'company' or public.has_role(auth.uid(), 'super_admin'::public.app_role) or exists (select 1 from public.profiles p where p.id = auth.uid()
     and lower(trim(coalesce(p.department,''))) = lower(trim(coalesce(staff_channels.department,''))))));
 drop policy if exists staff_channels_admin_insert on public.staff_channels;
 create policy staff_channels_admin_insert on public.staff_channels for insert to authenticated
