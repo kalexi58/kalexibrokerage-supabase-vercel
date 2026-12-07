@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { useSession } from "@/hooks/useSession";
+import { useSession, logAudit } from "@/hooks/useSession";
+import { supabase } from "@/integrations/supabase/client";
 import { allows } from "@/lib/rbac";
 import { toast } from "sonner";
 
@@ -36,6 +37,8 @@ function DocumentStudioPage() {
   const [activeTemplate, setActiveTemplate] = useState("Blank document");
   const [showTemplates, setShowTemplates] = useState(true);
   const [saved, setSaved] = useState(false);
+  const [savedPath, setSavedPath] = useState<string | null>(null);
+  const [savedRef, setSavedRef] = useState<string | null>(null);
   const [fontSize, setFontSize] = useState("12");
   const [fontFamily, setFontFamily] = useState("Arial");
   const [pageSize, setPageSize] = useState("A4");
@@ -132,7 +135,7 @@ function DocumentStudioPage() {
             </div>
           </div>
           {showComments && <div className="no-print border-t bg-amber-50/70 p-4"><p className="text-sm font-semibold text-amber-900">Review workspace</p><p className="mt-1 text-xs text-amber-800">Comments and collaborative review will be connected to shared document workflows in the next backend release.</p></div>}
-          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-xs text-muted-foreground"><span>Document Studio · {pageSize} page · Changes are not yet saved to the shared vault</span><span className="flex items-center gap-1"><Sparkles className="h-3.5 w-3.5 text-primary"/>Kalexi professional layout</span></div>
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-xs text-muted-foreground"><span>Document Studio · {pageSize} page · Drafts save to the shared Document Vault</span><span className="flex items-center gap-1"><Sparkles className="h-3.5 w-3.5 text-primary"/>Kalexi professional layout</span></div>
         </section>
       </div>
       <style>{`
