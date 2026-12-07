@@ -96,43 +96,27 @@ function DocumentStudioPage() {
         upsert: false,
       });
       if (uploadError) throw uploadError;
-      if (savedRef) {
-        const { error: updateError } = await supabase.from("documents").update({
-          title: title.trim(),
-          storage_path: path,
-          mime_type: "text/html",
-          size_bytes: blob.size,
-          version: savedVersion + 1,
-          updated_at: new Date().toISOString(),
-        }).eq("id", savedRef);
-        if (updateError) {
-          await supabase.storage.from("kalexi-vault").remove([path]);
-          throw updateError;
-        }
-        if (savedPath) await supabase.storage.from("kalexi-vault").remove([savedPath]);
-        setSavedVersion((v) => v + 1);
-      } else {
-        const { data: row, error: insertError } = await supabase.from("documents").insert({
-          title: title.trim(),
-          document_type: "report",
-          storage_path: path,
-          mime_type: "text/html",
-          size_bytes: blob.size,
-          parent_type: "general",
-          parent_id: "00000000-0000-0000-0000-000000000000",
-          verification_status: "unverified",
-          confidential: true,
-          version: 1,
-          status: "active",
-          created_by: session.userId,
-        }).select("id, document_ref").single();
-        if (insertError) {
-          await supabase.storage.from("kalexi-vault").remove([path]);
-          throw insertError;
-        }
-        setSavedRef(row.id);
-        setSavedVersion(1);
+      const nextVersion = savedVersion + 1;
+      const { data: row, error: insertError } = await supabase.from("documents").insert({
+        title: title.trim(),
+        document_type: "report",
+        storage_path: path,
+        mime_type: "text/html",
+        size_bytes: blob.size,
+        parent_type: savedRef ? "document_version" : "general",
+        parent_id: savedRef ?? "00000000-0000-0000-0000-000000000000",
+        verification_status: "unverified",
+        confidential: true,
+        version: nextVersion,
+        status: "active",
+        created_by: session.userId,
+      }).select("id, document_ref").single();
+      if (insertError) {
+        await supabase.storage.from("kalexi-vault").remove([path]);
+        throw insertError;
       }
+      if (!savedRef) setSavedRef(row.id);
+      setSavedVersion(nextVersion);
       setSavedPath(path);
       setSaved(true);
       await logAudit({
