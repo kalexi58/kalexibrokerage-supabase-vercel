@@ -37,7 +37,6 @@ function DocumentStudioPage() {
   const [activeTemplate, setActiveTemplate] = useState("Blank document");
   const [showTemplates, setShowTemplates] = useState(true);
   const [saved, setSaved] = useState(false);
-  const [savedPath, setSavedPath] = useState<string | null>(null);
   const [savedRef, setSavedRef] = useState<string | null>(null);
   const [savedVersion, setSavedVersion] = useState(0);
   const [savingDraft, setSavingDraft] = useState(false);
@@ -117,7 +116,6 @@ function DocumentStudioPage() {
       }
       if (!savedRef) setSavedRef(row.id);
       setSavedVersion(nextVersion);
-      setSavedPath(path);
       setSaved(true);
       await logAudit({
         actorId: session.userId,
