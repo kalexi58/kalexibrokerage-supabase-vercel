@@ -808,7 +808,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button type="button" disabled={savingFeature || !featureKey.trim() || !featureName.trim() || !featureRoute.trim()} onClick={() => void publishFeatureUpdate()}>
+            <Button type="button" disabled={savingFeature || !featureKey.trim() || !featureName.trim() || !featureRoute.trim()} onClick={() => { void publishFeatureUpdate(); }}>
               {savingFeature ? "Publishing…" : editingFeatureKey ? "Save feature changes" : "Publish feature update"}
             </Button>
             <Button type="button" variant="outline" disabled={savingFeature} onClick={() => {
@@ -841,7 +841,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
                     <p className="font-medium">{feature.name}</p>
                     <p className="text-xs text-muted-foreground">{feature.route_path} · {feature.status.replaceAll("_", " ")}</p>
                   </div>
-                  <Button type="button" size="sm" variant="outline" onClick={() => editFeature(feature)}>Edit</Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => { editFeature(feature); }}>Edit</Button>
                 </div>
                 <div className="mt-3 flex items-center gap-3">
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
@@ -914,7 +914,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
           >
             {saving ? "Saving…" : "Update release information"}
           </Button>
-          <Button variant="outline" onClick={() => setPreview(true)}>
+          <Button type="button" variant="outline" onClick={() => setPreview(true)}>
             Preview maintenance page
           </Button>
           <Button
