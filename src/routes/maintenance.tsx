@@ -533,10 +533,12 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
         </div>
 
         {settingsQuery.isError ? (
-          <p className="mt-5 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-            Maintenance settings could not be loaded. The system fails closed for non-admins.
-            Refresh to retry; no setting was changed.
-          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+            <p className="text-sm text-destructive">Maintenance settings could not be loaded. No setting was changed.</p>
+            <Button type="button" size="sm" variant="outline" disabled={settingsQuery.isFetching} onClick={() => void settingsQuery.refetch()}>
+              {settingsQuery.isFetching ? "Retrying…" : "Retry settings"}
+            </Button>
+          </div>
         ) : null}
 
         <section
@@ -929,6 +931,10 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
             onClick={() => {
               void settingsQuery.refetch();
               void healthQuery.refetch();
+              void featureQuery.refetch();
+              void systemPageErrorsQuery.refetch();
+              void storageQuery.refetch();
+              void routeChecksQuery.refetch();
             }}
           >
             {settingsQuery.isFetching || healthQuery.isFetching || featureQuery.isFetching || systemPageErrorsQuery.isFetching || storageQuery.isFetching || routeChecksQuery.isFetching ? "Refreshing…" : "Refresh all status"}
