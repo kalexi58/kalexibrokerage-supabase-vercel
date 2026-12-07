@@ -123,6 +123,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     queryKey: ["maintenance-settings"],
     enabled: admin,
     queryFn: () => getMaintenanceSettings({ data: undefined }),
+    retry: 2,
     refetchInterval: admin ? 60_000 : false,
   });
   const healthQuery = useQuery({
@@ -135,6 +136,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     queryKey: ["feature-release-settings"],
     enabled: admin,
     queryFn: () => getFeatureReleaseSettings({ data: undefined }),
+    retry: 2,
     refetchInterval: admin ? 30_000 : false,
   });
   const systemPageErrorsQuery = useQuery({
@@ -160,6 +162,8 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
         { name: "Intelligence & analytics", path: "/intelligence" },
         { name: "Agent reward redemptions", path: "/agents/redemptions" },
         { name: "Clients", path: "/clients" },
+        { name: "Document Studio", path: "/document-studio" },
+        { name: "Staff Messenger", path: "/messenger" },
       ];
       return Promise.all(routes.map(async (route) => {
         try {
@@ -310,6 +314,8 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
     setFeatureStatus(feature.status);
     setEditingFeatureKey(feature.feature_key);
     featureFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    window.requestAnimationFrame(() => document.getElementById("feature-name")?.focus());
+    toast.success(`Editing ${feature.name}. Update the fields above and save your changes.`);
   }
 
   async function save(enabled: boolean) {
@@ -825,7 +831,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
           </div>
           <div className="mt-5 space-y-3">
             {featureQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading feature progress…</p> : null}
-            {featureQuery.isError ? <p className="text-sm text-destructive">Feature progress could not be loaded. Refresh to retry.</p> : null}
+            {featureQuery.isError ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3"><p className="text-sm text-destructive">Feature progress could not be loaded.</p><Button type="button" size="sm" variant="outline" onClick={() => void featureQuery.refetch()}>Retry loading features</Button></div> : null}
             {(featureQuery.data ?? []).map((feature: {
               id: string;
               feature_key: string;
@@ -919,13 +925,13 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
           </Button>
           <Button
             variant="ghost"
-            disabled={settingsQuery.isFetching || healthQuery.isFetching}
+            disabled={settingsQuery.isFetching || healthQuery.isFetching || featureQuery.isFetching || systemPageErrorsQuery.isFetching || storageQuery.isFetching || routeChecksQuery.isFetching}
             onClick={() => {
               void settingsQuery.refetch();
               void healthQuery.refetch();
             }}
           >
-            {settingsQuery.isFetching || healthQuery.isFetching ? "Refreshing…" : "Refresh status"}
+            {settingsQuery.isFetching || healthQuery.isFetching || featureQuery.isFetching || systemPageErrorsQuery.isFetching || storageQuery.isFetching || routeChecksQuery.isFetching ? "Refreshing…" : "Refresh all status"}
           </Button>
         </div>
 
