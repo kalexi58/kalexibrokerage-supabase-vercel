@@ -259,6 +259,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Documents",
     items: [
+      { to: "/document-studio", label: "Document Studio", permission: "documents.create" },
       { to: "/documents", label: "Document Vault", permission: "documents.view" },
       { to: "/media", label: "Media Archive", permission: "documents.view" },
     ],
