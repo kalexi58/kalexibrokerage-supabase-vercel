@@ -39,6 +39,8 @@ function DocumentStudioPage() {
   const [saved, setSaved] = useState(false);
   const [savedPath, setSavedPath] = useState<string | null>(null);
   const [savedRef, setSavedRef] = useState<string | null>(null);
+  const [savedVersion, setSavedVersion] = useState(0);
+  const [savingDraft, setSavingDraft] = useState(false);
   const [fontSize, setFontSize] = useState("12");
   const [fontFamily, setFontFamily] = useState("Arial");
   const [pageSize, setPageSize] = useState("A4");
@@ -75,11 +77,79 @@ function DocumentStudioPage() {
     window.print();
   }
 
-  function saveDraft() {
-    if (!editor.current) return;
-    // Draft persistence is intentionally not simulated. Connect this action to the
-    // shared Document Studio database once its migration and storage policies ship.
-    toast.info("The editor is ready. Shared draft saving will activate with the Document Studio database release.");
+  async function saveDraft() {
+    if (!editor.current || !session?.userId) {
+      toast.error("Your authenticated staff session is required to save this document.");
+      return;
+    }
+    if (!title.trim()) {
+      toast.error("Enter a document title before saving.");
+      return;
+    }
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${title.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] ?? c))}</title><style>body{font-family:Arial,sans-serif;color:#1e293b;line-height:1.7;max-width:850px;margin:36px auto;padding:0 32px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #cbd5e1;padding:8px}h1{font-size:26px}h2{font-size:19px;margin-top:28px}@media print{body{margin:0}}</style></head><body><header style="border-bottom:1px solid #e2e8f0;padding-bottom:14px;margin-bottom:36px;font-size:11px;letter-spacing:3px;color:#64748b">KALEXI BROKERAGE LTD · OFFICIAL DOCUMENT</header><h1>${title}</h1>${editor.current.innerHTML}<footer style="border-top:1px solid #e2e8f0;margin-top:48px;padding-top:12px;text-align:center;font-size:10px;color:#94a3b8">CONFIDENTIAL · KALEXI BROKERAGE LTD</footer></body></html>`;
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const path = `${session.userId}/document-studio/${crypto.randomUUID()}.html`;
+    setSavingDraft(true);
+    try {
+      const { error: uploadError } = await supabase.storage.from("kalexi-vault").upload(path, blob, {
+        contentType: "text/html",
+        upsert: false,
+      });
+      if (uploadError) throw uploadError;
+      if (savedRef) {
+        const { error: updateError } = await supabase.from("documents").update({
+          title: title.trim(),
+          storage_path: path,
+          mime_type: "text/html",
+          size_bytes: blob.size,
+          version: savedVersion + 1,
+          updated_at: new Date().toISOString(),
+        }).eq("id", savedRef);
+        if (updateError) {
+          await supabase.storage.from("kalexi-vault").remove([path]);
+          throw updateError;
+        }
+        if (savedPath) await supabase.storage.from("kalexi-vault").remove([savedPath]);
+        setSavedVersion((v) => v + 1);
+      } else {
+        const { data: row, error: insertError } = await supabase.from("documents").insert({
+          title: title.trim(),
+          document_type: "report",
+          storage_path: path,
+          mime_type: "text/html",
+          size_bytes: blob.size,
+          parent_type: "general",
+          parent_id: "00000000-0000-0000-0000-000000000000",
+          verification_status: "unverified",
+          confidential: true,
+          version: 1,
+          status: "active",
+          created_by: session.userId,
+        }).select("id, document_ref").single();
+        if (insertError) {
+          await supabase.storage.from("kalexi-vault").remove([path]);
+          throw insertError;
+        }
+        setSavedRef(row.id);
+        setSavedVersion(1);
+      }
+      setSavedPath(path);
+      setSaved(true);
+      await logAudit({
+        actorId: session.userId,
+        actorEmail: session.email,
+        action: savedRef ? "document.studio_updated" : "document.studio_created",
+        entityType: "documents",
+        entityId: savedRef,
+        newValue: { title: title.trim(), storage_path: path, mime_type: "text/html" },
+      });
+      toast.success("Document saved securely to the Document Vault.");
+    } catch (error) {
+      console.error("[document-studio] Save failed.", error);
+      toast.error(error instanceof Error ? error.message : "The document could not be saved.");
+    } finally {
+      setSavingDraft(false);
+    }
   }
 
   if (!canCreate) return <AppShell><PageHeader title="Document Studio" /><div className="rounded-xl border bg-card p-8 text-sm text-muted-foreground">You do not have permission to create documents.</div></AppShell>;
@@ -87,7 +157,7 @@ function DocumentStudioPage() {
   return (
     <AppShell>
       <div className="no-print">
-        <PageHeader title="Document Studio" description="Create polished company documents, structure pages and prepare files for review." actions={<div className="flex gap-2"><Button variant="outline" onClick={() => setShowTemplates(v => !v)}><FilePlus2 className="mr-2 h-4 w-4"/>New document</Button><Button onClick={saveDraft}><Save className="mr-2 h-4 w-4"/>Save draft</Button></div>} />
+        <PageHeader title="Document Studio" description="Create polished company documents, structure pages and prepare files for review." actions={<div className="flex gap-2"><Button variant="outline" onClick={() => setShowTemplates(v => !v)}><FilePlus2 className="mr-2 h-4 w-4"/>New document</Button><Button onClick={() => void saveDraft()} disabled={savingDraft}><Save className="mr-2 h-4 w-4"/>{savingDraft ? "Saving…" : savedRef ? "Save changes" : "Save draft"}</Button></div>} />
       </div>
 
       <div className="mb-5 grid gap-3 md:grid-cols-3">
@@ -106,7 +176,7 @@ function DocumentStudioPage() {
 
         <section className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm">
           <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b bg-muted/30 px-4 py-3">
-            <div className="min-w-0 flex-1"><Input aria-label="Document title" value={title} onChange={e=>setTitle(e.target.value)} className="h-9 max-w-md border-transparent bg-transparent text-base font-semibold shadow-none focus-visible:bg-background"/><div className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-amber-500"/>{saved ? "Saved" : "Unsaved changes"} · {activeTemplate}</div></div>
+            <div className="min-w-0 flex-1"><Input aria-label="Document title" value={title} onChange={e=>setTitle(e.target.value)} className="h-9 max-w-md border-transparent bg-transparent text-base font-semibold shadow-none focus-visible:bg-background"/><div className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-amber-500"/>{saved ? `Saved · v${savedVersion}` : "Unsaved changes"} · {activeTemplate}</div></div>
             <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>setShowComments(v=>!v)}><MessageSquare className="mr-1.5 h-4 w-4"/>Review</Button><Button size="sm" variant="outline" onClick={exportPdf}><ArrowDownToLine className="mr-1.5 h-4 w-4"/>Export PDF</Button><Button size="sm" onClick={()=>window.print()}><Printer className="mr-1.5 h-4 w-4"/>Print</Button></div>
           </div>
           <div className="no-print flex flex-wrap items-center gap-1 border-b px-3 py-2">
@@ -135,7 +205,7 @@ function DocumentStudioPage() {
             </div>
           </div>
           {showComments && <div className="no-print border-t bg-amber-50/70 p-4"><p className="text-sm font-semibold text-amber-900">Review workspace</p><p className="mt-1 text-xs text-amber-800">Comments and collaborative review will be connected to shared document workflows in the next backend release.</p></div>}
-          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-xs text-muted-foreground"><span>Document Studio · {pageSize} page · Drafts save to the shared Document Vault</span><span className="flex items-center gap-1"><Sparkles className="h-3.5 w-3.5 text-primary"/>Kalexi professional layout</span></div>
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-xs text-muted-foreground"><span>Document Studio · {pageSize} page · Saved drafts are stored in the secure Document Vault</span><span className="flex items-center gap-1"><Sparkles className="h-3.5 w-3.5 text-primary"/>Kalexi professional layout</span></div>
         </section>
       </div>
       <style>{`
