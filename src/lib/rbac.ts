@@ -105,6 +105,7 @@ export const PERMISSION_GROUPS: { module: string; label: string; actions: string
     ],
   },
   { module: "agents", label: "Digital Agents", actions: ["view", "manage"] },
+  { module: "messenger", label: "Staff Messenger", actions: ["view", "create"] },
   { module: "forms", label: "Forms", actions: ["view", "create", "edit", "archive"] },
   { module: "tasks", label: "Tasks", actions: ["view", "create", "edit"] },
   {
@@ -204,6 +205,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "My Workspace",
     items: [
       { to: "/my-availability", label: "My Schedule", permission: "clients.view" },
+      { to: "/messenger", label: "Staff Messenger", permission: "messenger.view" },
     ],
   },  {
     label: "Overview",
@@ -259,6 +261,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Documents",
     items: [
+      { to: "/document-studio", label: "Document Studio", permission: "documents.create" },
       { to: "/documents", label: "Document Vault", permission: "documents.view" },
       { to: "/media", label: "Media Archive", permission: "documents.view" },
     ],
