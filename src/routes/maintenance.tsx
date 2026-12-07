@@ -908,7 +908,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
               {saving ? "Saving…" : "Disable maintenance"}
             </Button>
           ) : (
-            <Button
+            <Button type="button"
               disabled={saving || settingsQuery.isLoading || settingsQuery.isError}
               onClick={() => void save(true)}
             >
@@ -916,6 +916,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
             </Button>
           )}
           <Button
+            type="button"
             variant="outline"
             disabled={saving || settingsQuery.isLoading || settingsQuery.isError || !settings}
             onClick={() => void save(settings?.maintenance_enabled ?? false)}
@@ -926,6 +927,7 @@ function MaintenanceRoute({ embedded = false }: { embedded?: boolean }) {
             Preview maintenance page
           </Button>
           <Button
+            type="button"
             variant="ghost"
             disabled={settingsQuery.isFetching || healthQuery.isFetching || featureQuery.isFetching || systemPageErrorsQuery.isFetching || storageQuery.isFetching || routeChecksQuery.isFetching}
             onClick={() => {
