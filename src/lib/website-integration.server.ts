@@ -170,9 +170,9 @@ export async function testWebsiteConnection(userId: string | null) {
 }
 
 export async function publishPropertyToWebsite(propertyId: string, userId: string | null) {
-  const key = process.env.WEBSITE_API_KEY;
-  if (!key) throw new Error("WEBSITE_API_KEY is not configured on the server.");
   const { property, body } = await buildWebsitePropertyPayload(propertyId);
+  const key = process.env.WEBSITE_API_KEY;
+  if (!key) throw new WebsiteRequestError("WEBSITE_API_KEY is not configured on the server.", true);
   const response = await requestWithRetry(`${WEBSITE_ORIGIN}/api/properties/${encodeURIComponent(propertyId)}`, {
     method: "PUT",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -194,7 +194,7 @@ export async function publishPropertyToWebsite(propertyId: string, userId: strin
 
 export async function unpublishPropertyFromWebsite(propertyId: string, userId: string | null) {
   const key = process.env.WEBSITE_API_KEY;
-  if (!key) throw new Error("WEBSITE_API_KEY is not configured on the server.");
+  if (!key) throw new WebsiteRequestError("WEBSITE_API_KEY is not configured on the server.", true);
   const response = await requestWithRetry(`${WEBSITE_ORIGIN}/api/properties/${encodeURIComponent(propertyId)}`, {
     method: "DELETE", headers: { Authorization: `Bearer ${key}` },
   });
