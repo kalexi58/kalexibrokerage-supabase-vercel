@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
-  const canEdit = allows(session?.access, "properties.edit");
+  const canEdit = allows(session?.access, "website_properties.manage");
   const [draft, setDraft] = useState<Record<string, any>>({});
   const [errorText, setErrorText] = useState("");
 
