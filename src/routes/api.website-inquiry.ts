@@ -67,7 +67,7 @@ export const Route = createFileRoute("/api/website-inquiry")({
         const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
         const ipHash = createHmac("sha256", secret).update(ip).digest("hex");
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: allowed, error: rateLimitError } = await supabaseAdmin.rpc(
+        const { data: allowed, error: rateLimitError } = await (supabaseAdmin as any).rpc(
           "consume_website_webhook_rate_limit",
           { p_ip_hash: ipHash, p_window_seconds: 60, p_max_requests: 20 },
         );
@@ -123,7 +123,7 @@ export const Route = createFileRoute("/api/website-inquiry")({
         }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { error } = await supabaseAdmin.from("website_enquiries").upsert({
+        const { error } = await (supabaseAdmin as any).from("website_enquiries").upsert({
           reference: body.reference,
           name: safeText(body.name, 140) || "Website visitor",
           email: body.email || null,
