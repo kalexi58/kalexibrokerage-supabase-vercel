@@ -10,6 +10,7 @@ const MAX_BODY_BYTES = 16 * 1024;
 
 const formSchema = z.object({
   form: z.enum(["contact", "property-watch"]),
+  reference: z.string().trim().max(80).optional(),
   name: z.string().trim().min(2).max(140),
   email: z.string().trim().email().max(254),
   phone: z.string().trim().max(40).optional().default(""),
@@ -118,9 +119,13 @@ export const Route = createFileRoute("/api/contact")({
         if (rateLimitError) return response(request, { error: "Enquiry service is temporarily unavailable." }, 503);
         if (!allowed) return response(request, { error: "Too many enquiries. Please try again shortly." }, 429);
 
-        const { data: reference, error: referenceError } = await (supabaseAdmin as any)
-          .rpc("create_website_inquiry_reference");
-        if (referenceError || !reference) return response(request, { error: "Could not create an enquiry reference." }, 503);
+        let reference = data.reference;
+        if (!reference || !/^KB-\\d{6}-[A-Fa-f0-9-]{8,36}$/.test(reference)) {
+          const { data: generatedReference, error: referenceError } = await (supabaseAdmin as any)
+            .rpc("create_website_inquiry_reference");
+          if (referenceError || !generatedReference) return response(request, { error: "Could not create an enquiry reference." }, 503);
+          reference = generatedReference;
+        }
 
         const payload = {
           event: "inquiry.created",
