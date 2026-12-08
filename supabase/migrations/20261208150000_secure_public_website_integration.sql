@@ -1,5 +1,32 @@
 -- Secure Kalexi public website integration.
 -- Existing website_enquiries rows are preserved and extended in place.
+CREATE TABLE IF NOT EXISTS public.website_enquiries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  reference text UNIQUE,
+  event text NOT NULL DEFAULT 'inquiry.created',
+  name text NOT NULL,
+  email text,
+  phone text,
+  interest text,
+  message text NOT NULL DEFAULT '',
+  source_page text,
+  form text,
+  inquiry_type text,
+  service text,
+  timezone text,
+  website_created_at text,
+  source text,
+  property_ref text,
+  property_id uuid REFERENCES public.properties(id) ON DELETE SET NULL,
+  details jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL DEFAULT 'new',
+  assigned_to uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  notes text,
+  received_at timestamptz NOT NULL DEFAULT now(),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
 ALTER TABLE public.website_enquiries
   ADD COLUMN IF NOT EXISTS reference text,
   ADD COLUMN IF NOT EXISTS form text,
@@ -16,7 +43,7 @@ ALTER TABLE public.website_enquiries
   ADD COLUMN IF NOT EXISTS received_at timestamptz NOT NULL DEFAULT now();
 
 CREATE UNIQUE INDEX IF NOT EXISTS website_enquiries_reference_uidx
-  ON public.website_enquiries(reference) WHERE reference IS NOT NULL;
+  ON public.website_enquiries(reference);
 CREATE INDEX IF NOT EXISTS website_enquiries_received_at_idx
   ON public.website_enquiries(received_at DESC);
 CREATE INDEX IF NOT EXISTS website_enquiries_service_idx
