@@ -106,6 +106,18 @@ async function recordSync(propertyId: string | null, action: string, status: num
 async function buildWebsitePropertyPayload(propertyId: string) {
   const { data: property, error } = await supabaseAdmin.from("properties").select("*").eq("id", propertyId).maybeSingle();
   if (error || !property) throw new Error("Property record was not found.");
+  if (property.verification_status === "verified" && !property.verified_at) {
+    const { data: historicalReview } = await supabaseAdmin.from("property_reviews")
+      .select("reviewed_by,reviewed_at").eq("property_id", propertyId)
+      .eq("decision", "verified").order("reviewed_at", { ascending: false }).limit(1).maybeSingle();
+    if (historicalReview?.reviewed_at) {
+      property.verified_at = historicalReview.reviewed_at;
+      property.verified_by = historicalReview.reviewed_by;
+      await supabaseAdmin.from("properties").update({
+        verified_at: historicalReview.reviewed_at, verified_by: historicalReview.reviewed_by,
+      }).eq("id", propertyId);
+    }
+  }
   if (property.verification_status !== "verified" || !property.verified_at || property.status !== "available" || property.archived_at) {
     throw new Error("Only verified, available, non-archived properties can be published.");
   }
