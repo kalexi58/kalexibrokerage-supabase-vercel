@@ -23,6 +23,7 @@ import { logAudit, useSession } from "@/hooks/useSession";
 import { allows } from "@/lib/rbac";
 import { formatMoney, formatDateTime, titleCase } from "@/lib/records";
 import { PropertyMediaCarousel, type PropertyMediaItem } from "@/components/PropertyMediaCarousel";
+import { WebsitePropertyPanel } from "@/components/WebsitePropertyPanel";
 
 export const Route = createFileRoute("/_authenticated/properties/$propertyId/")({
   head: () => ({
@@ -648,6 +649,7 @@ function PropertyDetailPage() {
         </div>
 
         <div className="space-y-5">
+          <WebsitePropertyPanel propertyId={propertyId} />
           {asset.status === "pending_verification" && allows(access, "properties.verify") ? (
             <Card className="shadow-[var(--shadow-panel)]">
               <CardContent className="space-y-3 p-5">
