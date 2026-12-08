@@ -1,6 +1,6 @@
 ﻿(function(){
 "use strict";
-const API="/api/website";
+const API="https://kalexisystem-1.vercel.app/api/website";
 const fallback="../website/assets/images/hero-kalexi-brokerage.webp";
 const money=(v,c)=>v==null?"Price on request":new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(v)+" "+(c||"");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
