@@ -24,11 +24,11 @@ The server-side property publisher uses `WEBSITE_API_KEY` for the website API. T
 
 ## Retry behaviour
 
-Network failures are retried with exponential delays (1s, 2s, 4s) before the property is marked failed. HTTP validation/authentication errors are not retried. Every attempt is recorded in `website_property_sync_log`. A later manual Update retries a failed publish.
+Network failures and HTTP 5xx responses are retried with exponential delays (1s, 2s, 4s) before the queue schedules another attempt. HTTP 401/422 validation or authentication failures are recorded and stopped rather than retried indefinitely; 429 responses are retried. Every attempt is recorded in `website_property_sync_log`. A later manual Update or bulk sync retries a failed publish.
 
 ## Database
 
-Apply the migration in `supabase/migrations/20261208150000_secure_public_website_integration.sql` before enabling the website webhook. The migration extends the existing `website_enquiries` table, creates the sync log/state tables, adds publication metadata and creates the dedicated public image bucket.
+Apply both migrations in order: `20261208150000_secure_public_website_integration.sql`, then `20261208153000_website_webhook_rate_limit.sql`. The live Supabase project has both migrations applied. The migrations extend `website_enquiries`, create database-backed webhook rate limiting and a property sync queue/log, add publication metadata and create the dedicated public image bucket.
 
 ## Testing
 
