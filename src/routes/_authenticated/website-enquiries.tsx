@@ -22,8 +22,8 @@ const STATUSES = ["new", "contacted", "in_progress", "closed", "spam"] as const;
 function WebsiteEnquiries() {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
-  const canView = allows(session?.access, "opportunities.view");
-  const canEdit = allows(session?.access, "opportunities.edit");
+  const canView = allows(session?.access, "website_enquiries.view");
+  const canEdit = allows(session?.access, "website_enquiries.edit");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [service, setService] = useState("all");
