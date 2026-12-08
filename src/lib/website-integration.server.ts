@@ -194,6 +194,26 @@ export async function unpublishPropertyFromWebsite(propertyId: string, userId: s
   return { ok: true, action: "unpublished" };
 }
 
+export async function setPropertyImagePublicApproval(propertyId: string, fileId: string, approved: boolean) {
+  const { data: file, error } = await supabaseAdmin.from("property_files")
+    .select("id,property_id,category,mime_type,website_public_path")
+    .eq("id", fileId).eq("property_id", propertyId).maybeSingle();
+  if (error || !file || file.category !== "photo" || !["image/jpeg", "image/png", "image/webp"].includes(file.mime_type)) {
+    throw new Error("Only an existing property photo can be approved for public use.");
+  }
+  if (!approved && file.website_public_path) {
+    const { error: removeError } = await supabaseAdmin.storage
+      .from(PUBLIC_IMAGE_BUCKET).remove([file.website_public_path]);
+    if (removeError) throw new Error("The public copy could not be removed. Approval was not changed.");
+  }
+  const { error: updateError } = await supabaseAdmin.from("property_files").update({
+    public_approved: approved,
+    website_public_path: approved ? file.website_public_path : null,
+  }).eq("id", fileId).eq("property_id", propertyId);
+  if (updateError) throw new Error("Photo approval could not be saved.");
+  return { ok: true, approved };
+}
+
 export async function processWebsiteSyncQueue() {
   const { data: jobs, error } = await supabaseAdmin.from("website_property_sync_queue")
     .select("id,property_id,action,attempts").is("processed_at", null)
