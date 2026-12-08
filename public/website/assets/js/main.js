@@ -76,6 +76,13 @@
       var data = {};
       new FormData(form).forEach(function (v, k) { data[k] = String(v).trim(); });
       data.form = form.getAttribute('data-kform');
+      if (!form.dataset.kalexiReference) {
+        var date = new Date();
+        var datePart = String(date.getFullYear()).slice(-2) + String(date.getMonth() + 1).padStart(2, '0') + String(date.getDate()).padStart(2, '0');
+        var randomPart = (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : String(Math.random()).slice(2) + String(Date.now())).replace(/-/g, '').slice(0, 16).toUpperCase();
+        form.dataset.kalexiReference = 'KB-' + datePart + '-' + randomPart;
+      }
+      data.reference = form.dataset.kalexiReference;
       var fallbackData = Object.assign({}, data);
       data.source_page = location.pathname;
       data.service = data.form === 'property-watch' ? 'property-watch' : (data.interest || 'other');
@@ -103,6 +110,7 @@
         .then(function (res) {
           if (res.ok) {
             form.reset();
+            delete form.dataset.kalexiReference;
             show('ok', '<strong>Thank you, ' + esc(data.name) + '.</strong> Your enquiry has been received.' + (res.j.reference ? ' Reference: <strong>' + esc(res.j.reference) + '</strong>.' : '') + ' We will respond using the contact details you provided.');
           } else { throw new Error('unavailable'); }
         })
