@@ -7,13 +7,12 @@ async function authorisedUser(request: Request) {
   if (!token) return null;
   const { data, error } = await supabaseAdmin.auth.getUser(token);
   if (error || !data.user) return null;
-  const { data: roles, error: roleError } = await supabaseAdmin.from("user_roles")
-    .select("role").eq("user_id", data.user.id);
-  if (roleError) return null;
-  const allowed = (roles ?? []).some((item) =>
-    ["super_admin", "management", "deals_manager"].includes(item.role),
+  const { data: allowed, error: permissionError } = await (supabaseAdmin as any).rpc(
+    "has_permission",
+    { _user_id: data.user.id, _perm: "website_properties.manage" },
   );
-  return allowed ? data.user : null;
+  if (permissionError || allowed !== true) return null;
+  return data.user;
 }
 
 export const Route = createFileRoute("/api/website-properties")({
