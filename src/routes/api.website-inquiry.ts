@@ -65,7 +65,14 @@ export const Route = createFileRoute("/api/website-inquiry")({
         }
 
         const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-        if (limited(ip, Date.now())) return Response.json({ error: "Rate limit exceeded." }, { status: 429 });
+        const ipHash = createHmac("sha256", secret).update(ip).digest("hex");
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: allowed, error: rateLimitError } = await supabaseAdmin.rpc(
+          "consume_website_webhook_rate_limit",
+          { p_ip_hash: ipHash, p_window_seconds: 60, p_max_requests: 20 },
+        );
+        if (rateLimitError) return Response.json({ error: "Webhook rate limiter unavailable." }, { status: 503 });
+        if (!allowed) return Response.json({ error: "Rate limit exceeded." }, { status: 429 });
 
         const declaredLength = Number(request.headers.get("content-length") || 0);
         if (declaredLength > MAX_BODY_BYTES) {
