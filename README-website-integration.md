@@ -6,9 +6,9 @@ Set these as **server-side Vercel Production and Preview environment variables**
 
 - `WEBSITE_API_KEY`: the same API key configured by the public website server.
 - `WEBSITE_WEBHOOK_SECRET`: the same HMAC webhook secret configured by the public website server.
-- `WEBSITE_SYNC_CRON_SECRET`: a long random secret used by Vercel Cron to authenticate the internal queue worker. Set the same value in Vercel; do not share it with the public website.
+- `CRON_SECRET`: a random value of at least 16 characters used by Vercel Schedules to authenticate the internal queue worker. Vercel sends it in the Authorization header; do not share it with the public website.
 
-The application also requires its existing Supabase variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY` (or the existing legacy `SUPABASE_SERVICE_ROLE_KEY`). Do not replace existing Supabase values.
+Vercel Schedules runs the worker every 15 minutes (with its documented jitter window), including on Hobby plans. The worker processes up to 20 queued changes per run and applies retry backoff in the database.\n\nThe application also requires its existing Supabase variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY` (or the existing legacy `SUPABASE_SERVICE_ROLE_KEY`). Do not replace existing Supabase values.
 
 ## Enquiry webhook
 
