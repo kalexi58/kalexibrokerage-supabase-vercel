@@ -95,7 +95,7 @@ async function recordSync(propertyId: string | null, action: string, status: num
   });
 }
 
-export async function testWebsiteConnection(userId: string) {
+export async function testWebsiteConnection(userId: string | null) {
   const key = process.env.WEBSITE_API_KEY;
   if (!key) throw new Error("WEBSITE_API_KEY is not configured on the server.");
   const response = await requestWithRetry(`${WEBSITE_ORIGIN}/api/ping`, {
@@ -109,7 +109,7 @@ export async function testWebsiteConnection(userId: string) {
   return payload;
 }
 
-export async function publishPropertyToWebsite(propertyId: string, userId: string) {
+export async function publishPropertyToWebsite(propertyId: string, userId: string | null) {
   const key = process.env.WEBSITE_API_KEY;
   if (!key) throw new Error("WEBSITE_API_KEY is not configured on the server.");
   const { data: property, error } = await supabaseAdmin.from("properties")
@@ -175,7 +175,7 @@ export async function publishPropertyToWebsite(propertyId: string, userId: strin
   return payload;
 }
 
-export async function unpublishPropertyFromWebsite(propertyId: string, userId: string) {
+export async function unpublishPropertyFromWebsite(propertyId: string, userId: string | null) {
   const key = process.env.WEBSITE_API_KEY;
   if (!key) throw new Error("WEBSITE_API_KEY is not configured on the server.");
   const response = await requestWithRetry(`${WEBSITE_ORIGIN}/api/properties/${encodeURIComponent(propertyId)}`, {
@@ -206,8 +206,8 @@ export async function processWebsiteSyncQueue() {
   const results = [];
   for (const job of jobs ?? []) {
     try {
-      if (job.action === "unpublish") await unpublishPropertyFromWebsite(job.property_id, "00000000-0000-0000-0000-000000000000");
-      else await publishPropertyToWebsite(job.property_id, "00000000-0000-0000-0000-000000000000");
+      if (job.action === "unpublish") await unpublishPropertyFromWebsite(job.property_id, null);
+      else await publishPropertyToWebsite(job.property_id, null);
       await supabaseAdmin.from("website_property_sync_queue")
         .update({ processed_at: new Date().toISOString(), last_error: null }).eq("id", job.id);
       results.push({ id: job.id, ok: true });
@@ -225,7 +225,7 @@ export async function processWebsiteSyncQueue() {
   return { processed: results.length, results };
 }
 
-export async function syncAllVerifiedProperties(userId: string) {
+export async function syncAllVerifiedProperties(userId: string | null) {
   const { data, error } = await supabaseAdmin.from("properties")
     .select("id").eq("verification_status", "verified").eq("status", "available")
     .is("archived_at", null).limit(500);
