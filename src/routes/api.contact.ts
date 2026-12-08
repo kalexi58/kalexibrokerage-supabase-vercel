@@ -151,22 +151,27 @@ export const Route = createFileRoute("/api/contact")({
         const signature = createHmac("sha256", secret).update(timestamp + "." + rawBody, "utf8").digest("hex");
         const endpoint = new URL("/api/website-inquiry", request.url);
 
-        let upstream: Response;
-        try {
-          upstream = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "X-Kalexi-Timestamp": timestamp,
-              "X-Kalexi-Signature": `sha256=${signature}`,
-              "Idempotency-Key": reference,
-            },
-            body: rawBody,
-            signal: AbortSignal.timeout(12_000),
-          });
-        } catch {
-          return response(request, { error: "Enquiry delivery is temporarily unavailable. Please retry." }, 503);
+        let upstream: Response | null = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            upstream = await fetch(endpoint, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-Kalexi-Timestamp": timestamp,
+                "X-Kalexi-Signature": `sha256=${signature}`,
+                "Idempotency-Key": reference,
+              },
+              body: rawBody,
+              signal: AbortSignal.timeout(12_000),
+            });
+            if (upstream.ok || (upstream.status !== 429 && upstream.status < 500)) break;
+          } catch {
+            upstream = null;
+          }
+          if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 500 * (2 ** attempt)));
         }
+        if (!upstream) return response(request, { error: "Enquiry delivery is temporarily unavailable. Please retry." }, 503);
         const result = await upstream.json().catch(() => ({}));
         if (!upstream.ok || result?.ok !== true) {
           return response(request, { error: "Enquiry delivery is temporarily unavailable. Please retry." }, upstream.status >= 400 ? upstream.status : 503);
