@@ -14,7 +14,7 @@ The application also requires its existing Supabase variables: `SUPABASE_URL`, `
 
 ## Enquiry webhook
 
-The website sends `POST /api/website-inquiry` with the raw JSON body and headers `X-Kalexi-Timestamp`, `X-Kalexi-Signature: sha256=<hex>`, and `Idempotency-Key`. The signature is HMAC-SHA256 of `<timestamp>.<raw body>`. Requests older than five minutes, malformed signatures, oversized bodies, and excessive request rates are rejected. Enquiries are deduplicated by the unique `reference` column.
+The static public forms in `public/website/assets/js/main.js` submit to `https://kalexisystem-1.vercel.app/api/contact`. That server-side gateway allows only the public website origins, validates the form, rate-limits it, assigns a stable reference, signs the raw JSON body with `WEBSITE_WEBHOOK_SECRET`, and forwards it to `POST /api/website-inquiry`. The webhook verifies `X-Kalexi-Timestamp`, `X-Kalexi-Signature: sha256=<hex>`, and `Idempotency-Key`. The signature is HMAC-SHA256 of `<timestamp>.<raw body>`. Requests older than five minutes, malformed signatures, oversized bodies, and excessive request rates are rejected. Enquiries are deduplicated by the unique `reference` column. The secret is never present in the browser.
 
 ## Property images
 
@@ -30,7 +30,7 @@ Network failures and HTTP 5xx responses are retried with exponential delays (1s,
 
 ## Database
 
-Apply these migrations in order: `20261208150000_secure_public_website_integration.sql`, `20261208153000_website_webhook_rate_limit.sql`, `20261208154500_website_enquiry_permissions.sql`, and `20261208160000_website_property_permissions.sql`. All four migrations are applied to the live Supabase project. The migrations extend `website_enquiries`, add role-scoped access, create database-backed webhook rate limiting and a property sync queue/log, add publication metadata and create the dedicated public image bucket.
+Apply these migrations in order: `20261208150000_secure_public_website_integration.sql`, `20261208153000_website_webhook_rate_limit.sql`, `20261208154500_website_enquiry_permissions.sql`, `20261208160000_website_property_permissions.sql`, and `20261208161500_website_inquiry_reference.sql`. All five migrations are applied to the live Supabase project. The migrations extend `website_enquiries`, add role-scoped access, create database-backed webhook rate limiting and a property sync queue/log, add publication metadata and create the dedicated public image bucket.
 
 ## Testing
 
