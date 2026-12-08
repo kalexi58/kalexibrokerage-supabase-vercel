@@ -132,7 +132,7 @@ function WebsiteEnquiries() {
         {selected ? <Card><CardContent className="space-y-4 p-5">
           <div><p className="text-xs uppercase tracking-wide text-muted-foreground">{selected.reference || "Legacy enquiry"}</p><h2 className="text-xl font-semibold">{selected.name}</h2><p className="text-sm text-muted-foreground">{selected.inquiry_type || selected.interest || "Website enquiry"} · {selected.form || "Website form"}</p></div>
           <div className="flex flex-wrap gap-2">
-            {selected.phone ? <><a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" href={`tel:${selected.phone}`}><Phone className="h-4 w-4" />Call</a><a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" target="_blank" rel="noreferrer" href={`https://wa.me/${String(selected.phone).replace(/\D/g,"")}`}><MessageCircle className="h-4 w-4" />WhatsApp</a></> : null}
+            {selected.phone ? <><a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" href={`tel:${selected.phone}`}><Phone className="h-4 w-4" />Call</a><a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" target="_blank" rel="noreferrer" href={`https://wa.me/${String(selected.phone).replace(/\D/g,"").replace(/^0/,"256")}`}><MessageCircle className="h-4 w-4" />WhatsApp</a></> : null}
             {selected.email ? <a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" href={`mailto:${selected.email}`}><Mail className="h-4 w-4" />Email</a> : null}
           </div>
           <div className="grid gap-3 sm:grid-cols-2 text-sm">
