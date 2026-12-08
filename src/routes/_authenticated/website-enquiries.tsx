@@ -52,6 +52,28 @@ function WebsiteEnquiries() {
     },
   });
 
+  const integrationAction = useMutation({
+    mutationFn: async (action: "test_connection" | "sync_all") => {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Your session has expired. Sign in again.");
+      const response = await fetch("/api/website-properties", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || `Request failed (${response.status}).`);
+      return { action, payload };
+    },
+    onSuccess: async ({ action, payload }) => {
+      if (action === "test_connection") toast.success("Website API connection authenticated.");
+      else toast.success(`Bulk sync completed: ${payload.total ?? 0} properties processed.`);
+      await queryClient.invalidateQueries({ queryKey: ["website-enquiries"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
   const filtered = useMemo(() => (enquiries.data ?? []).filter((item: any) => {
     const q = search.toLowerCase();
     const match = !q || [item.reference,item.name,item.email,item.phone,item.message,item.property_ref]
@@ -80,6 +102,10 @@ function WebsiteEnquiries() {
 
   return <AppShell>
     <PageHeader title="Website Enquiries" description="Review, assign and follow up enquiries received from kalexibrokerage.com." />
+    {canEdit ? <div className="flex flex-wrap gap-2">
+      <Button variant="outline" disabled={integrationAction.isPending} onClick={()=>integrationAction.mutate("test_connection")}>Test website connection</Button>
+      <Button disabled={integrationAction.isPending} onClick={()=>integrationAction.mutate("sync_all")}>{integrationAction.isPending ? "Working…" : "Sync all verified properties"}</Button>
+    </div> : null}
     <div className="grid gap-5 xl:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.1fr)]">
       <section className="space-y-3">
         <div className="grid gap-2 sm:grid-cols-3">
