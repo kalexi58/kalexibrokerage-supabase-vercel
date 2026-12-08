@@ -106,7 +106,7 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
       return payload;
     },
     onSuccess: async (_, action) => {
-      toast.success(action === "test_connection" ? "Website connection authenticated." : action === "unpublish" ? "Property unpublished." : "Property published to the website.");
+      toast.success(action === "test_connection" ? "Public property feed is connected to the live database." : action === "unpublish" ? "Property unpublished." : "Property published to the website.");
       setErrorText("");
       await queryClient.invalidateQueries({ queryKey: ["website-property-panel", propertyId] });
     },
@@ -125,7 +125,7 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
     <CardContent className="space-y-4 p-5">
       <div className="flex items-start justify-between gap-3">
         <div><h2 className="flex items-center gap-2 font-semibold"><Globe className="h-4 w-4" /> Website publication</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Only the public listing fields below are sent to kalexibrokerage.com.</p></div>
+          <p className="mt-1 text-xs text-muted-foreground">Only approved public listing fields are exposed through the Kalexi public property feed.</p></div>
         <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${published ? "bg-emerald-50 text-emerald-700" : property.data?.website_status === "failed" ? "bg-red-50 text-red-700" : "bg-muted text-muted-foreground"}`}>
           {published ? "Published" : property.data?.website_status === "failed" ? "Failed" : property.data?.website_status === "unpublished" ? "Unpublished" : "Not published"}
         </span>
@@ -162,7 +162,7 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
         {errorText ? <p className="rounded-md border border-destructive/30 p-3 text-xs text-destructive">{errorText}</p> : null}
         {canEdit ? <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={save.isPending} onClick={()=>save.mutate()}>{save.isPending?"Saving…":"Save public details"}</Button>
-          <Button variant="outline" disabled={operation.isPending} onClick={()=>operation.mutate("test_connection")}><RefreshCw className="mr-2 h-4 w-4" />Test connection</Button>
+          <Button variant="outline" disabled={operation.isPending} onClick={()=>operation.mutate("test_connection")}><RefreshCw className="mr-2 h-4 w-4" />Test public feed</Button>
           <Button disabled={!isVerified || !isAvailable || !complete || operation.isPending} onClick={()=>operation.mutate("publish")}>{published?"Update on website":"Publish"}</Button>
           {published ? <Button variant="destructive" disabled={operation.isPending} onClick={()=>operation.mutate("unpublish")}>Unpublish</Button> : null}
         </div> : null}
