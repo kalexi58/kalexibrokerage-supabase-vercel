@@ -30,6 +30,7 @@ export const Route = createFileRoute("/api/website-properties")({
           const {
             publishPropertyToWebsite, syncAllVerifiedProperties,
             testWebsiteConnection, unpublishPropertyFromWebsite,
+            setPropertyImagePublicApproval,
           } = await import("@/lib/website-integration.server");
           if (body.action === "test_connection") {
             const result = await testWebsiteConnection(user.id);
@@ -42,6 +43,13 @@ export const Route = createFileRoute("/api/website-properties")({
           if (body.action === "unpublish" && typeof body.propertyId === "string") {
             const result = await unpublishPropertyFromWebsite(body.propertyId, user.id);
             return Response.json({ ok: true, result });
+          }
+          if (body.action === "set_public_image" &&
+              typeof body.propertyId === "string" &&
+              typeof body.fileId === "string" &&
+              typeof body.approved === "boolean") {
+            const result = await setPropertyImagePublicApproval(body.propertyId, body.fileId, body.approved);
+            return Response.json(result);
           }
           if (body.action === "sync_all") {
             const result = await syncAllVerifiedProperties(user.id);
