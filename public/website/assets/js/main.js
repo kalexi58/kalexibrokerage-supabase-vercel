@@ -76,19 +76,34 @@
       var data = {};
       new FormData(form).forEach(function (v, k) { data[k] = String(v).trim(); });
       data.form = form.getAttribute('data-kform');
+      var fallbackData = Object.assign({}, data);
+      data.source_page = location.pathname;
+      data.service = data.form === 'property-watch' ? 'property-watch' : (data.interest || 'other');
+      if (data.form === 'property-watch') {
+        data.details = {
+          property_location: fallbackData.property_location || '',
+          property_type: fallbackData.property_type || '',
+          monitoring_service: fallbackData.monitoring_service || '',
+          additional_information: fallbackData.details || ''
+        };
+        data.message = '';
+      } else {
+        data.details = {};
+      }
+      data.consent = data.consent === 'yes';
       btn.disabled = true; var label = btn.textContent; btn.textContent = 'Sending…';
 
       var subject = (data.form === 'property-watch' ? 'Property Watch request' : 'Website enquiry') + ' — ' + data.name;
-      var lines = Object.keys(data).filter(function (k) { return ['form', 'website', 'consent'].indexOf(k) < 0 && data[k]; })
-        .map(function (k) { return k.replace(/_/g, ' ') + ': ' + data[k]; });
+      var lines = Object.keys(fallbackData).filter(function (k) { return ['form', 'website', 'consent'].indexOf(k) < 0 && fallbackData[k]; })
+        .map(function (k) { return k.replace(/_/g, ' ') + ': ' + fallbackData[k]; });
       var mailto = 'mailto:info@kalexibrokerage.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(lines.join('\n'));
 
-      fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      fetch('https://kalexisystem-1.vercel.app/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), credentials: 'omit' })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (res) {
           if (res.ok) {
             form.reset();
-            show('ok', '<strong>Thank you, ' + esc(data.name) + '.</strong> Your message has been sent to Kalexi Brokerage. We will respond using the contact details you provided.');
+            show('ok', '<strong>Thank you, ' + esc(data.name) + '.</strong> Your enquiry has been received.' + (res.j.reference ? ' Reference: <strong>' + esc(res.j.reference) + '</strong>.' : '') + ' We will respond using the contact details you provided.');
           } else { throw new Error('unavailable'); }
         })
         .catch(function () {
