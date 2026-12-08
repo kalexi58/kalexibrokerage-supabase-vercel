@@ -1,10 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  publishPropertyToWebsite,
-  syncAllVerifiedProperties,
-  testWebsiteConnection,
-  unpublishPropertyFromWebsite,
-} from "@/lib/website-integration.server";
 
 async function authorisedUser(request: Request) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -33,6 +27,10 @@ export const Route = createFileRoute("/api/website-properties")({
           return Response.json({ error: "Invalid JSON." }, { status: 400 });
         }
         try {
+          const {
+            publishPropertyToWebsite, syncAllVerifiedProperties,
+            testWebsiteConnection, unpublishPropertyFromWebsite,
+          } = await import("@/lib/website-integration.server");
           if (body.action === "test_connection") {
             const result = await testWebsiteConnection(user.id);
             return Response.json({ ok: true, result });
