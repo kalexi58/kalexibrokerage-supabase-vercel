@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS public.website_enquiries (
 
 ALTER TABLE public.website_enquiries
   ADD COLUMN IF NOT EXISTS reference text,
+  ADD COLUMN IF NOT EXISTS event text NOT NULL DEFAULT 'inquiry.created',
   ADD COLUMN IF NOT EXISTS form text,
   ADD COLUMN IF NOT EXISTS inquiry_type text,
   ADD COLUMN IF NOT EXISTS service text,
@@ -44,6 +45,12 @@ ALTER TABLE public.website_enquiries
 
 CREATE UNIQUE INDEX IF NOT EXISTS website_enquiries_reference_uidx
   ON public.website_enquiries(reference);
+DROP POLICY IF EXISTS "Property files staff public approval" ON public.property_files;
+CREATE POLICY "Property files staff public approval"
+  ON public.property_files FOR UPDATE TO authenticated
+  USING (public.has_permission(auth.uid(), 'properties.edit'))
+  WITH CHECK (public.has_permission(auth.uid(), 'properties.edit'));
+
 CREATE INDEX IF NOT EXISTS website_enquiries_received_at_idx
   ON public.website_enquiries(received_at DESC);
 CREATE INDEX IF NOT EXISTS website_enquiries_service_idx
@@ -164,24 +171,104 @@ CREATE TRIGGER properties_stamp_verification
   BEFORE UPDATE OF verification_status ON public.properties
   FOR EACH ROW EXECUTE FUNCTION public.stamp_property_verification();
 
--- Keep website status truthful when the property is no longer publishable.
-CREATE OR REPLACE FUNCTION public.clear_website_publication_on_property_change()
+-- Queue website changes transactionally. The scheduled server worker performs remote writes.
+CREATE TABLE IF NOT EXISTS public.website_property_sync_queue (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  property_id uuid NOT NULL,
+  action text NOT NULL CHECK (action IN ('update','unpublish')),
+  attempts integer NOT NULL DEFAULT 0,
+  next_attempt_at timestamptz NOT NULL DEFAULT now(),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  processed_at timestamptz,
+  last_error text
+);
+CREATE INDEX IF NOT EXISTS website_property_sync_queue_pending_idx
+  ON public.website_property_sync_queue(next_attempt_at, created_at)
+  WHERE processed_at IS NULL;
+ALTER TABLE public.website_property_sync_queue ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.website_property_sync_queue FROM anon, authenticated;
+GRANT ALL ON public.website_property_sync_queue TO service_role;
+
+CREATE OR REPLACE FUNCTION public.enqueue_website_property_sync()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+  should_unpublish boolean := false;
+  should_update boolean := false;
 BEGIN
-  IF NEW.verification_status <> 'verified'
-     OR NEW.status IN ('sold','leased','rejected')
-     OR NEW.archived_at IS NOT NULL THEN
-    NEW.website_status := CASE WHEN OLD.website_status = 'published' THEN 'unpublished' ELSE OLD.website_status END;
-    NEW.website_url := CASE WHEN OLD.website_status = 'published' THEN NULL ELSE OLD.website_url END;
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.website_status = 'published' THEN
+      INSERT INTO public.website_property_sync_queue(property_id, action)
+      VALUES (OLD.id, 'unpublish');
+    END IF;
+    RETURN OLD;
+  END IF;
+
+  should_unpublish := OLD.website_status = 'published' AND (
+    NEW.verification_status <> 'verified'
+    OR NEW.status IN ('sold','leased','rejected')
+    OR NEW.archived_at IS NOT NULL
+  );
+
+  should_update := OLD.website_status = 'published'
+    AND NOT should_unpublish
+    AND (
+      NEW.name IS DISTINCT FROM OLD.name
+      OR NEW.category IS DISTINCT FROM OLD.category
+      OR NEW.description IS DISTINCT FROM OLD.description
+      OR NEW.location IS DISTINCT FROM OLD.location
+      OR NEW.asking_price IS DISTINCT FROM OLD.asking_price
+      OR NEW.currency IS DISTINCT FROM OLD.currency
+      OR NEW.district IS DISTINCT FROM OLD.district
+      OR NEW.website_title IS DISTINCT FROM OLD.website_title
+      OR NEW.website_listing_type IS DISTINCT FROM OLD.website_listing_type
+      OR NEW.website_property_type IS DISTINCT FROM OLD.website_property_type
+      OR NEW.website_area IS DISTINCT FROM OLD.website_area
+      OR NEW.website_description IS DISTINCT FROM OLD.website_description
+      OR NEW.website_features IS DISTINCT FROM OLD.website_features
+      OR NEW.website_price_public IS DISTINCT FROM OLD.website_price_public
+      OR NEW.website_price_note IS DISTINCT FROM OLD.website_price_note
+      OR NEW.website_bedrooms IS DISTINCT FROM OLD.website_bedrooms
+      OR NEW.website_bathrooms IS DISTINCT FROM OLD.website_bathrooms
+      OR NEW.website_size IS DISTINCT FROM OLD.website_size
+    );
+
+  IF should_unpublish THEN
+    INSERT INTO public.website_property_sync_queue(property_id, action)
+    VALUES (OLD.id, 'unpublish');
+  ELSIF should_update THEN
+    INSERT INTO public.website_property_sync_queue(property_id, action)
+    VALUES (NEW.id, 'update');
   END IF;
   RETURN NEW;
 END;
 $$;
-DROP TRIGGER IF EXISTS properties_clear_website_publication ON public.properties;
-CREATE TRIGGER properties_clear_website_publication
-  BEFORE UPDATE OF verification_status, status, archived_at ON public.properties
-  FOR EACH ROW EXECUTE FUNCTION public.clear_website_publication_on_property_change();
+
+DROP TRIGGER IF EXISTS properties_enqueue_website_sync ON public.properties;
+CREATE TRIGGER properties_enqueue_website_sync
+  AFTER UPDATE OF verification_status, status, archived_at, name, category, description,
+    location, asking_price, currency, district, website_title, website_listing_type,
+    website_property_type, website_area, website_description, website_features,
+    website_price_public, website_price_note, website_bedrooms, website_bathrooms,
+    website_size ON public.properties
+  FOR EACH ROW EXECUTE FUNCTION public.enqueue_website_property_sync();
+
+DROP TRIGGER IF EXISTS properties_enqueue_website_delete ON public.properties;
+CREATE TRIGGER properties_enqueue_website_delete
+  AFTER DELETE ON public.properties
+  FOR EACH ROW EXECUTE FUNCTION public.enqueue_website_property_sync();
+
+UPDATE public.properties p
+SET verified_at = r.reviewed_at, verified_by = r.reviewed_by
+FROM (
+  SELECT DISTINCT ON (property_id) property_id, reviewed_at, reviewed_by
+  FROM public.property_reviews
+  WHERE decision = 'verified'
+  ORDER BY property_id, reviewed_at DESC
+) r
+WHERE p.id = r.property_id
+  AND p.verification_status = 'verified'
+  AND p.verified_at IS NULL;
