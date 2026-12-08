@@ -267,12 +267,17 @@ export async function processWebsiteSyncQueue() {
 export async function syncAllVerifiedProperties(userId: string | null) {
   const key = process.env.WEBSITE_API_KEY;
   if (!key) throw new Error("WEBSITE_API_KEY is not configured on the server.");
-  const { data, error } = await (supabaseAdmin as any).from("properties").select("id")
-    .eq("verification_status", "verified").eq("status", "available").is("archived_at", null).limit(500);
-  if (error) throw new Error("Could not load verified properties.");
+  const properties: { id: string }[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await (supabaseAdmin as any).from("properties").select("id")
+      .eq("verification_status", "verified").eq("status", "available")
+      .is("archived_at", null).order("id", { ascending: true }).range(offset, offset + 499);
+    if (error) throw new Error("Could not load verified properties.");
+    properties.push(...(data ?? []));
+    if ((data ?? []).length < 500) break;
+  }
 
   const results: { id: string; ok: boolean; url?: string; error?: string }[] = [];
-  const properties = data ?? [];
   for (let i = 0; i < properties.length; i += 100) {
     const batch = properties.slice(i, i + 100);
     const ready: { id: string; body: WebsitePayload; currentStatus: string }[] = [];
