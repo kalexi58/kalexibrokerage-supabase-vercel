@@ -274,7 +274,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
 BEGIN
   IF NEW.public_approved IS DISTINCT FROM OLD.public_approved
      OR NEW.archived_at IS DISTINCT FROM OLD.archived_at THEN
@@ -285,7 +285,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 DROP TRIGGER IF EXISTS property_files_enqueue_website_photo_sync ON public.property_files;
 CREATE TRIGGER property_files_enqueue_website_photo_sync
