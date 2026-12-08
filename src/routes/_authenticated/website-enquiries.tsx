@@ -139,7 +139,7 @@ function WebsiteEnquiries() {
             <div><Label>Email</Label><p>{selected.email || "Not supplied"}</p></div><div><Label>Phone</Label><p>{selected.phone || "Not supplied"}</p></div>
             <div><Label>Service</Label><p>{selected.service || "Not specified"}</p></div><div><Label>Source</Label><p>{selected.source || "Legacy website"}</p></div>
             <div><Label>Property</Label><p>{selected.properties?.property_ref || selected.property_ref || "Not linked"}</p></div><div><Label>Source page</Label><p className="break-all">{selected.source_page || "Not supplied"}</p></div>
-            <div><Label>Received</Label><p>{new Date(selected.received_at || selected.created_at).toLocaleString()}</p></div><div><Label>Website time zone</Label><p>{selected.timezone || "Not supplied"}</p></div>
+            <div><Label>Received in System</Label><p>{new Date(selected.received_at || selected.created_at).toLocaleString()}</p></div><div><Label>Website submitted at</Label><p>{selected.website_created_at || "Not supplied"}</p></div><div><Label>Website time zone</Label><p>{selected.timezone || "Not supplied"}</p></div><div><Label>Event</Label><p>{selected.event || "inquiry.created"}</p></div>
           </div>
           <div><Label>Message</Label><p className="mt-1 whitespace-pre-wrap rounded-md bg-muted/40 p-3 text-sm">{selected.message}</p></div>
           <div><Label>Additional details</Label><pre className="mt-1 max-h-48 overflow-auto rounded-md bg-muted/40 p-3 text-xs whitespace-pre-wrap">{JSON.stringify(selected.details ?? {}, null, 2)}</pre></div>
