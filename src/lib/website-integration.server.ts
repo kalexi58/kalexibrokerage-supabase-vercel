@@ -44,7 +44,7 @@ function validateProperty(property: PropertyRow) {
 }
 
 async function publicImages(propertyId: string) {
-  const { data: files, error } = await supabaseAdmin.from("property_files")
+  const { data: files, error } = await (supabaseAdmin as any).from("property_files")
     .select("id,storage_path,mime_type,display_name,website_public_path")
     .eq("property_id", propertyId).eq("public_approved", true)
     .is("archived_at", null).eq("category", "photo");
@@ -63,7 +63,7 @@ async function publicImages(propertyId: string) {
       const { error: uploadError } = await supabaseAdmin.storage.from(PUBLIC_IMAGE_BUCKET)
         .upload(publicPath, source, { contentType: file.mime_type, upsert: true, cacheControl: "31536000" });
       if (uploadError) continue;
-      await supabaseAdmin.from("property_files").update({ website_public_path: publicPath }).eq("id", file.id);
+      await (supabaseAdmin as any).from("property_files").update({ website_public_path: publicPath }).eq("id", file.id);
     }
     const { data } = supabaseAdmin.storage.from(PUBLIC_IMAGE_BUCKET).getPublicUrl(publicPath);
     try {
@@ -95,25 +95,25 @@ async function requestWithRetry(url: string, init: RequestInit) {
 async function recordSync(propertyId: string | null, action: string, status: number | null, response: unknown, userId: string | null) {
   let linkedPropertyId = propertyId;
   if (propertyId) {
-    const { data } = await supabaseAdmin.from("properties").select("id").eq("id", propertyId).maybeSingle();
+    const { data } = await (supabaseAdmin as any).from("properties").select("id").eq("id", propertyId).maybeSingle();
     if (!data) linkedPropertyId = null;
   }
-  await supabaseAdmin.from("website_property_sync_log").insert({
+  await (supabaseAdmin as any).from("website_property_sync_log").insert({
     property_id: linkedPropertyId, action, http_status: status, response, user_id: userId,
   });
 }
 
 async function buildWebsitePropertyPayload(propertyId: string) {
-  const { data: property, error } = await supabaseAdmin.from("properties").select("*").eq("id", propertyId).maybeSingle();
+  const { data: property, error } = await (supabaseAdmin as any).from("properties").select("*").eq("id", propertyId).maybeSingle();
   if (error || !property) throw new Error("Property record was not found.");
   if (property.verification_status === "verified" && !property.verified_at) {
-    const { data: historicalReview } = await supabaseAdmin.from("property_reviews")
+    const { data: historicalReview } = await (supabaseAdmin as any).from("property_reviews")
       .select("reviewed_by,reviewed_at").eq("property_id", propertyId)
       .eq("decision", "verified").order("reviewed_at", { ascending: false }).limit(1).maybeSingle();
     if (historicalReview?.reviewed_at) {
       property.verified_at = historicalReview.reviewed_at;
       property.verified_by = historicalReview.reviewed_by;
-      await supabaseAdmin.from("properties").update({
+      await (supabaseAdmin as any).from("properties").update({
         verified_at: historicalReview.reviewed_at, verified_by: historicalReview.reviewed_by,
       }).eq("id", propertyId);
     }
@@ -123,7 +123,7 @@ async function buildWebsitePropertyPayload(propertyId: string) {
   }
   const { errors, title, description, propertyType } = validateProperty(property);
   if (Object.keys(errors).length) {
-    await supabaseAdmin.from("properties").update({
+    await (supabaseAdmin as any).from("properties").update({
       website_status: "failed", website_last_error: JSON.stringify(errors),
     }).eq("id", propertyId);
     throw new Error(`Website listing validation failed: ${Object.values(errors).join(" ")}`);
@@ -178,10 +178,10 @@ export async function publishPropertyToWebsite(propertyId: string, userId: strin
   await recordSync(propertyId, property.website_status === "published" ? "update" : "publish", response.status, payload, userId);
   if (!response.ok || payload?.ok !== true) {
     const message = response.status === 422 ? JSON.stringify(payload?.errors ?? payload) : `Website API returned HTTP ${response.status}.`;
-    await supabaseAdmin.from("properties").update({ website_status: "failed", website_last_error: message }).eq("id", propertyId);
+    await (supabaseAdmin as any).from("properties").update({ website_status: "failed", website_last_error: message }).eq("id", propertyId);
     throw new Error(message);
   }
-  await supabaseAdmin.from("properties").update({
+  await (supabaseAdmin as any).from("properties").update({
     website_status: "published", website_url: typeof payload.url === "string" ? payload.url : null,
     website_synced_at: new Date().toISOString(), website_last_error: null,
   }).eq("id", propertyId);
@@ -197,17 +197,17 @@ export async function unpublishPropertyFromWebsite(propertyId: string, userId: s
   const payload = await response.json().catch(() => ({}));
   await recordSync(propertyId, "unpublish", response.status, payload, userId);
   if (!response.ok && response.status !== 404) {
-    await supabaseAdmin.from("properties").update({ website_status: "failed", website_last_error: `Website API returned HTTP ${response.status}.` }).eq("id", propertyId);
+    await (supabaseAdmin as any).from("properties").update({ website_status: "failed", website_last_error: `Website API returned HTTP ${response.status}.` }).eq("id", propertyId);
     throw new Error(`Website API returned HTTP ${response.status}.`);
   }
-  await supabaseAdmin.from("properties").update({
+  await (supabaseAdmin as any).from("properties").update({
     website_status: "unpublished", website_url: null, website_synced_at: new Date().toISOString(), website_last_error: null,
   }).eq("id", propertyId);
   return { ok: true, action: "unpublished" };
 }
 
 export async function setPropertyImagePublicApproval(propertyId: string, fileId: string, approved: boolean) {
-  const { data: file, error } = await supabaseAdmin.from("property_files")
+  const { data: file, error } = await (supabaseAdmin as any).from("property_files")
     .select("id,property_id,category,mime_type,website_public_path")
     .eq("id", fileId).eq("property_id", propertyId).maybeSingle();
   if (error || !file || file.category !== "photo" || !["image/jpeg", "image/png", "image/webp"].includes(file.mime_type)) {
@@ -218,7 +218,7 @@ export async function setPropertyImagePublicApproval(propertyId: string, fileId:
       .from(PUBLIC_IMAGE_BUCKET).remove([file.website_public_path]);
     if (removeError) throw new Error("The public copy could not be removed. Approval was not changed.");
   }
-  const { error: updateError } = await supabaseAdmin.from("property_files").update({
+  const { error: updateError } = await (supabaseAdmin as any).from("property_files").update({
     public_approved: approved,
     website_public_path: approved ? file.website_public_path : null,
   }).eq("id", fileId).eq("property_id", propertyId);
@@ -227,7 +227,7 @@ export async function setPropertyImagePublicApproval(propertyId: string, fileId:
 }
 
 export async function processWebsiteSyncQueue() {
-  const { data: jobs, error } = await supabaseAdmin.from("website_property_sync_queue")
+  const { data: jobs, error } = await (supabaseAdmin as any).from("website_property_sync_queue")
     .select("id,property_id,action,attempts").is("processed_at", null)
     .lte("next_attempt_at", new Date().toISOString()).order("created_at", { ascending: true }).limit(20);
   if (error) throw new Error("Could not load the website sync queue.");
@@ -236,14 +236,14 @@ export async function processWebsiteSyncQueue() {
     try {
       if (job.action === "unpublish") await unpublishPropertyFromWebsite(job.property_id, null);
       else await publishPropertyToWebsite(job.property_id, null);
-      await supabaseAdmin.from("website_property_sync_queue").update({
+      await (supabaseAdmin as any).from("website_property_sync_queue").update({
         processed_at: new Date().toISOString(), last_error: null,
       }).eq("id", job.id);
       results.push({ id: job.id, ok: true });
     } catch (error) {
       const attempts = Number(job.attempts || 0) + 1;
       const delayMs = Math.min(60 * 60 * 1000, 1000 * (2 ** Math.min(attempts, 12)));
-      await supabaseAdmin.from("website_property_sync_queue").update({
+      await (supabaseAdmin as any).from("website_property_sync_queue").update({
         attempts, next_attempt_at: new Date(Date.now() + delayMs).toISOString(),
         last_error: (error instanceof Error ? error.message : "Sync failed").slice(0, 2000),
       }).eq("id", job.id);
@@ -256,7 +256,7 @@ export async function processWebsiteSyncQueue() {
 export async function syncAllVerifiedProperties(userId: string | null) {
   const key = process.env.WEBSITE_API_KEY;
   if (!key) throw new Error("WEBSITE_API_KEY is not configured on the server.");
-  const { data, error } = await supabaseAdmin.from("properties").select("id")
+  const { data, error } = await (supabaseAdmin as any).from("properties").select("id")
     .eq("verification_status", "verified").eq("status", "available").is("archived_at", null).limit(500);
   if (error) throw new Error("Could not load verified properties.");
 
@@ -287,7 +287,7 @@ export async function syncAllVerifiedProperties(userId: string | null) {
       for (const item of ready) {
         const message = error instanceof Error ? error.message : "Website sync request failed.";
         results.push({ id: item.id, ok: false, error: message });
-        await supabaseAdmin.from("properties").update({ website_status: "failed", website_last_error: message }).eq("id", item.id);
+        await (supabaseAdmin as any).from("properties").update({ website_status: "failed", website_last_error: message }).eq("id", item.id);
       }
       continue;
     }
@@ -299,14 +299,14 @@ export async function syncAllVerifiedProperties(userId: string | null) {
       await recordSync(item.id, "bulk_sync", response.status, itemResult ?? payload, userId);
       if (ok) {
         const url = typeof itemResult.url === "string" ? itemResult.url : null;
-        await supabaseAdmin.from("properties").update({
+        await (supabaseAdmin as any).from("properties").update({
           website_status: "published", website_url: url,
           website_synced_at: new Date().toISOString(), website_last_error: null,
         }).eq("id", item.id);
         results.push({ id: item.id, ok: true, ...(url ? { url } : {}) });
       } else {
         const message = String(itemResult?.error || itemResult?.message || payload?.error || `Website sync returned HTTP ${response.status}.`);
-        await supabaseAdmin.from("properties").update({ website_status: "failed", website_last_error: message }).eq("id", item.id);
+        await (supabaseAdmin as any).from("properties").update({ website_status: "failed", website_last_error: message }).eq("id", item.id);
         results.push({ id: item.id, ok: false, error: message });
       }
     }
