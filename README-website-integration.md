@@ -30,7 +30,7 @@ Network failures and HTTP 5xx responses are retried with exponential delays (1s,
 
 ## Database
 
-Apply both migrations in order: `20261208150000_secure_public_website_integration.sql`, then `20261208153000_website_webhook_rate_limit.sql`. The live Supabase project has both migrations applied. The migrations extend `website_enquiries`, create database-backed webhook rate limiting and a property sync queue/log, add publication metadata and create the dedicated public image bucket.
+Apply these migrations in order: `20261208150000_secure_public_website_integration.sql`, `20261208153000_website_webhook_rate_limit.sql`, `20261208154500_website_enquiry_permissions.sql`, and `20261208160000_website_property_permissions.sql`. All four migrations are applied to the live Supabase project. The migrations extend `website_enquiries`, add role-scoped access, create database-backed webhook rate limiting and a property sync queue/log, add publication metadata and create the dedicated public image bucket.
 
 ## Testing
 
