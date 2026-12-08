@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS public.website_enquiries (
 ALTER TABLE public.website_enquiries
   ADD COLUMN IF NOT EXISTS reference text,
   ADD COLUMN IF NOT EXISTS event text NOT NULL DEFAULT 'inquiry.created',
+  ADD COLUMN IF NOT EXISTS event text NOT NULL DEFAULT 'inquiry.created',
   ADD COLUMN IF NOT EXISTS form text,
   ADD COLUMN IF NOT EXISTS inquiry_type text,
   ADD COLUMN IF NOT EXISTS service text,
@@ -42,6 +43,14 @@ ALTER TABLE public.website_enquiries
   ADD COLUMN IF NOT EXISTS assigned_to uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS notes text,
   ADD COLUMN IF NOT EXISTS received_at timestamptz NOT NULL DEFAULT now();
+
+ALTER TABLE public.website_enquiries ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.website_enquiries TO authenticated;
+GRANT ALL ON public.website_enquiries TO service_role;
+DROP POLICY IF EXISTS "Website enquiry staff view" ON public.website_enquiries;
+CREATE POLICY "Website enquiry staff view"
+  ON public.website_enquiries FOR SELECT TO authenticated
+  USING (public.has_permission(auth.uid(), 'opportunities.view'));
 
 CREATE UNIQUE INDEX IF NOT EXISTS website_enquiries_reference_uidx
   ON public.website_enquiries(reference);
