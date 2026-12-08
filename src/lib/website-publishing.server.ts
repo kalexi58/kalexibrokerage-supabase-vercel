@@ -125,9 +125,14 @@ async function prepareApprovedPublicImages(propertyId: string) {
   }
 }
 
-async function recordSync(propertyId: string, action: "publish" | "update" | "unpublish" | "bulk_sync" | "test_connection", response: unknown, userId: string | null) {
+async function recordSync(propertyId: string | null, action: "publish" | "update" | "unpublish" | "bulk_sync" | "test_connection", response: unknown, userId: string | null) {
+  let linkedPropertyId = propertyId;
+  if (propertyId) {
+    const { data } = await (supabaseAdmin as any).from("properties").select("id").eq("id", propertyId).maybeSingle();
+    if (!data) linkedPropertyId = null;
+  }
   await (supabaseAdmin as any).from("website_property_sync_log").insert({
-    property_id: propertyId,
+    property_id: linkedPropertyId,
     action,
     http_status: 200,
     response,
@@ -138,6 +143,7 @@ async function recordSync(propertyId: string, action: "publish" | "update" | "un
 export async function testWebsiteConnection(userId: string | null) {
   const { error } = await (supabaseAdmin as any).from("properties").select("id").limit(1);
   if (error) throw new Error("The public property feed could not reach the property database.");
+  await recordSync(null, "test_connection", { ok: true, message: "Live property database is reachable." }, userId);
   return { ok: true, authenticated: true, message: "The public property feed is connected to the live Kalexi database." };
 }
 
