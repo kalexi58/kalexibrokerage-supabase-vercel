@@ -85,8 +85,13 @@ async function requestWithRetry(url: string, init: RequestInit) {
 }
 
 async function recordSync(propertyId: string | null, action: string, status: number | null, response: unknown, userId: string | null) {
+  let linkedPropertyId = propertyId;
+  if (propertyId) {
+    const { data } = await supabaseAdmin.from("properties").select("id").eq("id", propertyId).maybeSingle();
+    if (!data) linkedPropertyId = null;
+  }
   await supabaseAdmin.from("website_property_sync_log").insert({
-    property_id: propertyId, action, http_status: status, response, user_id: userId,
+    property_id: linkedPropertyId, action, http_status: status, response, user_id: userId,
   });
 }
 
@@ -189,6 +194,35 @@ export async function unpublishPropertyFromWebsite(propertyId: string, userId: s
     website_synced_at: new Date().toISOString(), website_last_error: null,
   }).eq("id", propertyId);
   return { ok: true, action: "unpublished" };
+}
+
+export async function processWebsiteSyncQueue() {
+  const { data: jobs, error } = await supabaseAdmin.from("website_property_sync_queue")
+    .select("id,property_id,action,attempts")
+    .is("processed_at", null)
+    .lte("next_attempt_at", new Date().toISOString())
+    .order("created_at", { ascending: true }).limit(20);
+  if (error) throw new Error("Could not load the website sync queue.");
+  const results = [];
+  for (const job of jobs ?? []) {
+    try {
+      if (job.action === "unpublish") await unpublishPropertyFromWebsite(job.property_id, "00000000-0000-0000-0000-000000000000");
+      else await publishPropertyToWebsite(job.property_id, "00000000-0000-0000-0000-000000000000");
+      await supabaseAdmin.from("website_property_sync_queue")
+        .update({ processed_at: new Date().toISOString(), last_error: null }).eq("id", job.id);
+      results.push({ id: job.id, ok: true });
+    } catch (error) {
+      const attempts = Number(job.attempts || 0) + 1;
+      const delayMs = Math.min(60 * 60 * 1000, 1000 * (2 ** Math.min(attempts, 12)));
+      await supabaseAdmin.from("website_property_sync_queue").update({
+        attempts,
+        next_attempt_at: new Date(Date.now() + delayMs).toISOString(),
+        last_error: (error instanceof Error ? error.message : "Sync failed").slice(0, 2000),
+      }).eq("id", job.id);
+      results.push({ id: job.id, ok: false });
+    }
+  }
+  return { processed: results.length, results };
 }
 
 export async function syncAllVerifiedProperties(userId: string) {
