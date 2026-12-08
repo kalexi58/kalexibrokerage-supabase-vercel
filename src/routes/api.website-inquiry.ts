@@ -67,10 +67,30 @@ export const Route = createFileRoute("/api/website-inquiry")({
         const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
         if (limited(ip, Date.now())) return Response.json({ error: "Rate limit exceeded." }, { status: 429 });
 
-        const rawBody = await request.text();
-        if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+        const declaredLength = Number(request.headers.get("content-length") || 0);
+        if (declaredLength > MAX_BODY_BYTES) {
           return Response.json({ error: "Request too large." }, { status: 413 });
         }
+        const reader = request.body?.getReader();
+        if (!reader) return Response.json({ error: "Request body required." }, { status: 400 });
+        const chunks: Uint8Array[] = [];
+        let totalBytes = 0;
+        while (true) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          totalBytes += chunk.value.byteLength;
+          if (totalBytes > MAX_BODY_BYTES) {
+            await reader.cancel();
+            return Response.json({ error: "Request too large." }, { status: 413 });
+          }
+          chunks.push(chunk.value);
+        }
+        const rawBytes = new Uint8Array(totalBytes);
+        let offset = 0;
+        for (const chunk of chunks) { rawBytes.set(chunk, offset); offset += chunk.byteLength; }
+        let rawBody: string;
+        try { rawBody = new TextDecoder("utf-8", { fatal: true }).decode(rawBytes); }
+        catch { return Response.json({ error: "Invalid request encoding." }, { status: 400 }); }
         const expected = createHmac("sha256", secret).update(timestamp + "." + rawBody, "utf8").digest();
         const supplied = Buffer.from(signature.slice(7), "hex");
         if (supplied.length !== expected.length || !timingSafeEqual(expected, supplied)) {
