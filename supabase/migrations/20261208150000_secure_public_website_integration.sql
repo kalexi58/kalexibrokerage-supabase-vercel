@@ -269,6 +269,29 @@ CREATE TRIGGER properties_enqueue_website_delete
   AFTER DELETE ON public.properties
   FOR EACH ROW EXECUTE FUNCTION public.enqueue_website_property_sync();
 
+CREATE OR REPLACE FUNCTION public.enqueue_website_photo_sync()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+BEGIN
+  IF NEW.public_approved IS DISTINCT FROM OLD.public_approved
+     OR NEW.archived_at IS DISTINCT FROM OLD.archived_at THEN
+    INSERT INTO public.website_property_sync_queue(property_id, action)
+    SELECT p.id, 'update'
+    FROM public.properties p
+    WHERE p.id = NEW.property_id AND p.website_status = 'published';
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS property_files_enqueue_website_photo_sync ON public.property_files;
+CREATE TRIGGER property_files_enqueue_website_photo_sync
+  AFTER UPDATE OF public_approved, archived_at ON public.property_files
+  FOR EACH ROW EXECUTE FUNCTION public.enqueue_website_photo_sync();
+
 UPDATE public.properties p
 SET verified_at = r.reviewed_at, verified_by = r.reviewed_by
 FROM (
