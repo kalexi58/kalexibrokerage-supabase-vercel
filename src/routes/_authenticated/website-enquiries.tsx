@@ -67,7 +67,7 @@ function WebsiteEnquiries() {
       return { action, payload };
     },
     onSuccess: async ({ action, payload }) => {
-      if (action === "test_connection") toast.success("Website API connection authenticated.");
+      if (action === "test_connection") toast.success("Public property feed is connected to the live database.");
       else toast.success(`Bulk sync completed: ${payload.total ?? 0} properties processed.`);
       await queryClient.invalidateQueries({ queryKey: ["website-enquiries"] });
     },
@@ -103,7 +103,7 @@ function WebsiteEnquiries() {
   return <AppShell>
     <PageHeader title="Website Enquiries" description="Review, assign and follow up enquiries received from kalexibrokerage.com." />
     {canEdit ? <div className="flex flex-wrap gap-2">
-      <Button variant="outline" disabled={integrationAction.isPending} onClick={()=>integrationAction.mutate("test_connection")}>Test website connection</Button>
+      <Button variant="outline" disabled={integrationAction.isPending} onClick={()=>integrationAction.mutate("test_connection")}>Test public property feed</Button>
       <Button disabled={integrationAction.isPending} onClick={()=>integrationAction.mutate("sync_all")}>{integrationAction.isPending ? "Working…" : "Sync all verified properties"}</Button>
     </div> : null}
     <div className="grid gap-5 xl:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.1fr)]">
