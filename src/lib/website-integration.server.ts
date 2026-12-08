@@ -73,7 +73,7 @@ async function publicImages(propertyId: string) {
     try {
       const parsed = new URL(data.publicUrl);
       if (parsed.protocol === "https:" && parsed.hostname === PUBLIC_IMAGE_HOST) {
-        images.push({ url: data.publicUrl, alt: cleanText(file.display_name || "Property photo", 160) });
+        images.push({ url: data.publicUrl, alt: "Property photo" });
       }
     } catch { /* Ignore invalid public URLs. */ }
     if (images.length === 12) break;
