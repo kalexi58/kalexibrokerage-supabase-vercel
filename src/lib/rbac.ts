@@ -57,6 +57,11 @@ export const PERMISSION_GROUPS: { module: string; label: string; actions: string
     label: "Properties & Assets",
     actions: ["view", "create", "edit", "verify", "archive"],
   },
+  {
+    module: "website_properties",
+    label: "Public Website Listings",
+    actions: ["manage"],
+  },
   { module: "land_watch", label: "Kalexi Land Watch", actions: ["view", "create", "edit", "export"] },
   { module: "partnerships", label: "Partnerships", actions: ["view", "create", "edit", "export"] },
   {
@@ -129,6 +134,7 @@ export const ALL_PERMISSIONS: string[] = PERMISSION_GROUPS.flatMap((g) =>
 
 export const ACTION_LABEL: Record<string, string> = {
   view: "View",
+  manage: "Manage",
   create: "Create",
   edit: "Edit",
   close: "Close",
