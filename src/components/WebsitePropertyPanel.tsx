@@ -29,6 +29,16 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
       return data;
     },
   });
+  const verifier = useQuery({
+    queryKey: ["website-property-verifier", property.data?.verified_by],
+    enabled: !!property.data?.verified_by,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("profiles")
+        .select("full_name").eq("id", property.data!.verified_by).maybeSingle();
+      if (error) throw error;
+      return data?.full_name ?? "Staff account";
+    },
+  });
   const photos = useQuery({
     queryKey: ["website-property-photos", propertyId],
     queryFn: async () => {
@@ -47,7 +57,7 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
       const features = String(current.website_features_text ?? (current.website_features ?? []).join("\n"))
         .split("\n").map((item: string) => item.trim()).filter(Boolean).slice(0, 20);
       const patch = {
-        website_title: String(current.website_title ?? current.name ?? "").trim(),
+        website_title: String(current.website_title ?? "").trim(),
         website_listing_type: current.website_listing_type || null,
         website_property_type: current.website_property_type || null,
         website_area: String(current.website_area ?? "").trim() || null,
@@ -94,7 +104,7 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
 
   const isVerified = property.data?.verification_status === "verified" && !!property.data?.verified_at;
   const isAvailable = property.data?.status === "available";
-  const complete = String(current.website_title || current.name || "").trim().length >= 5 &&
+  const complete = String(current.website_title || "").trim().length >= 5 &&
     ["sale", "rent"].includes(current.website_listing_type) &&
     String(current.website_description || "").trim().length > 0 &&
     String(current.website_description || "").length <= 4000;
@@ -113,11 +123,11 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
       {property.data ? <>
         <div className="rounded-md border p-3 text-xs">
           <p className="flex items-center gap-1 font-medium"><ShieldCheck className="h-3.5 w-3.5" /> Verification gate</p>
-          <p className="mt-1 text-muted-foreground">{isVerified ? `Verified ${new Date(property.data.verified_at).toLocaleString()}` : "This property must be verified before publishing."}</p>
+          <p className="mt-1 text-muted-foreground">{isVerified ? `Verified by ${verifier.data || "staff"} · ${new Date(property.data.verified_at).toLocaleString()}` : "This property must be verified before publishing."}</p>
           <p className="mt-1 text-muted-foreground">Current property status: {property.data.status}</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1 sm:col-span-2"><Label>Public listing title</Label><Input disabled={!canEdit} value={current.website_title ?? current.name ?? ""} onChange={e=>set("website_title",e.target.value)} maxLength={140} /></div>
+          <div className="space-y-1 sm:col-span-2"><Label>Public listing title</Label><Input disabled={!canEdit} value={current.website_title ?? ""} onChange={e=>set("website_title",e.target.value)} maxLength={140} /></div>
           <div className="space-y-1"><Label>Listing type</Label><Select disabled={!canEdit} value={current.website_listing_type || ""} onValueChange={v=>set("website_listing_type",v)}><SelectTrigger><SelectValue placeholder="Select sale or rent" /></SelectTrigger><SelectContent><SelectItem value="sale">For sale</SelectItem><SelectItem value="rent">For rent</SelectItem></SelectContent></Select></div>
           <div className="space-y-1"><Label>Property type</Label><Select disabled={!canEdit} value={current.website_property_type || ""} onValueChange={v=>set("website_property_type",v)}><SelectTrigger><SelectValue placeholder="Use category mapping" /></SelectTrigger><SelectContent>{["House","Villa","Apartment","Land","Commercial","Industrial","Other"].map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select></div>
           <div className="space-y-1"><Label>Area (not exact address)</Label><Input disabled={!canEdit} value={current.website_area ?? ""} onChange={e=>set("website_area",e.target.value)} maxLength={120} /></div>
