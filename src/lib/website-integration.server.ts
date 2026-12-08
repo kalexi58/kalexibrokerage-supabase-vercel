@@ -170,7 +170,14 @@ export async function testWebsiteConnection(userId: string | null) {
 }
 
 export async function publishPropertyToWebsite(propertyId: string, userId: string | null) {
-  const { property, body } = await buildWebsitePropertyPayload(propertyId);
+  let built: Awaited<ReturnType<typeof buildWebsitePropertyPayload>>;
+  try {
+    built = await buildWebsitePropertyPayload(propertyId);
+  } catch (error) {
+    await recordSync(propertyId, "publish", null, { error: error instanceof Error ? error.message : "Validation failed" }, userId);
+    throw error;
+  }
+  const { property, body } = built;
   const key = process.env.WEBSITE_API_KEY;
   if (!key) throw new WebsiteRequestError("WEBSITE_API_KEY is not configured on the server.", true);
   const response = await requestWithRetry(`${WEBSITE_ORIGIN}/api/properties/${encodeURIComponent(propertyId)}`, {
@@ -286,7 +293,9 @@ export async function syncAllVerifiedProperties(userId: string | null) {
         const built = await buildWebsitePropertyPayload(item.id);
         ready.push({ id: item.id, body: { ...built.body, id: item.id }, currentStatus: built.property.website_status });
       } catch (error) {
-        results.push({ id: item.id, ok: false, error: error instanceof Error ? error.message : "Validation failed" });
+        const message = error instanceof Error ? error.message : "Validation failed";
+        await recordSync(item.id, "bulk_sync", null, { error: message }, userId);
+        results.push({ id: item.id, ok: false, error: message });
       }
     }
     if (!ready.length) continue;
@@ -303,6 +312,7 @@ export async function syncAllVerifiedProperties(userId: string | null) {
       for (const item of ready) {
         const message = error instanceof Error ? error.message : "Website sync request failed.";
         results.push({ id: item.id, ok: false, error: message });
+        await recordSync(item.id, "bulk_sync", null, { error: message }, userId);
         await (supabaseAdmin as any).from("properties").update({ website_status: "failed", website_last_error: message }).eq("id", item.id);
       }
       continue;
