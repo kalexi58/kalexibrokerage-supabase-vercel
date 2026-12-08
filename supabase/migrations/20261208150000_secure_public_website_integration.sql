@@ -30,7 +30,6 @@ CREATE TABLE IF NOT EXISTS public.website_enquiries (
 ALTER TABLE public.website_enquiries
   ADD COLUMN IF NOT EXISTS reference text,
   ADD COLUMN IF NOT EXISTS event text NOT NULL DEFAULT 'inquiry.created',
-  ADD COLUMN IF NOT EXISTS event text NOT NULL DEFAULT 'inquiry.created',
   ADD COLUMN IF NOT EXISTS form text,
   ADD COLUMN IF NOT EXISTS inquiry_type text,
   ADD COLUMN IF NOT EXISTS service text,
