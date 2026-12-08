@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   publishPropertyToWebsite,
   syncAllVerifiedProperties,
@@ -8,6 +7,7 @@ import {
 } from "@/lib/website-integration.server";
 
 async function authorisedUser(request: Request) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const authorization = request.headers.get("authorization") ?? "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!token) return null;
