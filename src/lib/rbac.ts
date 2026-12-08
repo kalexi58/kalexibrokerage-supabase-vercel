@@ -70,6 +70,11 @@ export const PERMISSION_GROUPS: { module: string; label: string; actions: string
     actions: ["view", "create", "edit", "archive", "export"],
   },
   {
+    module: "website_enquiries",
+    label: "Website Enquiries",
+    actions: ["view", "edit"],
+  },
+  {
     module: "deals",
     label: "Deals",
     actions: ["view", "create", "edit", "close", "archive", "export"],
@@ -224,7 +229,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Properties",
     items: [
       { to: "/properties", label: "Property Register", permission: "properties.view" },
-      { to: "/website-enquiries", label: "Website Enquiries", permission: "opportunities.view" },
+      { to: "/website-enquiries", label: "Website Enquiries", permission: "website_enquiries.view" },
       { to: "/properties/new", label: "Register Property", permission: "properties.create" },
       { to: "/land-watch", label: "Kalexi Land Watch", permission: "land_watch.view" },
       { to: "/partnerships", label: "Partners & Partnerships", permission: "partnerships.view" },
