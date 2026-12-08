@@ -30,13 +30,24 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
     },
   });
   const verifier = useQuery({
-    queryKey: ["website-property-verifier", property.data?.verified_by],
-    enabled: !!property.data?.verified_by,
+    queryKey: ["website-property-verifier", propertyId, property.data?.verified_by],
+    enabled: property.data?.verification_status === "verified",
     queryFn: async () => {
+      let reviewerId = property.data?.verified_by ?? null;
+      let reviewedAt = property.data?.verified_at ?? null;
+      if (!reviewerId || !reviewedAt) {
+        const { data: review, error } = await supabase.from("property_reviews")
+          .select("reviewed_by,reviewed_at").eq("property_id", propertyId)
+          .eq("decision", "verified").order("reviewed_at", { ascending: false }).limit(1).maybeSingle();
+        if (error) throw error;
+        reviewerId = reviewerId ?? review?.reviewed_by ?? null;
+        reviewedAt = reviewedAt ?? review?.reviewed_at ?? null;
+      }
+      if (!reviewerId) return { name: "Staff account", at: reviewedAt };
       const { data, error } = await supabase.from("profiles")
-        .select("full_name").eq("id", property.data!.verified_by).maybeSingle();
+        .select("full_name").eq("id", reviewerId).maybeSingle();
       if (error) throw error;
-      return data?.full_name ?? "Staff account";
+      return { name: data?.full_name ?? "Staff account", at: reviewedAt };
     },
   });
   const photos = useQuery({
@@ -123,7 +134,7 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
       {property.data ? <>
         <div className="rounded-md border p-3 text-xs">
           <p className="flex items-center gap-1 font-medium"><ShieldCheck className="h-3.5 w-3.5" /> Verification gate</p>
-          <p className="mt-1 text-muted-foreground">{isVerified ? `Verified by ${verifier.data || "staff"} · ${new Date(property.data.verified_at).toLocaleString()}` : "This property must be verified before publishing."}</p>
+          <p className="mt-1 text-muted-foreground">{isVerified ? `Verified by ${verifier.data?.name || "staff"} · ${verifier.data?.at ? new Date(verifier.data.at).toLocaleString() : "time unavailable"}` : "This property must be verified before publishing."}</p>
           <p className="mt-1 text-muted-foreground">Current property status: {property.data.status}</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
