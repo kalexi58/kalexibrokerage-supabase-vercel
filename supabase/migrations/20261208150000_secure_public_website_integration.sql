@@ -292,14 +292,35 @@ CREATE TRIGGER property_files_enqueue_website_photo_sync
   AFTER UPDATE OF public_approved, archived_at ON public.property_files
   FOR EACH ROW EXECUTE FUNCTION public.enqueue_website_photo_sync();
 
-UPDATE public.properties p
-SET verified_at = r.reviewed_at, verified_by = r.reviewed_by
-FROM (
-  SELECT DISTINCT ON (property_id) property_id, reviewed_at, reviewed_by
-  FROM public.property_reviews
-  WHERE decision = 'verified'
-  ORDER BY property_id, reviewed_at DESC
-) r
-WHERE p.id = r.property_id
-  AND p.verification_status = 'verified'
-  AND p.verified_at IS NULL;
+CREATE OR REPLACE FUNCTION public.guard_property_update()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $
+BEGIN
+  -- Trusted server-side operations use the service role; browser users still
+  -- pass the existing properties.verify / properties.edit checks below.
+  IF auth.role() = 'service_role' THEN
+    RETURN NEW;
+  END IF;
+  IF NEW.verification_status IS DISTINCT FROM OLD.verification_status THEN
+    IF NOT public.has_permission(auth.uid(), 'properties.verify')
+       OR OLD.status <> 'pending_verification'
+       OR NEW.status NOT IN ('available', 'rejected') THEN
+      RAISE EXCEPTION 'Property verification status can only be changed by an authorized reviewer from pending verification.';
+    END IF;
+  ELSIF NEW.status IS DISTINCT FROM OLD.status THEN
+    IF NOT public.has_permission(auth.uid(), 'properties.edit')
+       OR NOT (
+         (OLD.status = 'available' AND NEW.status = 'under_offer')
+         OR (OLD.status = 'under_offer' AND NEW.status IN ('available', 'sold', 'leased'))
+       ) THEN
+      RAISE EXCEPTION 'Property status transition is not allowed.';
+    END IF;
+  ELSIF NOT public.has_permission(auth.uid(), 'properties.edit') THEN
+    RAISE EXCEPTION 'Property edit permission is required.';
+  END IF;
+  RETURN NEW;
+END;
+$;
+
