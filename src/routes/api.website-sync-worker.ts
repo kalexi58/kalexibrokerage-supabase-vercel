@@ -4,8 +4,8 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/website-sync-worker")({
   server: {
     handlers: {
-      GET: async ({ request }) => {
-        const secret = process.env.WEBSITE_SYNC_CRON_SECRET;
+      POST: async ({ request }) => {
+        const secret = process.env.CRON_SECRET;
         const auth = request.headers.get("authorization") ?? "";
         const supplied = auth.startsWith("Bearer ") ? Buffer.from(auth.slice(7)) : Buffer.alloc(0);
         const expected = Buffer.from(secret ?? "");
