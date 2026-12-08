@@ -113,7 +113,7 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
     onError: (error: Error) => { setErrorText(error.message); toast.error(error.message); },
   });
 
-  const isVerified = property.data?.verification_status === "verified" && !!property.data?.verified_at;
+  const isVerified = property.data?.verification_status === "verified" && !!(property.data?.verified_at || verifier.data?.at);
   const isAvailable = property.data?.status === "available";
   const complete = String(current.website_title || "").trim().length >= 5 &&
     ["sale", "rent"].includes(current.website_listing_type) &&
