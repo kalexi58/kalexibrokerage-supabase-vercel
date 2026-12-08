@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api/website-sync-worker")({
           return Response.json({ error: "Unauthorized." }, { status: 401 });
         }
         try {
-          const { processWebsiteSyncQueue } = await import("@/lib/website-integration.server");
+          const { processWebsiteSyncQueue } = await import("@/lib/website-publishing.server");
           const result = await processWebsiteSyncQueue();
           return Response.json({ ok: true, ...result });
         } catch {
