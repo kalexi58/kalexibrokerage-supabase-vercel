@@ -1,7 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const PUBLIC_IMAGE_BUCKET = "kalexi-property-public";
-const PUBLIC_IMAGE_HOST = "dtgtwayfdnwtphwgcymb.supabase.co";
 
 type PropertyRow = Record<string, any>;
 
