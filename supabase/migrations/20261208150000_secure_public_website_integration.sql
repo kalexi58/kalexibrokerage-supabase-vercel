@@ -296,7 +296,7 @@ CREATE OR REPLACE FUNCTION public.guard_property_update()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public
-AS $
+AS $$
 BEGIN
   -- Trusted server-side operations use the service role; browser users still
   -- pass the existing properties.verify / properties.edit checks below.
@@ -322,5 +322,5 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
