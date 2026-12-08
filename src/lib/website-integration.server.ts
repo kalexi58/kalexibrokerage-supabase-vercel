@@ -7,6 +7,10 @@ const PUBLIC_IMAGE_HOST = "dtgtwayfdnwtphwgcymb.supabase.co";
 type PropertyRow = Record<string, any>;
 type WebsitePayload = Record<string, unknown>;
 
+class WebsiteRequestError extends Error {
+  constructor(message: string, readonly retryable: boolean) { super(message); }
+}
+
 function cleanText(value: unknown, max: number) {
   return String(value ?? "")
     .replace(/<[^>]*>/g, " ")
@@ -89,7 +93,7 @@ async function requestWithRetry(url: string, init: RequestInit) {
     }
     if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 1000 * (2 ** attempt)));
   }
-  throw lastError instanceof Error ? lastError : new Error("Website request failed.");
+  throw new WebsiteRequestError(lastError instanceof Error ? lastError.message : "Website request failed.", true);
 }
 
 async function recordSync(propertyId: string | null, action: string, status: number | null, response: unknown, userId: string | null) {
@@ -153,7 +157,7 @@ async function buildWebsitePropertyPayload(propertyId: string) {
 
 export async function testWebsiteConnection(userId: string | null) {
   const key = process.env.WEBSITE_API_KEY;
-  if (!key) throw new Error("WEBSITE_API_KEY is not configured on the server.");
+  if (!key) throw new WebsiteRequestError("WEBSITE_API_KEY is not configured on the server.", true);
   const response = await requestWithRetry(`${WEBSITE_ORIGIN}/api/ping`, {
     method: "GET", headers: { Authorization: `Bearer ${key}` },
   });
@@ -179,7 +183,7 @@ export async function publishPropertyToWebsite(propertyId: string, userId: strin
   if (!response.ok || payload?.ok !== true) {
     const message = response.status === 422 ? JSON.stringify(payload?.errors ?? payload) : `Website API returned HTTP ${response.status}.`;
     await (supabaseAdmin as any).from("properties").update({ website_status: "failed", website_last_error: message }).eq("id", propertyId);
-    throw new Error(message);
+    throw new WebsiteRequestError(message, response.status === 429);
   }
   await (supabaseAdmin as any).from("properties").update({
     website_status: "published", website_url: typeof payload.url === "string" ? payload.url : null,
@@ -198,7 +202,7 @@ export async function unpublishPropertyFromWebsite(propertyId: string, userId: s
   await recordSync(propertyId, "unpublish", response.status, payload, userId);
   if (!response.ok && response.status !== 404) {
     await (supabaseAdmin as any).from("properties").update({ website_status: "failed", website_last_error: `Website API returned HTTP ${response.status}.` }).eq("id", propertyId);
-    throw new Error(`Website API returned HTTP ${response.status}.`);
+    throw new WebsiteRequestError(`Website API returned HTTP ${response.status}.`, response.status === 429);
   }
   await (supabaseAdmin as any).from("properties").update({
     website_status: "unpublished", website_url: null, website_synced_at: new Date().toISOString(), website_last_error: null,
@@ -241,13 +245,20 @@ export async function processWebsiteSyncQueue() {
       }).eq("id", job.id);
       results.push({ id: job.id, ok: true });
     } catch (error) {
+      const message = (error instanceof Error ? error.message : "Sync failed").slice(0, 2000);
+      if (!(error instanceof WebsiteRequestError) || !error.retryable) {
+        await (supabaseAdmin as any).from("website_property_sync_queue").update({
+          processed_at: new Date().toISOString(), last_error: message,
+        }).eq("id", job.id);
+        results.push({ id: job.id, ok: false, retry: false });
+        continue;
+      }
       const attempts = Number(job.attempts || 0) + 1;
       const delayMs = Math.min(60 * 60 * 1000, 1000 * (2 ** Math.min(attempts, 12)));
       await (supabaseAdmin as any).from("website_property_sync_queue").update({
-        attempts, next_attempt_at: new Date(Date.now() + delayMs).toISOString(),
-        last_error: (error instanceof Error ? error.message : "Sync failed").slice(0, 2000),
+        attempts, next_attempt_at: new Date(Date.now() + delayMs).toISOString(), last_error: message,
       }).eq("id", job.id);
-      results.push({ id: job.id, ok: false });
+      results.push({ id: job.id, ok: false, retry: true });
     }
   }
   return { processed: results.length, results };
