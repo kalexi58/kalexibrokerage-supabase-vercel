@@ -1,8 +1,11 @@
 {
-  "crons": [
-    {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "kalexi-website-property-sync": {
+      "schedule": "*/15 * * * *",
       "path": "/api/website-sync-worker",
-      "schedule": "*/5 * * * *"
+      "requestMethod": "POST",
+      "timezone": "Africa/Kampala"
     }
-  ]
+  }
 }
