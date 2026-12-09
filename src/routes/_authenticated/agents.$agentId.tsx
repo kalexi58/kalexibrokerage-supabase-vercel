@@ -117,7 +117,7 @@ function AgentCard() {
 
     try {
       await createAgentLogin({ data: { agentId: a!.id, email, password: pw } });
-      toast.success(`Sign-in ready. Share: ${email} / ${pw}`);
+      toast.success(a.user_id ? "Agent password reset and sign-in details updated." : "Agent sign-in created. Share the credentials through a secure channel.");
       setPw("");
       qc.invalidateQueries({ queryKey: ["agent", agentId] });
     } catch (error) {
@@ -199,11 +199,11 @@ function AgentCard() {
 
           <div className="grid gap-2 sm:grid-cols-2">
             <Input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            <Input type="text" placeholder="Password (min 8 characters)" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <Input type="password" autoComplete="new-password" placeholder="New password (min 8 characters)" value={pw} onChange={(e) => setPw(e.target.value)} />
           </div>
 
           <Button className="mt-3" onClick={issueLogin}>
-            {a.user_id ? "Update sign-in" : "Create sign-in"}
+            {a.user_id ? "Reset password & update sign-in" : "Create sign-in"}
           </Button>
         </div>
       ) : null}
