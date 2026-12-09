@@ -691,7 +691,7 @@ export const setAgentStatus = createServerFn({ method: "POST" })
     if (lookupError || !agent) throw new Error("Agent not found.");
     const { error } = await db.from("agents").update({ status: data.status }).eq("id", data.id);
     if (error) throw new Error(`Could not update agent status: ${error.message}`);
-    if (agent.user_id && data.status === "revoked") {
+    if (agent.user_id && (data.status === "revoked" || data.status === "suspended")) {
       const { error: banError } = await db.auth.admin.updateUserById(agent.user_id, { ban_duration: "876000h" });
       if (banError) throw new Error(`Agent status changed, but sign-in could not be revoked: ${banError.message}`);
       const { error: profileError } = await db.from("profiles").update({ status: "disabled" }).eq("id", agent.user_id);
@@ -809,10 +809,11 @@ export const createAgentLogin = createServerFn({ method: "POST" })
     const db = await admin();
     const { data: ag } = await db
       .from("agents")
-      .select("id, full_name, user_id, phone, application_id")
+      .select("id, full_name, user_id, phone, application_id, status")
       .eq("id", data.agentId)
       .single();
     if (!ag) throw new Error("Agent not found.");
+    if (ag.status !== "active") throw new Error("Reactivate this agent before creating or changing their sign-in.");
     let uid = ag.user_id;
     if (uid) {
       const { error } = await db.auth.admin.updateUserById(uid, {
@@ -1819,14 +1820,15 @@ export const resetAgentPassword = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertPerm(context.supabase, context.userId, "agents.manage");
     const db = await admin();
-    const { data: agent, error } = await db.from("agents").select("id, user_id")
+    const { data: agent, error } = await db.from("agents").select("id, user_id, status")
       .eq("id", data.agentId).maybeSingle();
     if (error || !agent?.user_id) throw new Error("This agent does not have an active login account.");
+    if (agent.status !== "active") throw new Error("Reactivate this agent before resetting their password.");
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
     const bytes = crypto.getRandomValues(new Uint32Array(20));
     const temporaryPassword = Array.from(bytes, b => alphabet[b % alphabet.length]).join("") + "!7";
     const { error: passwordError } = await db.auth.admin.updateUserById(agent.user_id, {
-      password: temporaryPassword, ban_duration: "none",
+      password: temporaryPassword,
     });
     if (passwordError) throw new Error(passwordError.message);
     const { error: profileError } = await db.from("profiles").update({ status: "active", must_change_password: true }).eq("id", agent.user_id);
