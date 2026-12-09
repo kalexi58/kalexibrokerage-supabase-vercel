@@ -694,13 +694,15 @@ export const setAgentStatus = createServerFn({ method: "POST" })
     if (agent.user_id && data.status === "revoked") {
       const { error: banError } = await db.auth.admin.updateUserById(agent.user_id, { ban_duration: "876000h" });
       if (banError) throw new Error(`Agent status changed, but sign-in could not be revoked: ${banError.message}`);
-      await db.from("profiles").update({ status: "disabled" }).eq("id", agent.user_id);
+      const { error: profileError } = await db.from("profiles").update({ status: "disabled" }).eq("id", agent.user_id);
+      if (profileError) throw new Error(`Agent status changed, but the profile could not be disabled: ${profileError.message}`);
       const { error: signOutError } = await db.auth.admin.signOut(agent.user_id);
       if (signOutError) throw new Error("Agent access was revoked, but existing sessions could not be terminated.");
     } else if (agent.user_id && data.status === "active") {
       const { error: unbanError } = await db.auth.admin.updateUserById(agent.user_id, { ban_duration: "none" });
       if (unbanError) throw new Error(`Agent status changed, but sign-in could not be re-enabled: ${unbanError.message}`);
-      await db.from("profiles").update({ status: "active" }).eq("id", agent.user_id);
+      const { error: profileError } = await db.from("profiles").update({ status: "active" }).eq("id", agent.user_id);
+      if (profileError) throw new Error(`Agent status changed, but the profile could not be reactivated: ${profileError.message}`);
     }
     await audit(context.userId, (context.claims?.email as string) ?? null, `agent.${data.status}`, data.id);
     return { ok: true };
@@ -1792,15 +1794,17 @@ export const updateAgentManagementRecord = createServerFn({ method: "POST" })
     if (error) throw new Error(`Could not save agent details: ${error.message}`);
 
     if (agent.user_id) {
-      await db.from("profiles").update({
+      const { error: profileError } = await db.from("profiles").update({
         full_name: data.full_name, email: data.email.toLowerCase(), phone: data.phone,
         job_title: data.designation || "Digital Agent", department: "Digital Agent Programme",
       }).eq("id", agent.user_id);
+      if (profileError) throw new Error(`Agent details were saved, but the login profile could not be synchronized: ${profileError.message}`);
     }
     if (agent.application_id) {
-      await db.from("agent_applications").update({
+      const { error: applicationError } = await db.from("agent_applications").update({
         full_name: data.full_name, email: data.email.toLowerCase(), phone: data.phone,
       }).eq("id", agent.application_id);
+      if (applicationError) throw new Error(`Agent details were saved, but the application could not be synchronized: ${applicationError.message}`);
     }
     await audit(context.userId, (context.claims?.email as string) ?? null,
       "agent.account_details_updated", data.agentId,
@@ -1825,8 +1829,10 @@ export const resetAgentPassword = createServerFn({ method: "POST" })
       password: temporaryPassword, ban_duration: "none",
     });
     if (passwordError) throw new Error(passwordError.message);
-    await db.from("profiles").update({ status: "active", must_change_password: true }).eq("id", agent.user_id);
-    await db.auth.admin.signOut(agent.user_id);
+    const { error: profileError } = await db.from("profiles").update({ status: "active", must_change_password: true }).eq("id", agent.user_id);
+    if (profileError) throw new Error(`Password was reset, but the profile could not be updated: ${profileError.message}`);
+    const { error: signOutError } = await db.auth.admin.signOut(agent.user_id);
+    if (signOutError) throw new Error("Password was reset, but existing sessions could not be terminated.");
     await audit(context.userId, (context.claims?.email as string) ?? null,
       "agent.password_reset_by_management", data.agentId);
     return { temporaryPassword };
@@ -1903,7 +1909,8 @@ export const deleteAgentAccount = createServerFn({ method: "POST" })
     if (agent.user_id) {
       const { error: banError } = await db.auth.admin.updateUserById(agent.user_id, { ban_duration: "876000h" });
       if (banError) throw new Error(banError.message);
-      await db.from("profiles").update({ status: "disabled" }).eq("id", agent.user_id);
+      const { error: profileError } = await db.from("profiles").update({ status: "disabled" }).eq("id", agent.user_id);
+      if (profileError) throw new Error(`Agent sign-in was revoked, but the profile could not be disabled: ${profileError.message}`);
       const { error: signOutError } = await db.auth.admin.signOut(agent.user_id);
       if (signOutError) throw new Error("Agent is revoked, but existing sessions could not be terminated.");
     }
