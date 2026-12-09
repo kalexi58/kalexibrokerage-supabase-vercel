@@ -52,6 +52,9 @@ function AccountPage() {
   const queryClient = useQueryClient();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [identityDraft, setIdentityDraft] = useState({ fullName: "", email: "", phone: "" });
+  const [savingIdentity, setSavingIdentity] = useState(false);
+  const [emailChangePending, setEmailChangePending] = useState(false);
   const [preferences, setPreferences] = useState<InterfacePreferences>(
     DEFAULT_INTERFACE_PREFERENCES,
   );
@@ -112,6 +115,41 @@ function AccountPage() {
   });
 
   const p = session?.profile;
+
+  useEffect(() => {
+    if (p) setIdentityDraft({ fullName: p.full_name ?? "", email: p.email ?? "", phone: p.phone ?? "" });
+  }, [p?.full_name, p?.email, p?.phone]);
+
+  async function saveIdentity() {
+    if (!session || !p) return;
+    if (identityDraft.fullName.trim().length < 2 || !identityDraft.email.trim() || !identityDraft.phone.trim()) {
+      toast.error("Enter your name, email and phone number.");
+      return;
+    }
+    setSavingIdentity(true);
+    try {
+      const { error: profileError } = await supabase.from("profiles").update({
+        full_name: identityDraft.fullName.trim(), phone: identityDraft.phone.trim(),
+      }).eq("id", session.userId);
+      if (profileError) throw profileError;
+      if (identityDraft.email.trim().toLowerCase() !== (p.email ?? "").toLowerCase()) {
+        const { error: emailError } = await supabase.auth.updateUser(
+          { email: identityDraft.email.trim().toLowerCase() },
+          { emailRedirectTo: new URL("/account", window.location.origin).toString() },
+        );
+        if (emailError) throw emailError;
+        setEmailChangePending(true);
+        toast.success("Profile saved. Confirm the email-change links before the new email becomes your sign-in address.");
+      } else {
+        toast.success("Your account details were updated.");
+      }
+      refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Account details could not be saved.");
+    } finally {
+      setSavingIdentity(false);
+    }
+  }
 
   return (
     <AppShell>
@@ -214,6 +252,13 @@ function AccountPage() {
                 />
               </div>
             ) : null}
+            <div className="mb-5 grid gap-3">
+              <div className="space-y-1"><Label htmlFor="staff-full-name">Full name</Label><Input id="staff-full-name" value={identityDraft.fullName} onChange={e => setIdentityDraft(v => ({ ...v, fullName: e.target.value }))} /></div>
+              <div className="space-y-1"><Label htmlFor="staff-email">Login email</Label><Input id="staff-email" type="email" value={identityDraft.email} onChange={e => setIdentityDraft(v => ({ ...v, email: e.target.value }))} /></div>
+              <div className="space-y-1"><Label htmlFor="staff-phone">Phone number</Label><Input id="staff-phone" type="tel" value={identityDraft.phone} onChange={e => setIdentityDraft(v => ({ ...v, phone: e.target.value }))} /></div>
+              <Button onClick={() => void saveIdentity()} disabled={savingIdentity}>{savingIdentity ? "Saving…" : "Save account details"}</Button>
+              {emailChangePending ? <p className="text-xs text-muted-foreground">Email change pending confirmation. Your current email remains active until confirmation is complete.</p> : null}
+            </div>
             <dl className="space-y-3 text-sm">
               {[
                 ["Name", p?.full_name ?? "—"],
