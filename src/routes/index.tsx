@@ -270,15 +270,15 @@ function SignInPage() {
         </span>
       </header>
       <main className="signin-main relative flex flex-1 items-center justify-center px-5 py-8">
-        <div className="w-full max-w-sm">
+        <div className="signin-content w-full max-w-md">
           <div className="mb-6 text-center">
             <KalexiMark className="mx-auto mb-4 h-14 w-14" />
-            <h1 className="font-display text-2xl font-semibold">Welcome to Kalexi</h1>
+            <h1 className="font-display text-3xl font-semibold tracking-tight">Welcome to Kalexi</h1>
             <p className="mt-2 text-sm text-navy-foreground/75">
               Brokerage Management &amp; Operations
             </p>
           </div>
-          <div className="signin-panel rounded-lg p-5 sm:p-6">
+          <div className="signin-panel rounded-2xl p-6 sm:p-8">
             {busy ? (
               <div className="mb-4">
                 <OperationProgress

@@ -3686,6 +3686,7 @@ export type Database = {
           full_name: string;
           job_title: string;
           photo_url: string;
+          photo_bucket: string;
         }[];
       };
       login_email_by_phone: {

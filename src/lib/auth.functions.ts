@@ -33,6 +33,7 @@ export interface LoginIdentity {
   jobTitle: string | null;
   department: string | null;
   photoUrl: string | null;
+  photoBucket: string | null;
 }
 
 /**
@@ -44,8 +45,20 @@ export const lookupLoginIdentity = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<LoginIdentity | null> => {
     // Reuse the configured client so new sb_publishable_ keys are sent
     // using the API-key header handling defined in integrations/supabase/client.ts.
+    let loginEmail = data.identifier;
+    if (!loginEmail.includes("@")) {
+      const { data: phoneRows, error: phoneError } = await supabase.rpc("login_email_by_phone", {
+        _phone: loginEmail,
+      });
+      if (phoneError) {
+        console.error("[login identity phone lookup error]", phoneError.message, phoneError.code);
+        throw new Error("Unable to verify this account right now.");
+      }
+      loginEmail = phoneRows?.[0]?.email ?? "";
+      if (!loginEmail) return null;
+    }
     const { data: rows, error } = await supabase.rpc("login_identity", {
-      _email: data.identifier,
+      _email: loginEmail,
     });
     if (error) {
       console.error("[login_identity RPC error]", error.message, error.code);
@@ -54,10 +67,11 @@ export const lookupLoginIdentity = createServerFn({ method: "POST" })
     const row = Array.isArray(rows) ? rows[0] : null;
     if (!row) return null;
     let photoUrl = row.photo_url as string | null;
+    const photoBucket = (row.photo_bucket as string | null) ?? "kalexi-avatars";
     if (photoUrl && !/^https?:\/\//.test(photoUrl)) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: signed } = await supabaseAdmin.storage
-        .from("kalexi-avatars")
+        .from(photoBucket)
         .createSignedUrl(photoUrl, 600);
       photoUrl = signed?.signedUrl ?? null;
     }
@@ -66,6 +80,7 @@ export const lookupLoginIdentity = createServerFn({ method: "POST" })
       jobTitle: row.job_title,
       department: row.department,
       photoUrl,
+      photoBucket,
     };
   });
 

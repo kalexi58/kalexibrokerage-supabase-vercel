@@ -24,6 +24,11 @@ import {
   setAgentCampaignStatus,
   signAgentFiles,
   updateAgentApplication,
+  updateAgentManagementRecord,
+  resetAgentPassword,
+  resetAgentReferralCode,
+  deleteAgentAccount,
+  setAgentStatus,
 } from "@/lib/agents.functions";
 import { AgentIdCardDesigner } from "@/components/AgentIdCardDesigner";
 import { BulkAgentIdPrint } from "@/components/BulkAgentIdPrint";
@@ -742,6 +747,9 @@ function AgentList() {
   const access = useAccess();
   const canManage = allows(access, "agents.manage");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState({
@@ -772,6 +780,7 @@ function AgentList() {
 
       const officialRows = (agentsResult.data ?? []).map((a) => ({
         id: a.id,
+        user_id: a.user_id,
         displayId: a.agent_code,
         full_name: a.full_name,
         phone: a.phone ?? "",
@@ -791,6 +800,7 @@ function AgentList() {
 
       const registryRows = (registryResult.data ?? []).map((r) => ({
         id: r.id,
+        user_id: null,
         displayId: r.reg_id,
         full_name: r.full_name,
         phone: r.phone ?? "",
@@ -815,6 +825,12 @@ function AgentList() {
   });
 
   const records = q.data ?? [];
+  const filteredRecords = records.filter((record) => {
+    const needle = search.trim().toLowerCase();
+    const matchesSearch = !needle || [record.full_name, record.displayId, record.email, record.phone, record.referral_code, record.district].some(value => value.toLowerCase().includes(needle));
+    const matchesStatus = statusFilter === "all" || record.status.toLowerCase() === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
   const selected = records.find(
     (a) => `${a.recordType}-${a.id}` === selectedKey,
   );
@@ -855,22 +871,18 @@ function AgentList() {
           return;
         }
 
-        const { error } = await supabase
-          .from("agents")
-          .update({
-            full_name: draft.full_name.trim(),
-            phone: draft.phone.trim(),
-            email: draft.email.trim(),
-            company_phone: draft.company_phone.trim() || null,
-            district: draft.district.trim() || null,
-            village: draft.village.trim() || null,
-            designation: draft.designation.trim(),
-            commission_rate: rate,
-            referral_code: draft.referral_code.trim(),
-          })
-          .eq("id", selected.id);
-
-        if (error) throw error;
+        await updateAgentManagementRecord({ data: {
+          agentId: selected.id,
+          full_name: draft.full_name.trim(),
+          phone: draft.phone.trim(),
+          email: draft.email.trim(),
+          company_phone: draft.company_phone.trim() || null,
+          district: draft.district.trim() || null,
+          village: draft.village.trim() || null,
+          designation: draft.designation.trim(),
+          commission_rate: rate,
+          referral_code: draft.referral_code.trim(),
+        } });
       } else {
         const { error } = await supabase
           .from("agent_registry")
@@ -888,8 +900,9 @@ function AgentList() {
         if (error) throw error;
       }
 
-      toast.success("Agent information updated.");
+      toast.success("Agent information and linked login details updated.");
       setEditing(false);
+      setTemporaryPassword(null);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["agents"] }),
         qc.invalidateQueries({ queryKey: ["agent-registry"] }),
@@ -900,6 +913,53 @@ function AgentList() {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function resetPassword() {
+    if (!selected || selected.recordType !== "official") return;
+    try {
+      const result = await resetAgentPassword({ data: { agentId: selected.id } });
+      setTemporaryPassword(result.temporaryPassword);
+      toast.success("A new temporary password was generated. Share it through a secure channel.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Password could not be reset.");
+    }
+  }
+
+  async function regenerateReferral() {
+    if (!selected || selected.recordType !== "official") return;
+    try {
+      const result = await resetAgentReferralCode({ data: { agentId: selected.id } });
+      setDraft(current => ({ ...current, referral_code: result.referralCode }));
+      await qc.invalidateQueries({ queryKey: ["agents"] });
+      toast.success("New referral code issued.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Referral code could not be reset.");
+    }
+  }
+
+  async function removeAgent() {
+    if (!selected || selected.recordType !== "official") return;
+    if (!window.confirm("Remove this agent from the active programme? Their sign-in will be revoked and their record, clients, commissions and audit history will be preserved.")) return;
+    try {
+      await deleteAgentAccount({ data: { agentId: selected.id, confirmation: "REMOVE" } });
+      toast.success("Agent access revoked and record removed from active operations.");
+      setSelectedKey(null);
+      await qc.invalidateQueries({ queryKey: ["agents"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Agent could not be removed.");
+    }
+  }
+
+  async function changeAgentStatus(status: "active" | "suspended" | "revoked") {
+    if (!selected || selected.recordType !== "official") return;
+    try {
+      await setAgentStatus({ data: { id: selected.id, status } });
+      toast.success(`Agent marked ${status}.`);
+      await qc.invalidateQueries({ queryKey: ["agents"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Agent status could not be changed.");
     }
   }
 
@@ -935,12 +995,17 @@ function AgentList() {
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_1.1fr]">
       <Panel title={`Agent directory (${records.length})`}>
-        <p className="mb-3 text-sm text-muted-foreground">
-          Select a record to view its details, edit information or open an official ID card.
-        </p>
+        <p className="mb-3 text-sm text-muted-foreground">Search by name, agent ID, email, phone, district or referral code. Select an agent to manage the account.</p>
+        <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_150px]">
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search agents…" aria-label="Search agent directory" />
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="h-10 rounded-md border bg-background px-3 text-sm">
+            <option value="all">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="revoked">Revoked</option><option value="registered">Registered</option><option value="verified">Verified</option><option value="inactive">Inactive</option>
+          </select>
+        </div>
+        <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground"><span>{filteredRecords.length} matching records</span><span>{records.length} total</span></div>
 
-        {records.length ? (
-          <div className="max-h-[680px] overflow-auto">
+        {filteredRecords.length ? (
+          <div className="max-h-[min(68vh,680px)] overscroll-contain overflow-auto rounded-md border">
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-background text-left text-xs text-muted-foreground">
                 <tr>
@@ -950,7 +1015,7 @@ function AgentList() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {records.map((a) => {
+                {filteredRecords.map((a) => {
                   const key = `${a.recordType}-${a.id}`;
                   return (
                     <tr
@@ -980,7 +1045,7 @@ function AgentList() {
             </table>
           </div>
         ) : (
-          <EmptyState title="No agent records yet" />
+          <EmptyState title={search || statusFilter !== "all" ? "No matching agents" : "No agent records yet"} {...(search || statusFilter !== "all" ? { hint: "Change the search or status filter." } : {})} />
         )}
       </Panel>
 
@@ -1077,6 +1142,28 @@ function AgentList() {
             </div>
           ) : null}
 
+          {selected.recordType === "official" && canManage ? (
+            <section className="mt-5 space-y-3 rounded-lg border bg-muted/20 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div><h3 className="font-semibold">Login & access controls</h3><p className="text-xs text-muted-foreground">{selected.user_id ? "Linked sign-in account" : "No login account linked"}</p></div>
+                <StatusPill value={selected.status} />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {selected.status === "active" ? <Button size="sm" variant="outline" onClick={() => void changeAgentStatus("suspended")}>Suspend access</Button> : <Button size="sm" variant="outline" onClick={() => void changeAgentStatus("active")}>Reactivate</Button>}
+                <Button size="sm" variant="outline" disabled={!selected.user_id} onClick={() => void resetPassword()}>Reset password</Button>
+                <Button size="sm" variant="outline" onClick={() => void regenerateReferral()}>Reset referral code</Button>
+                <Button size="sm" variant="destructive" onClick={() => void removeAgent()}>Delete agent</Button>
+              </div>
+              {temporaryPassword ? (
+                <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
+                  <p className="text-xs font-semibold">Temporary password · show once</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2"><code className="min-w-0 flex-1 break-all text-sm">{temporaryPassword}</code><Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(temporaryPassword); toast.success("Temporary password copied."); }}>Copy</Button></div>
+                  <p className="mt-2 text-xs text-muted-foreground">The agent must change this password after signing in. Do not send it in a public group.</p>
+                </div>
+              ) : null}
+              <p className="text-xs text-muted-foreground">Delete revokes login access and removes the agent from active operations. Historical transactions, commissions and audit records remain preserved.</p>
+            </section>
+          ) : null}
           {!canManage ? (
             <p className="mt-4 text-sm text-muted-foreground">
               Your account has view-only access to agent information.

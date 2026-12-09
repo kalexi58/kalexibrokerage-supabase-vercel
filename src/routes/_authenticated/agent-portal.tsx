@@ -14,10 +14,11 @@ import {
 import { KalexiMark } from "@/components/KalexiMark";
 import { StatusPill } from "@/components/records";
 import { Button } from "@/components/ui/button";
-import { BackButton } from "@/components/AppShell";
+import { AppShell, BackButton } from "@/components/AppShell";
 import { AgentIdCard } from "@/components/AgentIdCard";
 import { AgentMessages } from "@/components/AgentMessages";
 import { AgentPhotoSettings } from "@/components/AgentPhotoSettings";
+import { AgentAccountSettings } from "@/components/AgentAccountSettings";
 import { validAgent } from "@/lib/agent-rules";
 import { DEAL_STAGES, DEAL_STAGE_LABEL, formatMoney, titleCase } from "@/lib/records";
 
@@ -65,7 +66,7 @@ function AgentPortal() {
   });
   const redeemTokens = useServerFn(redeemAgentTokens);
   const requestCommissionPayout = useServerFn(requestAgentCommissionPayout);
-  const [tab, setTab] = useState<"overview" | "clients" | "properties" | "events" | "card" | "messages">("overview");
+  const [tab, setTab] = useState<"overview" | "clients" | "properties" | "events" | "card" | "messages" | "account">("overview");
   const [tokensToRedeem, setTokensToRedeem] = useState(1);
   const [commissionAmounts, setCommissionAmounts] = useState<Record<string, string>>({});
   async function signOut() { qc.clear(); await supabase.auth.signOut(); navigate({ to: "/", replace: true }); }
@@ -163,7 +164,7 @@ function AgentPortal() {
         </div>
 
         <div className="no-print grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          {([["overview", "Overview"], ["clients", "My clients"], ["properties", "Available properties"], ["events", `Upcoming events (${eventsQuery.data?.length ?? 0})`], ["card", "ID card"], ["messages", `Messages (${d.notices.length})`]] as const).map(([k, l]) => (
+          {([["overview", "Overview"], ["clients", "My clients"], ["properties", "Available properties"], ["events", `Upcoming events (${eventsQuery.data?.length ?? 0})`], ["card", "ID card"], ["messages", `Messages (${d.notices.length})`], ["account", "My account"]] as const).map(([k, l]) => (
             <Button key={k} size="sm" variant={tab === k ? "default" : "outline"} onClick={() => setTab(k)}>{l}</Button>
           ))}
         </div>
@@ -670,6 +671,12 @@ function AgentPortal() {
             <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-display font-semibold">My official ID card</h2>
               <Button size="sm" disabled={!active} onClick={() => window.print()}>Download / print</Button></div>
             {active ? <div className="document-print-root"><AgentIdCard agent={me} photoUrl={me.photoUrl} signatureUrl={me.signatureUrl} /></div> : <p className="text-sm text-muted-foreground">Your card is unavailable while your account is {me.status} or expired.</p>}
+          </section>
+        )}
+
+        {tab === "account" && (
+          <section className={box}>
+            <AgentAccountSettings fullName={me.full_name} email={me.email ?? ""} phone={me.phone ?? ""} />
           </section>
         )}
 
