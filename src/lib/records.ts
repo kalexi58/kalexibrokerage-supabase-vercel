@@ -103,9 +103,39 @@ export type ArchivableTable =
   | "invoices"
   | "opportunity_matches"
   | "communications"
-  | "tasks";
+  | "tasks"
+  | "brand_templates";
 
-/** Archive a record: flags the row, writes the company archive register entry and audit trail. */
+type StoredObject = { bucket: string; path: string };
+
+async function archiveStorageObjects(table: ArchivableTable, id: string, row: Record<string, unknown>) {
+  const objects: StoredObject[] = [];
+  const add = (bucket: string, value: unknown) => {
+    if (typeof value === "string" && value.trim()) objects.push({ bucket, path: value });
+  };
+
+  if (table === "documents") {
+    add("kalexi-vault", row.storage_path);
+    const { data, error } = await supabase
+      .from("document_versions")
+      .select("storage_path")
+      .eq("document_id", id);
+    if (error) throw error;
+    for (const version of data ?? []) add("kalexi-vault", version.storage_path);
+  } else if (table === "media") {
+    add("kalexi-vault", row.storage_path);
+  } else if (table === "clients") {
+    add("client-photos", row.photo_path);
+  } else if (table === "brand_templates") {
+    add("kalexi-vault", row.signature_path);
+  }
+
+  return objects.filter(
+    (item, index, all) => all.findIndex((candidate) => candidate.bucket === item.bucket && candidate.path === item.path) === index,
+  );
+}
+
+/** Archive a record with its pre-archive snapshot and Storage object references. */
 export async function archiveRecord(input: {
   table: ArchivableTable;
   id: string;
@@ -116,6 +146,17 @@ export async function archiveRecord(input: {
   actorId: string;
   actorEmail?: string | null;
 }) {
+  const { data: original, error: readError } = await supabase
+    .from(input.table)
+    .select("*")
+    .eq("id", input.id)
+    .single();
+  if (readError || !original) throw readError ?? new Error("Record not found.");
+
+  const record = original as unknown as Record<string, unknown>;
+  const storageObjects = await archiveStorageObjects(input.table, input.id, record);
+  const snapshot = { record, storage_objects: storageObjects };
+
   const now = new Date().toISOString();
   const { error: updateError } = await supabase
     .from(input.table)
@@ -138,6 +179,7 @@ export async function archiveRecord(input: {
     archived_by: input.actorId,
     created_by: input.actorId,
     state: "archived",
+    snapshot,
   });
   if (archiveError) throw archiveError;
 

@@ -102,6 +102,7 @@ function ArchivePage() {
         archived_by: null,
         archive_reason: null,
         ...(row.entity_type === "clients" ? { status: row.previous_status ?? "registered" } : {}),
+        ...(row.entity_type === "brand_templates" ? { status: row.previous_status ?? "active" } : {}),
       };
       const { error: srcError } = await supabase
         .from(row.entity_type as ArchivableTable)
@@ -149,7 +150,7 @@ function ArchivePage() {
     <AppShell>
       <PageHeader
         title="Kalexi archive"
-        description="Every retired record across the company, with reasons, snapshots and restore controls."
+        description="Archived records remain recoverable for 30 days. After that, the retention service permanently removes the archived record and its stored files."
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -198,6 +199,7 @@ function ArchivePage() {
                 <th className="px-4 py-2.5 font-medium">Type</th>
                 <th className="px-4 py-2.5 font-medium">Reason</th>
                 <th className="px-4 py-2.5 font-medium">Archived</th>
+                <th className="px-4 py-2.5 font-medium">Retention deadline</th>
                 <th className="px-4 py-2.5 font-medium">State</th>
                 <th className="px-4 py-2.5" />
               </tr>
@@ -213,6 +215,11 @@ function ArchivePage() {
                   </td>
                   <td className="px-4 py-2.5 text-xs text-muted-foreground">
                     {formatDateTime(r.archived_at)}
+                  </td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                    {r.state === "archived" && r.archived_at
+                      ? formatDateTime(new Date(new Date(r.archived_at).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString())
+                      : "Retained"}
                   </td>
                   <td className="px-4 py-2.5">
                     <StatusPill value={r.state} />
