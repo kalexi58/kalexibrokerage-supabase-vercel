@@ -27,11 +27,19 @@ function ResetPasswordPage() {
 
   useEffect(() => {
     let active = true;
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === "PASSWORD_RECOVERY" && session) {
+        setLinkReady(true);
+        setCheckingLink(false);
+      }
+    });
+
     async function verifyRecoverySession() {
       try {
         const { data, error: sessionError } = await supabase.auth.getSession();
         if (sessionError) throw sessionError;
-        if (active) setLinkReady(Boolean(data.session));
+        if (active && data.session) setLinkReady(true);
       } catch (verificationError) {
         console.error("[Kalexi password reset link verification failed]", verificationError);
         if (active) setError("This reset link is invalid or has expired. Request a new link.");
@@ -43,6 +51,7 @@ function ResetPasswordPage() {
     void verifyRecoverySession();
     return () => {
       active = false;
+      authListener.subscription.unsubscribe();
     };
   }, []);
 
