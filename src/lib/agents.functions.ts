@@ -1221,6 +1221,95 @@ export const prepareAgentIdentityUpload = createServerFn({ method: "POST" })
     return { path: p, token: slot.token };
   });
 
+/** Agent self-service: create a private upload slot for the current agent's official ID photo. */
+export const prepareMyAgentPhotoUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({
+      fileName: z.string().trim().min(1).max(160),
+      contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+    }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const { data: agent, error } = await db
+      .from("agents")
+      .select("id,status,expires_at")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error("Could not verify your agent account.");
+    if (!agent || !validAgent(agent.status, agent.expires_at))
+      throw new Error("An active agent account is required to change your ID photo.");
+    const extension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[data.contentType];
+    const path = `agent-applications/identity/${agent.id}/photo-${crypto.randomUUID()}.${extension}`;
+    const { data: slot, error: uploadError } = await db.storage.from(BUCKET).createSignedUploadUrl(path);
+    if (uploadError || !slot) throw new Error("Could not prepare the private photo upload.");
+    return { path, token: slot.token };
+  });
+
+/** Agent self-service: atomically switch the current photo after recording its predecessor. */
+export const saveMyAgentPhoto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ path: z.string().trim().min(10).max(500) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const { data: agent, error } = await db
+      .from("agents")
+      .select("id,status,expires_at,photo_path")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error("Could not verify your agent account.");
+    if (!agent || !validAgent(agent.status, agent.expires_at))
+      throw new Error("An active agent account is required to change your ID photo.");
+    if (!data.path.startsWith(`agent-applications/identity/${agent.id}/photo-`))
+      throw new Error("This photo upload does not belong to your agent account.");
+    if (agent.photo_path && agent.photo_path !== data.path) {
+      const { error: historyError } = await (db as any).from("agent_photo_history").insert({
+        agent_id: agent.id,
+        previous_photo_path: agent.photo_path,
+        replacement_photo_path: data.path,
+        changed_by: context.userId,
+      });
+      if (historyError) throw new Error("The previous ID photo could not be archived. The current photo was not changed.");
+    }
+    const { error: updateError } = await db
+      .from("agents")
+      .update({ photo_path: data.path })
+      .eq("id", agent.id);
+    if (updateError) throw new Error("Could not update your official ID photo.");
+    await audit(context.userId, (context.claims?.email as string) ?? null, "agent.id_photo_updated", agent.id, {
+      previous_photo_preserved: !!agent.photo_path,
+    });
+    return { ok: true };
+  });
+
+/** Private photo-version history for the signed-in agent. */
+export const listMyAgentPhotoHistory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await admin();
+    const { data: agent, error: agentError } = await db
+      .from("agents")
+      .select("id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (agentError || !agent) throw new Error("Could not verify your agent account.");
+    const { data, error } = await (db as any).from("agent_photo_history")
+      .select("id,previous_photo_path,replacement_photo_path,created_at")
+      .eq("agent_id", agent.id)
+      .order("created_at", { ascending: false })
+      .limit(30);
+    if (error) throw new Error("Could not load your ID-photo history.");
+    const rows = data ?? [];
+    const signed = await Promise.all(rows.map(async (row: any) => {
+      const { data: file } = await db.storage.from(BUCKET).createSignedUrl(row.previous_photo_path, 900);
+      return { ...row, previousPhotoUrl: file?.signedUrl ?? null };
+    }));
+    return signed;
+  });
+
 export const prepareAgentIdThemeSignatureUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
@@ -1280,6 +1369,23 @@ export const updateAgentIdentity = createServerFn({ method: "POST" })
       )
         throw new Error("Image belongs to another identity.");
     const clean = Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== undefined));
+    if (payload.photo_path !== undefined && payload.photo_path !== null) {
+      const { data: currentPhoto, error: currentPhotoError } = await db
+        .from("agents")
+        .select("photo_path")
+        .eq("id", id)
+        .maybeSingle();
+      if (currentPhotoError) throw new Error("Could not check the current agent photo.");
+      if (currentPhoto?.photo_path && currentPhoto.photo_path !== payload.photo_path) {
+        const { error: historyError } = await (db as any).from("agent_photo_history").insert({
+          agent_id: id,
+          previous_photo_path: currentPhoto.photo_path,
+          replacement_photo_path: payload.photo_path,
+          changed_by: context.userId,
+        });
+        if (historyError) throw new Error("The previous ID photo could not be archived. The identity was not changed.");
+      }
+    }
     const { data: row, error } = await db
       .from("agents")
       .update({ ...clean, referral_code: payload.referral_code.toUpperCase() })

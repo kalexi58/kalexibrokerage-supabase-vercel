@@ -258,9 +258,9 @@ function SignInPage() {
   }
 
   return (
-    <div className="relative flex min-h-svh flex-col bg-navy text-navy-foreground">
+    <div className="signin-stage relative flex min-h-svh flex-col bg-navy text-navy-foreground">
       <SignInBackdrop />
-      <header className="relative flex items-center justify-between gap-3 px-5 py-5 sm:px-8">
+      <header className="signin-header relative flex items-center justify-between gap-3 px-5 py-5 sm:px-8">
         <p className="text-xs font-medium text-navy-foreground/65">
           KALEXI <span className="font-normal">/ SECURE ACCESS</span>
         </p>
@@ -269,7 +269,7 @@ function SignInPage() {
           Brokerage operations
         </span>
       </header>
-      <main className="relative flex flex-1 items-center justify-center px-5 py-8">
+      <main className="signin-main relative flex flex-1 items-center justify-center px-5 py-8">
         <div className="w-full max-w-sm">
           <div className="mb-6 text-center">
             <KalexiMark className="mx-auto mb-4 h-14 w-14" />
