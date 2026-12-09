@@ -33,6 +33,7 @@ export interface LoginIdentity {
   jobTitle: string | null;
   department: string | null;
   photoUrl: string | null;
+  photoBucket: string | null;
 }
 
 /**
@@ -66,6 +67,7 @@ export const lookupLoginIdentity = createServerFn({ method: "POST" })
       jobTitle: row.job_title,
       department: row.department,
       photoUrl,
+      photoBucket,
     };
   });
 
