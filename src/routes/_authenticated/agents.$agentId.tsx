@@ -110,8 +110,8 @@ function AgentCard() {
   }
 
   async function issueLogin() {
-    if (pw.length < 8) {
-      toast.error("Password must be at least 8 characters.");
+    if (pw.length < 12) {
+      toast.error("Password must be at least 12 characters.");
       return;
     }
 
@@ -193,13 +193,13 @@ function AgentCard() {
           <h2 className="font-display font-semibold">Agent sign-in details</h2>
           <p className="mb-3 text-sm text-muted-foreground">
             {a.user_id
-              ? "This agent can sign in. Update the email or set a new password below."
+              ? "Manage the agent's registered sign-in email and issue a new temporary password. The agent must change it after signing in."
               : "Create the email and password the agent will use to open their dashboard."}
           </p>
 
           <div className="grid gap-2 sm:grid-cols-2">
             <Input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            <Input type="password" autoComplete="new-password" placeholder="New password (min 8 characters)" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <Input type="password" autoComplete="new-password" placeholder="New password (min 12 characters)" value={pw} onChange={(e) => setPw(e.target.value)} />
           </div>
 
           <Button className="mt-3" onClick={issueLogin}>
