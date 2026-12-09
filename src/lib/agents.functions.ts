@@ -1369,7 +1369,7 @@ export const updateAgentIdentity = createServerFn({ method: "POST" })
       )
         throw new Error("Image belongs to another identity.");
     const clean = Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== undefined));
-    if (payload.photo_path !== undefined) {
+    if (payload.photo_path !== undefined && payload.photo_path !== null) {
       const { data: currentPhoto, error: currentPhotoError } = await db
         .from("agents")
         .select("photo_path")
