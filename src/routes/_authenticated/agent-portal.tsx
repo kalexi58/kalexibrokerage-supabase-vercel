@@ -14,7 +14,7 @@ import {
 import { KalexiMark } from "@/components/KalexiMark";
 import { StatusPill } from "@/components/records";
 import { Button } from "@/components/ui/button";
-import { BackButton } from "@/components/AppShell";
+import { AppShell, BackButton } from "@/components/AppShell";
 import { AgentIdCard } from "@/components/AgentIdCard";
 import { AgentMessages } from "@/components/AgentMessages";
 import { AgentPhotoSettings } from "@/components/AgentPhotoSettings";
