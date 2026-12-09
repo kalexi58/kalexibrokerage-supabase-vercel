@@ -1852,7 +1852,7 @@ export const resetAgentReferralCode = createServerFn({ method: "POST" })
     if (error || !agent) throw new Error("Agent record not found.");
     let referralCode = "";
     for (let attempt = 0; attempt < 12; attempt++) {
-      const digits = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000;
+      const digits = (crypto.getRandomValues(new Uint32Array(1)).at(0) ?? 0) % 1000000;
       const candidate = `KBLR${String(digits).padStart(6, "0")}`;
       const { data: exists } = await db.from("agents").select("id")
         .eq("referral_code", candidate).maybeSingle();
