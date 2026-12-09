@@ -685,13 +685,24 @@ export const setAgentStatus = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertPerm(context.supabase, context.userId, "agents.manage");
-    await (await admin()).from("agents").update({ status: data.status }).eq("id", data.id);
-    await audit(
-      context.userId,
-      (context.claims?.email as string) ?? null,
-      `agent.${data.status}`,
-      data.id,
-    );
+    const db = await admin();
+    const { data: agent, error: lookupError } = await db
+      .from("agents").select("id, user_id").eq("id", data.id).maybeSingle();
+    if (lookupError || !agent) throw new Error("Agent not found.");
+    const { error } = await db.from("agents").update({ status: data.status }).eq("id", data.id);
+    if (error) throw new Error(`Could not update agent status: ${error.message}`);
+    if (agent.user_id && data.status === "revoked") {
+      const { error: banError } = await db.auth.admin.updateUserById(agent.user_id, { ban_duration: "876000h" });
+      if (banError) throw new Error(`Agent status changed, but sign-in could not be revoked: ${banError.message}`);
+      await db.from("profiles").update({ status: "disabled" }).eq("id", agent.user_id);
+      const { error: signOutError } = await db.auth.admin.signOut(agent.user_id);
+      if (signOutError) throw new Error("Agent access was revoked, but existing sessions could not be terminated.");
+    } else if (agent.user_id && data.status === "active") {
+      const { error: unbanError } = await db.auth.admin.updateUserById(agent.user_id, { ban_duration: "none" });
+      if (unbanError) throw new Error(`Agent status changed, but sign-in could not be re-enabled: ${unbanError.message}`);
+      await db.from("profiles").update({ status: "active" }).eq("id", agent.user_id);
+    }
+    await audit(context.userId, (context.claims?.email as string) ?? null, `agent.${data.status}`, data.id);
     return { ok: true };
   });
 
@@ -1713,4 +1724,179 @@ export const getAgentAvailableProperties = createServerFn({ method: "POST" })
       ...property,
       media: mediaByProperty.get(property.id) ?? [],
     }));
+  });
+
+
+const agentManagementSchema = z.object({
+  agentId: z.string().uuid(),
+  full_name: z.string().trim().min(2).max(140),
+  phone: z.string().trim().min(7).max(40),
+  email: z.string().trim().email().max(255),
+  company_phone: z.string().trim().max(40).nullish(),
+  district: z.string().trim().max(100).nullish(),
+  village: z.string().trim().max(100).nullish(),
+  designation: z.string().trim().max(100),
+  commission_rate: z.number().min(0).max(100),
+  referral_code: z.string().trim().min(4).max(40).regex(/^[A-Za-z0-9_-]+$/),
+});
+
+/** Management: update the official agent record and keep its linked login/profile in sync. */
+export const updateAgentManagementRecord = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => agentManagementSchema.parse(i))
+  .handler(async ({ data, context }) => {
+    await assertPerm(context.supabase, context.userId, "agents.manage");
+    const db = await admin();
+    const { data: agent, error: lookupError } = await db.from("agents")
+      .select("id, user_id, application_id, referral_code")
+      .eq("id", data.agentId).maybeSingle();
+    if (lookupError || !agent) throw new Error("Agent record not found.");
+
+    const referralCode = data.referral_code.toUpperCase();
+    const { data: duplicate } = await db.from("agents").select("id")
+      .eq("referral_code", referralCode).neq("id", data.agentId).maybeSingle();
+    if (duplicate) throw new Error("That referral code is already assigned to another agent.");
+
+    if (agent.user_id) {
+      const { error: authError } = await db.auth.admin.updateUserById(agent.user_id, {
+        email: data.email.toLowerCase(),
+        email_confirm: true,
+        user_metadata: { full_name: data.full_name },
+      });
+      if (authError) throw new Error(`Could not update the agent login email: ${authError.message}`);
+    }
+
+    const { error } = await db.from("agents").update({
+      full_name: data.full_name,
+      phone: data.phone,
+      email: data.email.toLowerCase(),
+      company_phone: data.company_phone || null,
+      district: data.district || null,
+      village: data.village || null,
+      designation: data.designation,
+      commission_rate: data.commission_rate,
+      referral_code: referralCode,
+    }).eq("id", data.agentId);
+    if (error) throw new Error(`Could not save agent details: ${error.message}`);
+
+    if (agent.user_id) {
+      await db.from("profiles").update({
+        full_name: data.full_name, email: data.email.toLowerCase(), phone: data.phone,
+        job_title: data.designation || "Digital Agent", department: "Digital Agent Programme",
+      }).eq("id", agent.user_id);
+    }
+    if (agent.application_id) {
+      await db.from("agent_applications").update({
+        full_name: data.full_name, email: data.email.toLowerCase(), phone: data.phone,
+      }).eq("id", agent.application_id);
+    }
+    await audit(context.userId, (context.claims?.email as string) ?? null,
+      "agent.account_details_updated", data.agentId,
+      { email: data.email.toLowerCase(), referralCode });
+    return { ok: true };
+  });
+
+/** Management: generate a one-time temporary password for an agent login. */
+export const resetAgentPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ agentId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertPerm(context.supabase, context.userId, "agents.manage");
+    const db = await admin();
+    const { data: agent, error } = await db.from("agents").select("id, user_id")
+      .eq("id", data.agentId).maybeSingle();
+    if (error || !agent?.user_id) throw new Error("This agent does not have an active login account.");
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    const bytes = crypto.getRandomValues(new Uint32Array(20));
+    const temporaryPassword = Array.from(bytes, b => alphabet[b % alphabet.length]).join("") + "!7";
+    const { error: passwordError } = await db.auth.admin.updateUserById(agent.user_id, {
+      password: temporaryPassword, ban_duration: "none",
+    });
+    if (passwordError) throw new Error(passwordError.message);
+    await db.from("profiles").update({ status: "active", must_change_password: true }).eq("id", agent.user_id);
+    await db.auth.admin.signOut(agent.user_id);
+    await audit(context.userId, (context.claims?.email as string) ?? null,
+      "agent.password_reset_by_management", data.agentId);
+    return { temporaryPassword };
+  });
+
+/** Management: replace a referral code with a new unique code. */
+export const resetAgentReferralCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ agentId: z.string().uuid() }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertPerm(context.supabase, context.userId, "agents.manage");
+    const db = await admin();
+    const { data: agent, error } = await db.from("agents").select("id, referral_code")
+      .eq("id", data.agentId).maybeSingle();
+    if (error || !agent) throw new Error("Agent record not found.");
+    let referralCode = "";
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const digits = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000;
+      const candidate = `KBLR${String(digits).padStart(6, "0")}`;
+      const { data: exists } = await db.from("agents").select("id")
+        .eq("referral_code", candidate).maybeSingle();
+      if (!exists) { referralCode = candidate; break; }
+    }
+    if (!referralCode) throw new Error("Could not generate a unique referral code. Retry.");
+    const { error: updateError } = await db.from("agents").update({ referral_code: referralCode })
+      .eq("id", data.agentId);
+    if (updateError) throw new Error(updateError.message);
+    await audit(context.userId, (context.claims?.email as string) ?? null,
+      "agent.referral_code_reset", data.agentId,
+      { previousCode: agent.referral_code, referralCode });
+    return { referralCode };
+  });
+
+/** Agent: update only the profile attached to the currently authenticated agent login. */
+export const updateMyAgentAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({
+    fullName: z.string().trim().min(2).max(140),
+    phone: z.string().trim().min(7).max(40),
+  }).parse(i))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const { data: agent, error } = await db.from("agents")
+      .select("id, application_id, status").eq("user_id", context.userId).maybeSingle();
+    if (error || !agent || agent.status !== "active") throw new Error("An active agent account is required.");
+    const { error: agentError } = await db.from("agents")
+      .update({ full_name: data.fullName, phone: data.phone }).eq("id", agent.id);
+    if (agentError) throw new Error(agentError.message);
+    const { error: profileError } = await db.from("profiles")
+      .update({ full_name: data.fullName, phone: data.phone }).eq("id", context.userId);
+    if (profileError) throw new Error(profileError.message);
+    if (agent.application_id) {
+      const { error: applicationError } = await db.from("agent_applications")
+        .update({ full_name: data.fullName, phone: data.phone }).eq("id", agent.application_id);
+      if (applicationError) throw new Error(applicationError.message);
+    }
+    await audit(context.userId, (context.claims?.email as string) ?? null,
+      "agent.self_profile_updated", agent.id, { fullName: data.fullName, phone: data.phone });
+    return { ok: true };
+  });
+
+/** Management: revoke sign-in and remove an agent from active programme lists without deleting business history. */
+export const deleteAgentAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ agentId: z.string().uuid(), confirmation: z.literal("REMOVE") }).parse(i))
+  .handler(async ({ data, context }) => {
+    await assertPerm(context.supabase, context.userId, "agents.manage");
+    const db = await admin();
+    const { data: agent, error } = await db.from("agents").select("id, user_id")
+      .eq("id", data.agentId).maybeSingle();
+    if (error || !agent) throw new Error("Agent record not found.");
+    const { error: updateError } = await db.from("agents").update({ status: "revoked" }).eq("id", data.agentId);
+    if (updateError) throw new Error(updateError.message);
+    if (agent.user_id) {
+      const { error: banError } = await db.auth.admin.updateUserById(agent.user_id, { ban_duration: "876000h" });
+      if (banError) throw new Error(banError.message);
+      await db.from("profiles").update({ status: "disabled" }).eq("id", agent.user_id);
+      const { error: signOutError } = await db.auth.admin.signOut(agent.user_id);
+      if (signOutError) throw new Error("Agent is revoked, but existing sessions could not be terminated.");
+    }
+    await audit(context.userId, (context.claims?.email as string) ?? null,
+      "agent.removed_and_access_revoked", data.agentId,
+      { historicalTransactionsPreserved: true });
+    return { ok: true };
   });
