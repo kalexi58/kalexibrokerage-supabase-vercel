@@ -97,13 +97,15 @@ function ArchivePage() {
       if (!session) throw new Error("No session.");
       const reason = window.prompt("Reason for restoring this record?");
       if (!reason) throw new Error("Restore cancelled.");
-      const restoreValues = {
-        archived_at: null,
-        archived_by: null,
-        archive_reason: null,
-        ...(row.entity_type === "clients" ? { status: row.previous_status ?? "registered" } : {}),
-        ...(row.entity_type === "brand_templates" ? { status: row.previous_status ?? "active" } : {}),
-      };
+      const restoreValues = row.entity_type === "property_files"
+        ? { archived_at: null, archived_by: null }
+        : {
+            archived_at: null,
+            archived_by: null,
+            archive_reason: null,
+            ...(row.entity_type === "clients" ? { status: row.previous_status ?? "registered" } : {}),
+            ...(row.entity_type === "brand_templates" ? { status: row.previous_status ?? "active" } : {}),
+          };
       const { error: srcError } = await supabase
         .from(row.entity_type as ArchivableTable)
         .update(restoreValues as never)
