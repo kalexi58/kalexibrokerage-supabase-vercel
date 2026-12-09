@@ -103,7 +103,8 @@ export type ArchivableTable =
   | "invoices"
   | "opportunity_matches"
   | "communications"
-  | "tasks";
+  | "tasks"
+  | "brand_templates";
 
 type StoredObject = { bucket: string; path: string };
 
@@ -125,6 +126,8 @@ async function archiveStorageObjects(table: ArchivableTable, id: string, row: Re
     add("kalexi-vault", row.storage_path);
   } else if (table === "clients") {
     add("client-photos", row.photo_path);
+  } else if (table === "brand_templates") {
+    add("kalexi-vault", row.signature_path);
   }
 
   return objects.filter(
