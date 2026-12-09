@@ -172,7 +172,21 @@ UPDATE public.agents SET photo_path = photo_path WHERE photo_path IS NOT NULL;
 UPDATE public.clients SET photo_path = photo_path WHERE photo_path IS NOT NULL;
 UPDATE public.agent_photo_history SET previous_photo_path = previous_photo_path WHERE previous_photo_path IS NOT NULL OR replacement_photo_path IS NOT NULL;
 UPDATE public.media SET storage_path = storage_path WHERE storage_path IS NOT NULL;
-UPDATE public.property_files SET storage_path = storage_path WHERE storage_path IS NOT NULL;
+DO $
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT id, property_id, display_name, storage_path, mime_type, byte_size, uploaded_by
+             FROM public.property_files
+            WHERE storage_path IS NOT NULL AND archived_at IS NULL
+  LOOP
+    PERFORM public.upsert_vault_document_index(
+      'property_files', r.id, 'storage_path', r.storage_path, 'property-files',
+      coalesce(r.display_name, 'Property file'), 'property_file', 'property', r.property_id,
+      r.mime_type, r.byte_size, false, r.uploaded_by
+    );
+  END LOOP;
+END;
+$;
 UPDATE public.land_watch_evidence SET storage_path = storage_path WHERE storage_path IS NOT NULL;
 UPDATE public.partnership_documents SET storage_path = storage_path WHERE storage_path IS NOT NULL;
 UPDATE public.document_versions SET storage_path = storage_path WHERE storage_path IS NOT NULL;
