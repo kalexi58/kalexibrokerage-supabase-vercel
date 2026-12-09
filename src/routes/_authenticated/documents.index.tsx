@@ -65,6 +65,8 @@ interface DocRow {
   version: number;
   status: string;
   created_at: string;
+  source_table?: string | null;
+  source_bucket?: string | null;
 }
 
 function DocumentsPage() {
@@ -203,6 +205,7 @@ function DocumentsPage() {
                 <p className="text-xs text-muted-foreground">
                   {titleCase(doc.document_type)} · v{doc.version} · {titleCase(doc.parent_type)} ·{" "}
                   {formatDateTime(doc.created_at)}
+                  {doc.source_table ? ` · Indexed from ${titleCase(doc.source_table)}` : " · Vault upload"}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
