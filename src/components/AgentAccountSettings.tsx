@@ -17,7 +17,7 @@ export function AgentAccountSettings({
   phone: string;
 }) {
   const [name, setName] = useState(fullName);
-  const [currentEmail, setCurrentEmail] = useState(email);
+  const currentEmail = email;
   const [nextEmail, setNextEmail] = useState(email);
   const [mobile, setMobile] = useState(phone);
   const [password, setPassword] = useState("");
