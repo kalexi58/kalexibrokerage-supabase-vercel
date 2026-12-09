@@ -7,7 +7,8 @@ export function SignInBackdrop() {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");\n    const compact = window.matchMedia("(max-width: 767px)");
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const compact = window.matchMedia("(max-width: 767px)");
     const points = Array.from({ length: 65 }, (_, i) => ({ x: (i * 0.6180339) % 1, y: (i * 0.4142135) % 1 }));
     let frame = 0;
     const draw = (t: number) => {
