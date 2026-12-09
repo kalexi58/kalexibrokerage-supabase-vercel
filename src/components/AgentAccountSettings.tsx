@@ -39,7 +39,6 @@ export function AgentAccountSettings({
       } else {
         toast.success("Your agent profile was updated.");
       }
-      setCurrentEmail(nextEmail.trim().toLowerCase());
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Your account details could not be saved.");
     } finally {
