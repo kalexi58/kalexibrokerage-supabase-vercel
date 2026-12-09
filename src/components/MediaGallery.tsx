@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession, logAudit } from "@/hooks/useSession";
 import { allows } from "@/lib/rbac";
 import { EmptyState } from "@/components/records";
-import { formatDateTime } from "@/lib/records";
+import { archiveRecord, formatDateTime } from "@/lib/records";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -139,22 +139,15 @@ export function MediaGallery({
   const remove = useMutation({
     mutationFn: async (row: MediaRow) => {
       if (!session) throw new Error("No session.");
-      const { error } = await supabase
-        .from("media")
-        .update({
-          archived_at: new Date().toISOString(),
-          archived_by: session.userId,
-          archive_reason: "Removed from record",
-        })
-        .eq("id", row.id);
-      if (error) throw error;
-      await logAudit({
+      await archiveRecord({
+        table: "media",
+        id: row.id,
+        entityRef: row.media_ref,
+        title: row.caption ?? row.media_ref,
+        previousStatus: row.status,
+        reason: "Removed from record",
         actorId: session.userId,
         actorEmail: session.email,
-        action: "media.removed",
-        entityType: parentType,
-        entityId: parentId,
-        newValue: { media_ref: row.media_ref },
       });
     },
     onSuccess: () => {
