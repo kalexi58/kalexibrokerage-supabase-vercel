@@ -102,6 +102,7 @@ function ArchivePage() {
         archived_by: null,
         archive_reason: null,
         ...(row.entity_type === "clients" ? { status: row.previous_status ?? "registered" } : {}),
+        ...(row.entity_type === "brand_templates" ? { status: row.previous_status ?? "active" } : {}),
       };
       const { error: srcError } = await supabase
         .from(row.entity_type as ArchivableTable)
