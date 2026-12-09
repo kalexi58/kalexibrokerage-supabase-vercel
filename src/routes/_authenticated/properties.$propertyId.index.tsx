@@ -282,13 +282,6 @@ function PropertyDetailPage() {
 
   async function archiveFile(file: NonNullable<typeof files.data>[number]) {
     if (!session || !window.confirm(`Remove ${file.display_name} from this property?`)) return;
-    const { error: storageError } = await supabase.storage
-      .from("property-files")
-      .remove([file.storage_path]);
-    if (storageError) {
-      toast.error(`File could not be removed: ${storageError.message}`);
-      return;
-    }
     const { data, error } = await supabase
       .from("property_files")
       .update({ archived_at: new Date().toISOString(), archived_by: session.userId })
@@ -297,9 +290,9 @@ function PropertyDetailPage() {
       .select("id")
       .maybeSingle();
     if (error || !data) {
-      console.error("[properties] File object removed but metadata could not be archived.", error);
+      console.error("[properties] File could not be moved into the archive.", error);
       toast.error(
-        `The file object was removed, but its record could not be updated: ${error?.message ?? "No editable record."}`,
+        `The file could not be archived: ${error?.message ?? "No editable record."}`,
       );
       return;
     }
