@@ -1045,7 +1045,7 @@ function AgentList() {
             </table>
           </div>
         ) : (
-          <EmptyState title={search || statusFilter !== "all" ? "No matching agents" : "No agent records yet"} hint={search || statusFilter !== "all" ? "Change the search or status filter." : undefined} />
+          <EmptyState title={search || statusFilter !== "all" ? "No matching agents" : "No agent records yet"} {...(search || statusFilter !== "all" ? { hint: "Change the search or status filter." } : {})} />
         )}
       </Panel>
 
