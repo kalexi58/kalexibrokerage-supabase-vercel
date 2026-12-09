@@ -393,7 +393,7 @@ export const submitAgentApplication = createServerFn({ method: "POST" })
         paymentProvider: z.string().trim().max(100).nullish(),
         paymentAccountName: z.string().trim().min(2).max(140),
         paymentAccountNumber: z.string().trim().min(4).max(60),
-        password: z.string().min(8).max(72),
+        password: z.string().min(12).max(72),
         registryId: z.string().uuid().nullish(),
         village: z.string().trim().max(100).nullish(),
         declarations: z.object({
@@ -814,9 +814,11 @@ export const createAgentLogin = createServerFn({ method: "POST" })
     let uid = ag.user_id;
     if (uid) {
       const { error } = await db.auth.admin.updateUserById(uid, {
-        email: data.email,
+        email: data.email.toLowerCase(),
         password: data.password,
         email_confirm: true,
+        ban_duration: "none",
+        user_metadata: { full_name: ag.full_name },
       });
       if (error) throw new Error(error.message);
     } else {
@@ -829,19 +831,29 @@ export const createAgentLogin = createServerFn({ method: "POST" })
       if (error || !created.user)
         throw new Error(error?.message ?? "Could not create the sign-in.");
       uid = created.user.id;
-      await db.from("agents").update({ user_id: uid, email: data.email }).eq("id", ag.id);
     }
-    await db
+    const { error: agentUpdateError } = await db.from("agents")
+      .update({ user_id: uid, email: data.email.toLowerCase() }).eq("id", ag.id);
+    if (agentUpdateError) throw new Error(`Login was created, but the agent record could not be linked: ${agentUpdateError.message}`);
+    const { error: profileUpdateError } = await db
       .from("profiles")
       .update({
         full_name: ag.full_name,
-        email: data.email,
+        email: data.email.toLowerCase(),
         job_title: "Digital Agent",
         department: "Digital Agent Programme",
         phone: ag.phone,
         status: "active",
+        must_change_password: true,
       })
       .eq("id", uid);
+    if (profileUpdateError) throw new Error(`Login was updated, but the agent profile could not be synchronized: ${profileUpdateError.message}`);
+    if (ag.id) {
+      const { error: applicationUpdateError } = await db.from("agent_applications")
+        .update({ email: data.email.toLowerCase(), full_name: ag.full_name, phone: ag.phone })
+        .eq("id", (await db.from("agents").select("application_id").eq("id", ag.id).single()).data?.application_id ?? "00000000-0000-0000-0000-000000000000");
+      if (applicationUpdateError) throw new Error(`Login was updated, but the application contact details could not be synchronized: ${applicationUpdateError.message}`);
+    }
     await audit(
       context.userId,
       (context.claims?.email as string) ?? null,
