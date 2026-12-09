@@ -807,7 +807,7 @@ export const createAgentLogin = createServerFn({ method: "POST" })
     const db = await admin();
     const { data: ag } = await db
       .from("agents")
-      .select("id, full_name, user_id, phone")
+      .select("id, full_name, user_id, phone, application_id")
       .eq("id", data.agentId)
       .single();
     if (!ag) throw new Error("Agent not found.");
@@ -848,10 +848,10 @@ export const createAgentLogin = createServerFn({ method: "POST" })
       })
       .eq("id", uid);
     if (profileUpdateError) throw new Error(`Login was updated, but the agent profile could not be synchronized: ${profileUpdateError.message}`);
-    if (ag.id) {
+    if (ag.application_id) {
       const { error: applicationUpdateError } = await db.from("agent_applications")
         .update({ email: data.email.toLowerCase(), full_name: ag.full_name, phone: ag.phone })
-        .eq("id", (await db.from("agents").select("application_id").eq("id", ag.id).single()).data?.application_id ?? "00000000-0000-0000-0000-000000000000");
+        .eq("id", ag.application_id);
       if (applicationUpdateError) throw new Error(`Login was updated, but the application contact details could not be synchronized: ${applicationUpdateError.message}`);
     }
     await audit(
