@@ -16,6 +16,7 @@ import { useSession, logAudit } from "@/hooks/useSession";
 import { NoAccess } from "@/components/records";
 import { supabase } from "@/integrations/supabase/client";
 import { createBrandSignatureUpload, getBrandSignature } from "@/lib/brand.functions";
+import { archiveRecord } from "@/lib/records";
 import type { Database } from "@/integrations/supabase/types";
 
 type Template = Database["public"]["Tables"]["brand_templates"]["Row"];
@@ -40,7 +41,7 @@ function BrandCentre() {
   const [busy, setBusy] = useState(false); const [dirty, setDirty] = useState(false);
   const upload = useServerFn(createBrandSignatureUpload); const sign = useServerFn(getBrandSignature);
   const staff = !!session?.profile && session.profile.status === "active" && session.roles.length > 0;
-  const q = useQuery({ queryKey: ["brand-templates"], enabled: staff, queryFn: async () => { const { data, error } = await supabase.from("brand_templates").select("*").is("file_path", null).order("updated_at", { ascending: false }); if (error) throw error; return data; } });
+  const q = useQuery({ queryKey: ["brand-templates"], enabled: staff, queryFn: async () => { const { data, error } = await supabase.from("brand_templates").select("*").order("updated_at", { ascending: false }); if (error) throw error; return (data ?? []).filter(row => !(row as unknown as { archived_at?: string | null }).archived_at); } });
   const signed = useQuery({ queryKey: ["brand-signature", id, draft.signature_path], enabled: !!id && !!draft.signature_path, queryFn: () => id ? sign({ data: { id } }) : null });
   useEffect(() => { if (!signature) { setPreview(null); return; } const url = URL.createObjectURL(signature); setPreview(url); return () => URL.revokeObjectURL(url); }, [signature]);
   function update<K extends keyof Draft>(key: K, value: Draft[K]) { setDraft(p => ({ ...p, [key]: value })); setDirty(true); }
@@ -64,7 +65,29 @@ function BrandCentre() {
       await qc.invalidateQueries({ queryKey: ["brand-templates"] }); toast.success("Template saved");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not save template"); } finally { setBusy(false); }
   }
-  async function remove() { if (!id || !window.confirm("Delete this saved template?")) return; setBusy(true); const { error } = await supabase.from("brand_templates").delete().eq("id", id); setBusy(false); if (error) { toast.error(error.message); return; } setDirty(false); setId(null); setDraft(fresh()); setSignature(null); qc.invalidateQueries({ queryKey: ["brand-templates"] }); toast.success("Template deleted"); }
+  async function remove() {
+    if (!id || !session || !window.confirm("Move this template to the Company Archive? It can be restored for 30 days.")) return;
+    setBusy(true);
+    try {
+      await archiveRecord({
+        table: "brand_templates",
+        id,
+        entityRef: `KBL-BRAND-${id.slice(0, 8).toUpperCase()}`,
+        title: draft.name,
+        previousStatus: "active",
+        reason: "Removed from Brand Centre",
+        actorId: session.userId,
+        actorEmail: session.email,
+      });
+      setDirty(false); setId(null); setDraft(fresh()); setSignature(null);
+      await qc.invalidateQueries({ queryKey: ["brand-templates"] });
+      toast.success("Template moved to the Company Archive.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "The template could not be archived.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const field = (key: "name" | "heading" | "doc_date" | "signatory_name" | "signatory_title", label: string, type = "text") => <div className="space-y-1"><Label htmlFor={`brand-${key}`}>{label}</Label><Input id={`brand-${key}`} type={type} value={draft[key] ?? ""} onChange={e => update(key, e.target.value)} /></div>;
   const accent = draft.accent === "navy" ? "border-navy" : draft.accent === "green" ? "border-success" : "border-gold";
   return <AppShell><div className="no-print"><PageHeader title="Brand Centre" actions={<Button variant="outline" onClick={() => choose()}><FilePlus2 />New template</Button>} /></div>
