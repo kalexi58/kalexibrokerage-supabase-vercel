@@ -55,10 +55,11 @@ export const lookupLoginIdentity = createServerFn({ method: "POST" })
     const row = Array.isArray(rows) ? rows[0] : null;
     if (!row) return null;
     let photoUrl = row.photo_url as string | null;
+    const photoBucket = (row.photo_bucket as string | null) ?? "kalexi-avatars";
     if (photoUrl && !/^https?:\/\//.test(photoUrl)) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: signed } = await supabaseAdmin.storage
-        .from("kalexi-avatars")
+        .from(photoBucket)
         .createSignedUrl(photoUrl, 600);
       photoUrl = signed?.signedUrl ?? null;
     }
