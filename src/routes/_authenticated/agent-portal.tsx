@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/AppShell";
 import { AgentIdCard } from "@/components/AgentIdCard";
 import { AgentMessages } from "@/components/AgentMessages";
+import { AgentPhotoSettings } from "@/components/AgentPhotoSettings";
 import { validAgent } from "@/lib/agent-rules";
 import { DEAL_STAGES, DEAL_STAGE_LABEL, formatMoney, titleCase } from "@/lib/records";
 
@@ -665,6 +666,7 @@ function AgentPortal() {
 
         {tab === "card" && (
           <section className={box}>
+            {active ? <AgentPhotoSettings currentUrl={me.photoUrl} /> : null}
             <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-display font-semibold">My official ID card</h2>
               <Button size="sm" disabled={!active} onClick={() => window.print()}>Download / print</Button></div>
             {active ? <div className="document-print-root"><AgentIdCard agent={me} photoUrl={me.photoUrl} signatureUrl={me.signatureUrl} /></div> : <p className="text-sm text-muted-foreground">Your card is unavailable while your account is {me.status} or expired.</p>}
