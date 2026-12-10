@@ -26,8 +26,14 @@ export function DocumentExportToolbar() {
 
   async function downloadPdf(mode: "download" | "print" = "download") {
     if (busy) return;
+    const printRoots = Array.from(
+      document.querySelectorAll<HTMLElement>(".document-print-root"),
+    );
     const target =
-      document.querySelector<HTMLElement>(".document-print-root") ??
+      printRoots.find((root) => {
+        const style = window.getComputedStyle(root);
+        return style.display !== "none" && style.visibility !== "hidden" && root.getClientRects().length > 0;
+      }) ??
       document.querySelector<HTMLElement>("main.workspace-main");
 
     if (!target) {
