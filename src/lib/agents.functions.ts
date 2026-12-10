@@ -868,19 +868,35 @@ export const createAgentLogin = createServerFn({ method: "POST" })
   });
 
 async function tokenState(db: any, agentId: string) {
-  const [{ count }, { data: red }] = await Promise.all([
-    db.from("clients").select("id", { count: "exact", head: true }).eq("agent_id", agentId),
+  const [ledgerResult, redemptionResult] = await Promise.all([
+    db.from("agent_token_ledger").select("token_delta").eq("agent_id", agentId),
     db.from("agent_redemptions").select("tokens_used, status").eq("agent_id", agentId),
   ]);
-  const used = (red ?? [])
-    .filter((r: any) => r.status !== "rejected")
-    .reduce((n: number, r: any) => n + r.tokens_used, 0);
-  const earned = count ?? 0;
-  return {
-    earned,
-    available: Math.max(0, earned - used),
-    canRedeem: earned - used > 0,
-  };
+
+  if (ledgerResult.error) {
+    console.error("[agent rewards] Token ledger could not be read:", ledgerResult.error.message);
+    throw new Error("Your reward balance could not be verified. Refresh the dashboard or contact Kalexi.");
+  }
+  if (redemptionResult.error) {
+    console.error("[agent rewards] Redemption reservations could not be read:", redemptionResult.error.message);
+    throw new Error("Your pending reward requests could not be verified. Refresh the dashboard or contact Kalexi.");
+  }
+
+  const earned = (ledgerResult.data ?? []).reduce(
+    (total: number, entry: any) => total + Number(entry.token_delta ?? 0),
+    0,
+  );
+  const reserved = (redemptionResult.data ?? [])
+    .filter((row: any) => row.status !== "rejected")
+    .reduce((total: number, row: any) => total + Number(row.tokens_used ?? 0), 0);
+  const available = earned - reserved;
+
+  if (available < 0) {
+    console.error("[agent rewards] Negative available token balance.", { agentId, earned, reserved });
+    throw new Error("Your reward balance needs company review. Contact Kalexi before requesting payment.");
+  }
+
+  return { earned, reserved, available, canRedeem: available > 0 };
 }
 
 /** Agent: own dashboard - never exposes other agents' identities. */
@@ -920,7 +936,7 @@ export const getAgentDashboard = createServerFn({ method: "POST" })
           .limit(20),
         db
           .from("agent_redemptions")
-          .select("id, amount, currency, status, created_at")
+          .select("id, tokens_used, amount, currency, status, created_at")
           .eq("agent_id", me.id)
           .order("created_at", { ascending: false }),
       ]);
