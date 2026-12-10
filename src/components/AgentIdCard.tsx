@@ -23,7 +23,7 @@ export interface CardAgent {
   company_phone?: string | null;
 }
 
-type PdfDownload = () => Promise<void>;
+type PdfDownload = (mode?: "download" | "print") => Promise<void>;
 
 type PdfTheme = typeof DEFAULT_AGENT_ID_THEME;
 
@@ -260,7 +260,7 @@ export function AgentIdCard({
     }
   }, [a.agent_code]);
 
-  const downloadPdf = useCallback(async () => {
+  const downloadPdf = useCallback(async (mode: "download" | "print" = "download") => {
     const width = Number(theme.widthMm);
     const height = Number(theme.heightMm);
 
@@ -517,7 +517,15 @@ export function AgentIdCard({
       .replace(/[^a-z0-9]+/gi, "-")
       .replace(/^-|-$/g, "");
 
-    pdf.save(`Kalexi-Agent-ID-${safeName || "Agent"}.pdf`);
+    if (mode === "print") {
+      const printUrl = pdf.output("bloburl");
+      const printWindow = window.open(String(printUrl), "_blank");
+      if (!printWindow) {
+        throw new Error("Your browser blocked the print-ready ID. Allow pop-ups for Kalexi and try again.");
+      }
+    } else {
+      pdf.save(`Kalexi-Agent-ID-${safeName || "Agent"}.pdf`);
+    }
   }, [
     a,
     theme,
