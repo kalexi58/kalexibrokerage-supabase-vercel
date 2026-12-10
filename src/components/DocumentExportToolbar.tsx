@@ -24,7 +24,7 @@ function rgbFromComputedColor(value: string) {
 export function DocumentExportToolbar() {
   const [busy, setBusy] = useState(false);
 
-  async function downloadPdf() {
+  async function downloadPdf(mode: "download" | "print" = "download") {
     if (busy) return;
     const target =
       document.querySelector<HTMLElement>(".document-print-root") ??
@@ -32,6 +32,12 @@ export function DocumentExportToolbar() {
 
     if (!target) {
       toast.error("No printable document or page content was found.");
+      return;
+    }
+
+    const printWindow = mode === "print" ? window.open("about:blank", "_blank") : null;
+    if (mode === "print" && !printWindow) {
+      toast.error("Your browser blocked the print window. Allow pop-ups for Kalexi and try again.");
       return;
     }
 
@@ -128,32 +134,33 @@ export function DocumentExportToolbar() {
         target.querySelector("h2")?.textContent?.trim() ||
         document.title ||
         "Kalexi-document";
-      pdf.save(`${safeFilename(heading)}-${new Date().toISOString().slice(0, 10)}.pdf`);
+      if (mode === "print" && printWindow) {
+        printWindow.location.href = String(pdf.output("bloburl"));
+        toast.success("Your print-ready document has opened in a new tab. Use the PDF viewer's print control.", { id: toastId });
+      } else {
+        pdf.save(`${safeFilename(heading)}-${new Date().toISOString().slice(0, 10)}.pdf`);
+        toast.success(`PDF saved successfully (${pageCount} page${pageCount === 1 ? "" : "s"}).`, { id: toastId });
+      }
       canvas.width = 0;
       canvas.height = 0;
       pageCanvas.width = 0;
       pageCanvas.height = 0;
-      toast.success(`PDF saved successfully (${pageCount} page${pageCount === 1 ? "" : "s"}).`, { id: toastId });
     } catch (error) {
       console.error("[Kalexi PDF export]", error);
-      toast.error(error instanceof Error ? error.message : "PDF export failed. Try the Print option.", { id: toastId });
+      printWindow?.close();
+      toast.error(error instanceof Error ? error.message : "PDF export failed. Try downloading the document.", { id: toastId });
     } finally {
       setBusy(false);
     }
   }
 
   function printDocument() {
-    try {
-      window.print();
-    } catch (error) {
-      console.error("[Kalexi print]", error);
-      toast.error("The print dialog could not be opened in this browser. Use Download PDF instead.");
-    }
+    void downloadPdf("print");
   }
 
   return (
     <div className="no-print mb-4 flex flex-wrap items-center justify-end gap-2" data-pdf-ignore>
-      <Button type="button" variant="outline" size="sm" onClick={printDocument}>
+      <Button type="button" variant="outline" size="sm" onClick={printDocument} disabled={busy}>
         <Printer className="mr-2 h-4 w-4" />
         Print
       </Button>
