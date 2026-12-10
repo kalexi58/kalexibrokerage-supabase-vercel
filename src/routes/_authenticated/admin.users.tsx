@@ -295,11 +295,21 @@ function UsersPage() {
                   <p className="mt-1 text-xs text-muted-foreground">{agent.phone} · {agent.email}</p>
                   <p className="mt-2 text-xs text-muted-foreground">Referral code: {agent.referral_code || "Not assigned"}</p>
                 </div>
-                <div className="text-right text-xs text-muted-foreground">
+                <div className="flex flex-col items-end gap-2 text-right text-xs text-muted-foreground">
                   <p className="font-medium text-foreground">{agent.user_id ? "Linked login" : "No login linked"}</p>
                   <p>{agent.login_status}</p>
                   <p>{agent.last_login_at ? `Last login ${new Date(agent.last_login_at).toLocaleString()}` : "No login recorded"}</p>
-                  <Link to="/agents" className="mt-2 inline-block text-primary underline underline-offset-4">Open agent management</Link>
+                  {agent.user_id ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={resetPassword.isPending || agent.status !== "active"}
+                      onClick={() => resetPassword.mutate({ userId: agent.user_id!, email: agent.email })}
+                    >
+                      {resetPassword.isPending ? "Resetting…" : "Reset password"}
+                    </Button>
+                  ) : null}
+                  <Link to="/agents" className="mt-1 inline-block text-primary underline underline-offset-4">Open agent management</Link>
                 </div>
               </CardContent>
             </Card>
@@ -329,9 +339,23 @@ function UsersPage() {
             Give this to {tempPassword?.email} privately. It is shown once and must be changed on
             first sign-in.
           </p>
-          <p className="ref-mono rounded-md border bg-muted px-4 py-3 text-center text-base">
-            {tempPassword?.password}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="ref-mono min-w-0 flex-1 break-all rounded-md border bg-muted px-4 py-3 text-center text-base">
+              {tempPassword?.password}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (!tempPassword?.password) return;
+                void navigator.clipboard.writeText(tempPassword.password)
+                  .then(() => toast.success("Temporary password copied."))
+                  .catch(() => toast.error("Could not copy the password. Select and copy it manually."));
+              }}
+            >
+              Copy
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 
