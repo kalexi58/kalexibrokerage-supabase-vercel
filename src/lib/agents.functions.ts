@@ -383,7 +383,7 @@ export const submitAgentApplication = createServerFn({ method: "POST" })
       .object({
         token,
         fullName: z.string().trim().min(2).max(140),
-        phone: z.string().trim().min(7).max(40).regex(/^[+0-9().\s-]+$/).refine((value) => value.replace(/\D/g, "").length >= 7 && value.replace(/\\D/g, "").length <= 20),
+        phone: z.string().trim().min(7).max(40).regex(/^[+0-9().\s-]+$/).refine((value) => value.replace(/\D/g, "").length >= 7 && value.replace(/\D/g, "").length <= 20),
         email: z.string().trim().email().max(255),
         dateOfBirth: z.string().trim().max(20).nullish(),
         gender: z.string().trim().max(30).nullish(),
