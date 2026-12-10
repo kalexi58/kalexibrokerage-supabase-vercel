@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { CalendarDays, Clock, MapPin, ClipboardList, Building2, Share2 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -34,6 +34,7 @@ const TIPS = [
   "Never collect money from clients — all payments go to official Kalexi accounts.",
 ];
 const TRACKED_DEAL_STAGES = DEAL_STAGES.filter((stage) => stage !== "archived");
+type AgentIdAction = (mode?: "download" | "print") => Promise<void>;
 
 function AgentPortal() {
   const navigate = useNavigate();
@@ -68,6 +69,10 @@ function AgentPortal() {
   const requestCommissionPayout = useServerFn(requestAgentCommissionPayout);
   const [tab, setTab] = useState<"overview" | "clients" | "properties" | "events" | "card" | "messages" | "account">("overview");
   const [tokensToRedeem, setTokensToRedeem] = useState(1);
+  const [agentIdAction, setAgentIdAction] = useState<AgentIdAction | null>(null);
+  const onAgentIdActionReady = useCallback((action: AgentIdAction | null) => {
+    setAgentIdAction(() => action);
+  }, []);
   const [commissionAmounts, setCommissionAmounts] = useState<Record<string, string>>({});
   async function signOut() { qc.clear(); await supabase.auth.signOut(); navigate({ to: "/", replace: true }); }
   const d = q.data;
@@ -132,10 +137,24 @@ function AgentPortal() {
     try {
       const requestTokens = Math.min(tokensToRedeem, tokens.available);
       const r = await redeemTokens({ data: { tokens: requestTokens } });
-      toast.success(`Redemption of UGX ${r.amount.toLocaleString()} requested. Finance will contact you.`);
+      toast.success(`Your request for ${r.tokens} token${r.tokens === 1 ? "" : "s"} has been sent to Kalexi for verification. Payment follows approval.`);
+      setTokensToRedeem(1);
       await qc.invalidateQueries({ queryKey: ["agent-dashboard"] });
     }
     catch (e) { toast.error((e as Error).message); }
+  }
+
+  async function runAgentIdAction(mode: "download" | "print") {
+    if (!agentIdAction) {
+      toast.error("Your ID PDF is still being prepared. Wait for the verification code to load.");
+      return;
+    }
+    try {
+      await agentIdAction(mode);
+      toast.success(mode === "print" ? "Print-ready agent ID opened." : "Agent ID PDF downloaded.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The agent ID could not be prepared.");
+    }
   }
 
   async function redeemCommission(currency: string, amount: number) {
@@ -163,9 +182,9 @@ function AgentPortal() {
           <p className="text-sm text-muted-foreground">{me.agent_code} · {me.district ?? "—"} <StatusPill value={me.status} /></p>
         </div>
 
-        <div className="no-print grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <div className="no-print flex gap-2 overflow-x-auto pb-2">
           {([["overview", "Overview"], ["clients", "My clients"], ["properties", "Available properties"], ["events", `Upcoming events (${eventsQuery.data?.length ?? 0})`], ["card", "ID card"], ["messages", `Messages (${d.notices.length})`], ["account", "My account"]] as const).map(([k, l]) => (
-            <Button key={k} size="sm" variant={tab === k ? "default" : "outline"} onClick={() => setTab(k)}>{l}</Button>
+            <Button key={k} size="sm" className="shrink-0 rounded-full px-4" variant={tab === k ? "default" : "outline"} onClick={() => setTab(k)}>{l}</Button>
           ))}
         </div>
 
@@ -219,7 +238,7 @@ function AgentPortal() {
                 <Button className="w-full" disabled={!active || !tokens.available || tokensToRedeem < 1} onClick={redeem}>Request point redemption</Button>
                 {d.redemptions.length ? (
                   <ul className="mt-4 divide-y text-sm">{d.redemptions.map((r) => (
-                    <li key={r.id} className="flex justify-between py-2"><span>UGX {Number(r.amount).toLocaleString()}<br /><span className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</span></span><StatusPill value={r.status} /></li>
+                    <li key={r.id} className="flex items-center justify-between gap-3 py-3"><span><strong className="block">UGX {Number(r.amount).toLocaleString()}</strong><span className="text-xs text-muted-foreground">{Number(r.tokens_used)} token{Number(r.tokens_used) === 1 ? "" : "s"} · {new Date(r.created_at).toLocaleDateString()}</span></span><StatusPill value={r.status} /></li>
                   ))}</ul>
                 ) : null}
               </section>
@@ -668,9 +687,9 @@ function AgentPortal() {
         {tab === "card" && (
           <section className={box}>
             {active ? <AgentPhotoSettings currentUrl={me.photoUrl} /> : null}
-            <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-display font-semibold">My official ID card</h2>
-              <Button size="sm" disabled={!active} onClick={() => window.print()}>Download / print</Button></div>
-            {active ? <div className="document-print-root"><AgentIdCard agent={me} photoUrl={me.photoUrl} signatureUrl={me.signatureUrl} /></div> : <p className="text-sm text-muted-foreground">Your card is unavailable while your account is {me.status} or expired.</p>}
+            <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display font-semibold">My official ID card</h2><p className="text-xs text-muted-foreground">Download a print-ready PDF with your QR verification and agent details.</p></div>
+              <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={!active || !agentIdAction} onClick={() => void runAgentIdAction("print")}>Print ID</Button><Button size="sm" disabled={!active || !agentIdAction} onClick={() => void runAgentIdAction("download")}>Download ID PDF</Button></div></div>
+            {active ? <div className="document-print-root"><AgentIdCard agent={me} photoUrl={me.photoUrl} signatureUrl={me.signatureUrl} onDownloadReady={onAgentIdActionReady} /></div> : <p className="text-sm text-muted-foreground">Your card is unavailable while your account is {me.status} or expired.</p>}
           </section>
         )}
 
@@ -683,7 +702,7 @@ function AgentPortal() {
         {tab === "messages" && (
           <section className={box}>
             <AgentMessages />
-            <h2 className="mb-3 font-display font-semibold">Messages from Kalexi</h2>
+            <h2 className="mb-3 mt-8 font-display font-semibold">Company announcements</h2>
             {d.notices.length ? d.notices.map((n) => (
               <article key={n.id} className="border-b py-3 last:border-0"><p className="font-medium">{n.title}</p>
                 <p className="whitespace-pre-wrap text-sm text-muted-foreground">{n.body}</p>
