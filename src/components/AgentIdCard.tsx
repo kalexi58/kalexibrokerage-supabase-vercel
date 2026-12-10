@@ -272,6 +272,12 @@ export function AgentIdCard({
       throw new Error(qrError ? "The verification QR code could not be generated." : "The QR code is still being generated. Try again shortly.");
     }
 
+    // Open synchronously from the button click so mobile browsers do not block the print tab.
+    const printWindow = mode === "print" ? window.open("about:blank", "_blank") : null;
+    if (mode === "print" && !printWindow) {
+      throw new Error("Your browser blocked the print window. Allow pop-ups for Kalexi and try again.");
+    }
+
     const background = pdfRgb(theme.background, [255, 255, 255]);
     const foreground = pdfRgb(theme.text, [30, 30, 30]);
     const accent = pdfRgb(theme.accent, [20, 65, 100]);
@@ -517,12 +523,8 @@ export function AgentIdCard({
       .replace(/[^a-z0-9]+/gi, "-")
       .replace(/^-|-$/g, "");
 
-    if (mode === "print") {
-      const printUrl = pdf.output("bloburl");
-      const printWindow = window.open(String(printUrl), "_blank");
-      if (!printWindow) {
-        throw new Error("Your browser blocked the print-ready ID. Allow pop-ups for Kalexi and try again.");
-      }
+    if (mode === "print" && printWindow) {
+      printWindow.location.href = String(pdf.output("bloburl"));
     } else {
       pdf.save(`Kalexi-Agent-ID-${safeName || "Agent"}.pdf`);
     }
