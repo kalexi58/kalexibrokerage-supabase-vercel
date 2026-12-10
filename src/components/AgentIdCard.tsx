@@ -23,7 +23,7 @@ export interface CardAgent {
   company_phone?: string | null;
 }
 
-type PdfDownload = (mode?: "download" | "print") => Promise<void>;
+type PdfDownload = (mode?: "download" | "print" | "share") => Promise<void>;
 
 type PdfTheme = typeof DEFAULT_AGENT_ID_THEME;
 
@@ -260,7 +260,7 @@ export function AgentIdCard({
     }
   }, [a.agent_code]);
 
-  const downloadPdf = useCallback(async (mode: "download" | "print" = "download") => {
+  const downloadPdf = useCallback(async (mode: "download" | "print" | "share" = "download") => {
     const width = Number(theme.widthMm);
     const height = Number(theme.heightMm);
 
@@ -294,15 +294,17 @@ export function AgentIdCard({
 
     const photoPng = await urlToPng(photoUrl);
     const signaturePng = await urlToPng(authorizedSignatureUrl);
-    const barcodePng = await svgToPng(barcodeRef.current);
-        // KalexiMark renders as inline SVG, not an <img>. Capture that exact
-    // displayed SVG instead of searching for a non-existent image element.
+    // Optional artwork must never block the official ID PDF. The barcode and
+    // company mark both have vector/text fallbacks drawn directly by jsPDF.
+    const barcodePng = await svgToPng(barcodeRef.current).catch((error) => {
+      console.warn("[Agent ID PDF] Barcode image conversion skipped; using text fallback.", error);
+      return null;
+    });
     const logoSvg = logoContainerRef.current?.querySelector("svg") ?? null;
-    const logoPng = await svgToPng(logoSvg);
-
-    if (!logoPng) {
-      throw new Error("Could not convert the Kalexi logo into the PDF. Refresh the card and try again.");
-    }
+    const logoPng = await svgToPng(logoSvg).catch((error) => {
+      console.warn("[Agent ID PDF] Logo image conversion skipped; using vector fallback.", error);
+      return null;
+    });
 
     const margin = 3.5;
     const headerHeight = 10;
@@ -327,8 +329,19 @@ export function AgentIdCard({
       pdf.rect(0.5, 0.5, width - 1, headerHeight, "F");
       pdf.setTextColor(...accentText);
 
-      // Embed the actual displayed Kalexi image logo in the PDF.
-      pdf.addImage(logoPng, "PNG", margin, 1.6, 6.5, 6.5);
+      // Embed the logo when possible. If the browser cannot rasterise its SVG,
+      // draw a clean, self-contained company mark directly into the PDF.
+      if (logoPng) {
+        pdf.addImage(logoPng, "PNG", margin, 1.6, 6.5, 6.5);
+      } else {
+        pdf.setFillColor(...accentText);
+        pdf.roundedRect(margin, 1.7, 6.2, 6.2, 1, 1, "F");
+        pdf.setTextColor(...accent);
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(8);
+        pdf.text("K", margin + 3.1, 6.2, { align: "center" });
+        pdf.setTextColor(...accentText);
+      }
 
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(7);
@@ -523,10 +536,23 @@ export function AgentIdCard({
       .replace(/[^a-z0-9]+/gi, "-")
       .replace(/^-|-$/g, "");
 
+    const filename = `Kalexi-Agent-ID-${safeName || "Agent"}.pdf`;
     if (mode === "print" && printWindow) {
       printWindow.location.href = String(pdf.output("bloburl"));
+    } else if (mode === "share") {
+      const file = new File([pdf.output("blob")], filename, { type: "application/pdf" });
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        await navigator.share({
+          title: "Kalexi Digital Agent ID",
+          text: `Official Digital Agent ID for ${a.full_name} (${a.agent_code}).`,
+          files: [file],
+        });
+      } else {
+        pdf.save(filename);
+        throw new Error("File sharing is not supported in this browser. Your PDF was downloaded and can be shared from your device.");
+      }
     } else {
-      pdf.save(`Kalexi-Agent-ID-${safeName || "Agent"}.pdf`);
+      pdf.save(filename);
     }
   }, [
     a,
