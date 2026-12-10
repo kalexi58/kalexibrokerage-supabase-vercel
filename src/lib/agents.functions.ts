@@ -15,6 +15,13 @@ import {
 } from "@/lib/agent-id-theme";
 
 const BUCKET = "kalexi-vault";
+
+function normalizePhoneForStorage(value: string): string {
+  const digits = value.replace(/\\D/g, "");
+  if (digits.length === 10 && digits.startsWith("0")) return `+256${digits.slice(1)}`;
+  if (digits.length === 9 && digits.startsWith("7")) return `+256${digits}`;
+  return `+${digits}`;
+}
 const token = z.string().trim().min(10).max(200);
 
 async function admin() {
@@ -411,6 +418,9 @@ export const submitAgentApplication = createServerFn({ method: "POST" })
     const c = await openCampaign(data.token);
     if (!c?.open) throw new Error("This registration link is closed.");
     const db = await admin();
+    const normalizedEmail = data.email.trim().toLowerCase();
+    const normalizedPhone = normalizePhoneForStorage(data.phone);
+
     const { data: dup } = await db
       .from("agent_applications")
       .select("id")
@@ -418,8 +428,24 @@ export const submitAgentApplication = createServerFn({ method: "POST" })
       .in("status", ["pending", "approved"])
       .maybeSingle();
     if (dup) throw new Error("An application with this ID number is already on record.");
+
+    const { data: phoneAvailable, error: phoneLookupError } = await db.rpc(
+      "profile_phone_available",
+      { _phone: normalizedPhone, _exclude_user_id: null },
+    );
+    if (phoneLookupError) throw new Error("Could not verify whether that phone number is already registered.");
+    if (!phoneAvailable) throw new Error("That phone number is already registered. Each user must have a unique number.");
+
+    const { data: existingEmail, error: emailLookupError } = await db
+      .from("profiles")
+      .select("id")
+      .ilike("email", normalizedEmail)
+      .limit(1);
+    if (emailLookupError) throw new Error("Could not verify whether that email is already registered.");
+    if (existingEmail?.length) throw new Error("That email already has an account. Sign in instead.");
+
     const { data: created, error: authErr } = await db.auth.admin.createUser({
-      email: data.email.toLowerCase(),
+      email: normalizedEmail,
       password: data.password,
       email_confirm: true,
       user_metadata: { full_name: data.fullName, job_title: "Digital Agent (pending)" },
@@ -435,7 +461,7 @@ export const submitAgentApplication = createServerFn({ method: "POST" })
       .update({
         job_title: "Digital Agent (pending)",
         department: "Digital Agent Programme",
-        phone: data.phone,
+        phone: normalizedPhone,
       })
       .eq("id", created.user.id)
       .select("id")
@@ -449,8 +475,8 @@ export const submitAgentApplication = createServerFn({ method: "POST" })
       .insert({
         campaign_id: c.id,
         full_name: data.fullName,
-        phone: data.phone,
-        email: data.email.toLowerCase(),
+        phone: normalizedPhone,
+        email: normalizedEmail,
         date_of_birth: data.dateOfBirth || null,
         gender: data.gender ?? null,
         nationality: data.nationality ?? null,
@@ -482,7 +508,7 @@ export const submitAgentApplication = createServerFn({ method: "POST" })
         .from("agent_registry")
         .update({ linked_application_id: row.id, status: "linked" })
         .eq("id", data.registryId);
-    await audit(null, data.email, "agent.application_submitted", row.id);
+    await audit(null, normalizedEmail, "agent.application_submitted", row.id);
     return { reference: row.application_ref };
   });
 
