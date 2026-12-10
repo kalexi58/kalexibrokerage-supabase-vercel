@@ -47,7 +47,8 @@ export const lookupLoginIdentity = createServerFn({ method: "POST" })
     // using the API-key header handling defined in integrations/supabase/client.ts.
     let loginEmail = data.identifier;
     if (!loginEmail.includes("@")) {
-      const { data: phoneRows, error: phoneError } = await supabase.rpc("login_email_by_phone", {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: phoneRows, error: phoneError } = await supabaseAdmin.rpc("login_email_by_phone", {
         _phone: loginEmail,
       });
       if (phoneError) {
@@ -89,7 +90,8 @@ export const signInWithPhone = createServerFn({ method: "POST" })
     z.object({ phone: phoneSchema, password: z.string().min(1).max(256) }).parse(input),
   )
   .handler(async ({ data }) => {
-    const { data: rows, error: lookupError } = await supabase.rpc("login_email_by_phone", {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error: lookupError } = await supabaseAdmin.rpc("login_email_by_phone", {
       _phone: data.phone,
     });
     if (lookupError) {
@@ -126,7 +128,8 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     let email = data.identifier;
     if (!email.includes("@")) {
-      const { data: rows, error } = await supabase.rpc("login_email_by_phone", {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: rows, error } = await supabaseAdmin.rpc("login_email_by_phone", {
         _phone: data.identifier,
       });
       if (error) {
@@ -147,6 +150,13 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
     }
     return { accepted: true };
   });
+
+function normalizePhoneForStorage(value: string): string {
+  const digits = value.replace(/\\D/g, "");
+  if (digits.length === 10 && digits.startsWith("0")) return `+256${digits.slice(1)}`;
+  if (digits.length === 9 && digits.startsWith("7")) return `+256${digits}`;
+  return `+${digits}`;
+}
 
 async function assertSuperAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase
@@ -204,9 +214,29 @@ export const adminCreateUser = createServerFn({ method: "POST" })
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    const normalizedEmail = data.email.trim().toLowerCase();
+    const normalizedPhone = data.phone?.trim() ? normalizePhoneForStorage(data.phone) : null;
+
+    const { data: existingEmail, error: emailLookupError } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .ilike("email", normalizedEmail)
+      .limit(1);
+    if (emailLookupError) throw new Error("Could not verify whether that email is already registered.");
+    if (existingEmail?.length) throw new Error("That email address is already registered to another account.");
+
+    if (normalizedPhone) {
+      const { data: phoneAvailable, error: phoneLookupError } = await supabaseAdmin.rpc(
+        "profile_phone_available",
+        { _phone: normalizedPhone, _exclude_user_id: null },
+      );
+      if (phoneLookupError) throw new Error("Could not verify whether that phone number is already registered.");
+      if (!phoneAvailable) throw new Error("That phone number is already registered to another account.");
+    }
+
     const password = temporaryPassword();
     const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
-      email: data.email,
+      email: normalizedEmail,
       password,
       email_confirm: true,
       user_metadata: { full_name: data.fullName },
@@ -219,7 +249,7 @@ export const adminCreateUser = createServerFn({ method: "POST" })
         full_name: data.fullName,
         department: data.department ?? null,
         job_title: data.jobTitle ?? null,
-        phone: data.phone ?? null,
+        phone: normalizedPhone,
         must_change_password: true,
         status: "active",
       })
