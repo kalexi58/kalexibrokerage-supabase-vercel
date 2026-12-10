@@ -3693,6 +3693,10 @@ export type Database = {
         Args: { _phone: string };
         Returns: { email: string }[];
       };
+      profile_phone_available: {
+        Args: { _phone: string; _exclude_user_id?: string | null };
+        Returns: boolean;
+      };
       maintenance_access_allowed: {
         Args: never;
         Returns: boolean;
