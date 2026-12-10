@@ -88,7 +88,7 @@ function AgentPortal() {
       </div>
     </header>
   );
-  const box = "min-w-0 border-t pt-5";
+  const box = "min-w-0 rounded-2xl border bg-card p-5 shadow-sm";
 
   if (q.isLoading) return <div className="min-h-screen bg-background">{header}<p className="p-8 text-sm text-muted-foreground">Loading…</p></div>;
   if (q.isError) return <div className="min-h-screen bg-background">{header}
@@ -176,10 +176,16 @@ function AgentPortal() {
   return (
     <div className="min-h-screen bg-background">{header}
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-        <div className="no-print border-b pb-5">
-          <p className="text-xs uppercase tracking-[0.16em] text-primary">Welcome back</p>
-          <h1 className="font-display text-2xl font-semibold">{me.full_name}</h1>
-          <p className="text-sm text-muted-foreground">{me.agent_code} · {me.district ?? "—"} <StatusPill value={me.status} /></p>
+        <div className="no-print overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/10 via-card to-card p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Digital Agent Workspace</p>
+              <h1 className="mt-1 font-display text-2xl font-semibold sm:text-3xl">Welcome back, {me.full_name}</h1>
+              <p className="mt-2 text-sm text-muted-foreground">{me.agent_code} · {me.district ?? "District not set"}</p>
+            </div>
+            <div className="rounded-xl border bg-background/80 px-3 py-2 text-sm"><StatusPill value={me.status} /><p className="mt-1 text-[11px] text-muted-foreground">Account status</p></div>
+          </div>
+          <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Your referrals, verified property opportunities, reward balance and direct company messages are organised here.</p>
         </div>
 
         <div className="no-print flex gap-2 overflow-x-auto pb-2">
@@ -192,7 +198,7 @@ function AgentPortal() {
           <>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[["Referred clients", p.mine], ["My rank", `#${p.rank} of ${p.totalAgents}`], ["Standing", `Top ${p.topPercent}%`], ["Tokens", tokens.available]].map(([l, v]) => (
-                <div key={l as string} className="rounded-lg border bg-card p-4"><p className="text-xs text-muted-foreground">{l}</p><p className="mt-1 font-display text-xl font-semibold">{v}</p></div>
+                <div key={l as string} className="rounded-xl border bg-card p-4 shadow-sm"><p className="text-xs text-muted-foreground">{l}</p><p className="mt-1 font-display text-xl font-semibold">{v}</p></div>
               ))}
             </div>
             <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
