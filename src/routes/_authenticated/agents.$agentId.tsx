@@ -19,7 +19,7 @@ import {
   signAgentFiles,
 } from "@/lib/agents.functions";
 
-type PdfDownload = () => Promise<void>;
+type PdfDownload = (mode?: "download" | "print") => Promise<void>;
 
 export const Route = createFileRoute("/_authenticated/agents/$agentId")({
   head: () => ({
@@ -94,15 +94,15 @@ function AgentCard() {
 
   const photoUrl = a.photo_path ? photo.data?.[a.photo_path] : undefined;
 
-  async function downloadId() {
+  async function downloadId(mode: "download" | "print" = "download") {
     if (!downloadAgentId) {
       toast.error("The ID is still being prepared. Wait for the QR code and barcode to load.");
       return;
     }
 
     try {
-      await downloadAgentId();
-      toast.success("Agent ID PDF downloaded.");
+      await downloadAgentId(mode);
+      toast.success(mode === "print" ? "Print-ready agent ID opened." : "Agent ID PDF downloaded.");
     } catch (error) {
       console.error("[Agent ID PDF]", error);
       toast.error(error instanceof Error ? error.message : "Could not generate the agent ID PDF.");
@@ -146,7 +146,8 @@ function AgentCard() {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => window.print()}
+              disabled={!downloadAgentId}
+              onClick={() => void downloadId("print")}
             >
               Print ID
             </Button>
