@@ -19,7 +19,7 @@ import {
   signAgentFiles,
 } from "@/lib/agents.functions";
 
-type PdfDownload = (mode?: "download" | "print") => Promise<void>;
+type PdfDownload = (mode?: "download" | "print" | "share") => Promise<void>;
 
 export const Route = createFileRoute("/_authenticated/agents/$agentId")({
   head: () => ({
@@ -94,7 +94,7 @@ function AgentCard() {
 
   const photoUrl = a.photo_path ? photo.data?.[a.photo_path] : undefined;
 
-  async function downloadId(mode: "download" | "print" = "download") {
+  async function downloadId(mode: "download" | "print" | "share" = "download") {
     if (!downloadAgentId) {
       toast.error("The ID is still being prepared. Wait for the QR code and barcode to load.");
       return;
@@ -102,7 +102,7 @@ function AgentCard() {
 
     try {
       await downloadAgentId(mode);
-      toast.success(mode === "print" ? "Print-ready agent ID opened." : "Agent ID PDF downloaded.");
+      toast.success(mode === "print" ? "Print-ready agent ID opened." : mode === "share" ? "Agent ID PDF shared." : "Agent ID PDF downloaded.");
     } catch (error) {
       console.error("[Agent ID PDF]", error);
       toast.error(error instanceof Error ? error.message : "Could not generate the agent ID PDF.");
@@ -155,7 +155,15 @@ function AgentCard() {
             <Button
               size="sm"
               variant="outline"
-              onClick={downloadId}
+              onClick={() => void downloadId("share")}
+              disabled={!downloadAgentId}
+            >
+              Share ID PDF
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void downloadId("download")}
               disabled={!downloadAgentId}
             >
               {downloadAgentId ? "Download ID PDF" : "Preparing ID…"}
