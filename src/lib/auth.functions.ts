@@ -220,7 +220,7 @@ export const adminCreateUser = createServerFn({ method: "POST" })
     const { data: existingEmail, error: emailLookupError } = await supabaseAdmin
       .from("profiles")
       .select("id")
-      .ilike("email", normalizedEmail)
+      .eq("email", normalizedEmail)
       .limit(1);
     if (emailLookupError) throw new Error("Could not verify whether that email is already registered.");
     if (existingEmail?.length) throw new Error("That email address is already registered to another account.");
