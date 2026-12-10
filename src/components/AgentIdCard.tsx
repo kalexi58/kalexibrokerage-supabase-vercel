@@ -3,8 +3,10 @@ import JsBarcode from "jsbarcode";
 import QRCode from "qrcode";
 import { jsPDF } from "jspdf";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { DEFAULT_AGENT_ID_THEME } from "@/lib/agent-id-theme";
 import { getAgentIdTheme } from "@/lib/agents.functions";
+import { getCompanyBranding } from "@/lib/brand.functions";
 import { useSession } from "@/hooks/useSession";
 import { KalexiMark } from "@/components/KalexiMark";
 
@@ -210,10 +212,21 @@ export function AgentIdCard({
   const logoContainerRef = useRef<HTMLDivElement>(null);
 
   const session = useSession();
+  const getBranding = useServerFn(getCompanyBranding);
   const themeQuery = useQuery({
     queryKey: ["agent-id-theme", session.data?.userId],
     enabled: !!session.data?.userId,
     queryFn: () => getAgentIdTheme(),
+  });
+  // Use the single logo saved in Brand Center for both the live card and PDF.
+  // The query is shared with BrandAppearanceSettings so changes propagate
+  // without hard-coding a separate mark into the ID template.
+  const companyBrandingQuery = useQuery({
+    queryKey: ["company-branding"],
+    queryFn: () => getBranding({ data: undefined }),
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
 
   const theme = themeQuery.data?.theme ?? DEFAULT_AGENT_ID_THEME;
@@ -300,11 +313,25 @@ export function AgentIdCard({
       console.warn("[Agent ID PDF] Barcode image conversion skipped; using text fallback.", error);
       return null;
     });
-    const logoSvg = logoContainerRef.current?.querySelector("svg") ?? null;
-    const logoPng = await svgToPng(logoSvg).catch((error) => {
-      console.warn("[Agent ID PDF] Logo image conversion skipped; using vector fallback.", error);
-      return null;
-    });
+    if (companyBrandingQuery.isLoading) {
+      throw new Error("The current Brand Center logo is still loading. Try again in a moment.");
+    }
+    if (companyBrandingQuery.isError) {
+      throw new Error("The current Brand Center logo could not be loaded. Refresh the ID and try again.");
+    }
+
+    const currentBrandLogoUrl = companyBrandingQuery.data?.logoUrl;
+    const logoPng = currentBrandLogoUrl
+      ? await urlToPng(currentBrandLogoUrl)
+      : await svgToPng(logoContainerRef.current?.querySelector("svg") ?? null);
+
+    if (!logoPng) {
+      throw new Error(
+        currentBrandLogoUrl
+          ? "The current Brand Center logo could not be embedded in the PDF. Check the saved logo and try again."
+          : "No company logo is configured in Brand Center.",
+      );
+    }
 
     const margin = 3.5;
     const headerHeight = 10;
@@ -561,6 +588,9 @@ export function AgentIdCard({
     qrError,
     photoUrl,
     authorizedSignatureUrl,
+    companyBrandingQuery.data?.logoUrl,
+    companyBrandingQuery.isLoading,
+    companyBrandingQuery.isError,
   ]);
 
   useEffect(() => {
@@ -666,8 +696,17 @@ export function AgentIdCard({
           className="flex items-center gap-2.5 px-3 py-2"
           style={{ backgroundColor: theme.accent, color: theme.accentText }}
         >
-                    <div ref={logoContainerRef} className="flex h-8 w-8 shrink-0 items-center justify-center">
-            <KalexiMark className="h-8 w-8" />
+          <div ref={logoContainerRef} className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded bg-white/10">
+            {companyBrandingQuery.data?.logoUrl ? (
+              <img
+                src={companyBrandingQuery.data.logoUrl}
+                alt="Current Kalexi company logo"
+                className="h-full w-full object-contain"
+                crossOrigin="anonymous"
+              />
+            ) : (
+              <KalexiMark className="h-8 w-8" />
+            )}
           </div>
           <div className="min-w-0">
             <p className="truncate font-display text-[11px] font-semibold">Kalexi Brokerage Ltd</p>
@@ -814,6 +853,12 @@ export function AgentIdCard({
           </p>
         </div>
       </article>
+
+      {companyBrandingQuery.isError ? (
+        <p className="no-print basis-full text-xs text-destructive">
+          The current Brand Center logo could not be loaded. Refresh the ID before downloading.
+        </p>
+      ) : null}
 
       {themeQuery.isError ? (
         <p className="no-print basis-full text-xs text-destructive">
