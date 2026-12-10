@@ -12,6 +12,7 @@ export function AgentMessages({ owner }: { owner?: string }) {
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
+  const staffView = Boolean(owner);
   const q = useQuery({
     queryKey: ["agent-messages", owner],
     queryFn: () => listAgentMessages({ data: { owner } }),
@@ -60,8 +61,8 @@ export function AgentMessages({ owner }: { owner?: string }) {
             <Send className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-semibold">Direct messages to Kalexi</h2>
-            <p className="text-xs text-muted-foreground">Send a question, update or document to the company team. Replies appear here.</p>
+            <h2 className="font-display text-lg font-semibold">{staffView ? "Agent conversation" : "Direct messages to Kalexi"}</h2>
+            <p className="text-xs text-muted-foreground">{staffView ? "Review this agent’s messages and send a direct company reply." : "Send a question, update or document to the company team. Replies appear here."}</p>
           </div>
         </div>
       </div>
@@ -116,7 +117,7 @@ export function AgentMessages({ owner }: { owner?: string }) {
       <div className="space-y-3 border-t bg-card p-4 sm:p-5">
         <Textarea
           aria-label="Message to company"
-          placeholder="Write your message to the Kalexi team…"
+          placeholder={staffView ? "Write a reply to this agent…" : "Write your message to the Kalexi team…"}
           value={body}
           maxLength={4000}
           rows={3}
@@ -151,7 +152,7 @@ export function AgentMessages({ owner }: { owner?: string }) {
             />
           </label>
           <Button disabled={busy || (!body.trim() && !files.length)} onClick={() => void send()}>
-            <Send className="mr-2 h-4 w-4" />{busy ? "Sending…" : "Send to Kalexi"}
+            <Send className="mr-2 h-4 w-4" />{busy ? "Sending…" : staffView ? "Send reply" : "Send to Kalexi"}
           </Button>
         </div>
         <p className="text-[11px] text-muted-foreground">Up to 5 attachments · 20 MB each · Images, video, audio or PDF.</p>
