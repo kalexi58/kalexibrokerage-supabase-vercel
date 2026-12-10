@@ -22,8 +22,11 @@ async function resolveAgentOwner(context: any, requestedOwner?: string, write = 
   const isSelf = ownerUserId === context.userId;
 
   if (!isSelf) {
-    const permission = write ? "agents.manage" : "agents.view";
-    if (!(await hasPermission(context, permission))) {
+    const permitted = write
+      ? await hasPermission(context, "agents.manage")
+      : (await hasPermission(context, "agents.view")) ||
+        (await hasPermission(context, "agents.manage"));
+    if (!permitted) {
       throw new Error("You do not have permission to access this agent conversation.");
     }
   }
