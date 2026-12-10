@@ -34,7 +34,7 @@ const TIPS = [
   "Never collect money from clients — all payments go to official Kalexi accounts.",
 ];
 const TRACKED_DEAL_STAGES = DEAL_STAGES.filter((stage) => stage !== "archived");
-type AgentIdAction = (mode?: "download" | "print") => Promise<void>;
+type AgentIdAction = (mode?: "download" | "print" | "share") => Promise<void>;
 
 function AgentPortal() {
   const navigate = useNavigate();
@@ -144,14 +144,14 @@ function AgentPortal() {
     catch (e) { toast.error((e as Error).message); }
   }
 
-  async function runAgentIdAction(mode: "download" | "print") {
+  async function runAgentIdAction(mode: "download" | "print" | "share") {
     if (!agentIdAction) {
       toast.error("Your ID PDF is still being prepared. Wait for the verification code to load.");
       return;
     }
     try {
       await agentIdAction(mode);
-      toast.success(mode === "print" ? "Print-ready agent ID opened." : "Agent ID PDF downloaded.");
+      toast.success(mode === "print" ? "Print-ready agent ID opened." : mode === "share" ? "Agent ID PDF shared." : "Agent ID PDF downloaded.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "The agent ID could not be prepared.");
     }
@@ -694,7 +694,7 @@ function AgentPortal() {
           <section className={box}>
             {active ? <AgentPhotoSettings currentUrl={me.photoUrl} /> : null}
             <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display font-semibold">My official ID card</h2><p className="text-xs text-muted-foreground">Download a print-ready PDF with your QR verification and agent details.</p></div>
-              <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={!active || !agentIdAction} onClick={() => void runAgentIdAction("print")}>Print ID</Button><Button size="sm" disabled={!active || !agentIdAction} onClick={() => void runAgentIdAction("download")}>Download ID PDF</Button></div></div>
+              <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={!active || !agentIdAction} onClick={() => void runAgentIdAction("print")}>Print ID</Button><Button size="sm" variant="outline" disabled={!active || !agentIdAction} onClick={() => void runAgentIdAction("share")}>Share ID PDF</Button><Button size="sm" disabled={!active || !agentIdAction} onClick={() => void runAgentIdAction("download")}>Download ID PDF</Button></div></div>
             {active ? <div className="document-print-root"><AgentIdCard agent={me} photoUrl={me.photoUrl} signatureUrl={me.signatureUrl} onDownloadReady={onAgentIdActionReady} /></div> : <p className="text-sm text-muted-foreground">Your card is unavailable while your account is {me.status} or expired.</p>}
           </section>
         )}
