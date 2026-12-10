@@ -152,7 +152,7 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
   });
 
 function normalizePhoneForStorage(value: string): string {
-  const digits = value.replace(/\\D/g, "");
+  const digits = value.replace(/\D/g, "");
   if (digits.length === 10 && digits.startsWith("0")) return `+256${digits.slice(1)}`;
   if (digits.length === 9 && digits.startsWith("7")) return `+256${digits}`;
   return `+${digits}`;
