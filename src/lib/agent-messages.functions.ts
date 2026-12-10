@@ -32,10 +32,13 @@ async function resolveAgentOwner(context: any, requestedOwner?: string, write = 
     }
   }
 
-  const db = await getAdmin();
+  // Use the caller's verified JWT client. This keeps messaging independent
+  // of the optional service-role secret and lets database policies enforce
+  // ownership for every operation.
+  const db = context.supabase;
   const { data: agent, error: agentError } = await db
     .from("agents")
-    .select("id, user_id, status")
+    .select("id, user_id, status, expires_at")
     .eq("user_id", ownerUserId)
     .maybeSingle();
 
@@ -43,8 +46,13 @@ async function resolveAgentOwner(context: any, requestedOwner?: string, write = 
     console.error("[agent messages] Agent lookup failed:", agentError.message, agentError.code);
     throw new Error("The agent account could not be verified.");
   }
-  if (!agent || String(agent.status).toLowerCase() !== "active") {
-    throw new Error("An active agent account is required for messaging.");
+  if (
+    !agent ||
+    String(agent.status).toLowerCase() !== "active" ||
+    !agent.expires_at ||
+    new Date(agent.expires_at).getTime() <= Date.now()
+  ) {
+    throw new Error("An active, unexpired agent account is required for messaging.");
   }
 
   const { data: profile, error: profileError } = await db
