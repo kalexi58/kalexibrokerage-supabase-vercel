@@ -2,10 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-async function getAdmin() {
-  return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
-}
-
 async function hasPermission(context: any, permission: "agents.view" | "agents.manage") {
   const { data, error } = await context.supabase.rpc("has_permission", {
     _user_id: context.userId,
