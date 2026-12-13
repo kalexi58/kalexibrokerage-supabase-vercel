@@ -7,6 +7,10 @@ const passkeyResponse = z.record(z.string(), z.unknown());
 
 function relyingParty() {
   const request = getRequest();
+  const userAgent = request.headers.get("user-agent") ?? "";
+  if (!/Android|iPhone|iPad|iPod/i.test(userAgent)) {
+    throw new Error("Device unlock is available only on supported mobile phones and tablets.");
+  }
   const requestUrl = new URL(request.url);
   const origin = request.headers.get("origin");
   if (!origin || origin !== requestUrl.origin || !["https:", "http:"].includes(requestUrl.protocol)) {
@@ -26,7 +30,7 @@ async function activeAccount(userId: string) {
   const db = await admin();
   const { data: profile, error } = await (db as any)
     .from("profiles")
-    .select("id, email, full_name, status")
+    .select("id, email, full_name, status, must_change_password")
     .eq("id", userId)
     .maybeSingle();
 
@@ -36,6 +40,9 @@ async function activeAccount(userId: string) {
     throw new Error("Your Kalexi account is inactive. Contact an administrator before enabling passkey sign-in.");
   }
   if (!profile.email) throw new Error("Your Kalexi account has no email address for secure sign-in.");
+  if (profile.must_change_password) {
+    throw new Error("Set your new account password before enabling device unlock.");
+  }
   return profile;
 }
 
