@@ -489,11 +489,14 @@ export const completePasswordChange = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: profile, error: profileLookupError } = await supabaseAdmin
       .from("profiles")
-      .select("id, status")
+      .select("id, status, must_change_password")
       .eq("id", context.userId)
       .maybeSingle();
     if (profileLookupError || !profile || profile.status !== "active") {
       throw new Error("Your active Kalexi account could not be verified.");
+    }
+    if (!profile.must_change_password) {
+      throw new Error("This first-login password setup has already been completed. Use the normal password-change process instead.");
     }
 
     // The caller must already hold a valid authenticated session. Updating
@@ -513,6 +516,19 @@ export const completePasswordChange = createServerFn({ method: "POST" })
       throw new Error("Your password was changed, but account activation could not be completed. Retry from My Account.");
     }
 
+    await writeAudit(
+      context.userId,
+      context.claims?.email as string,
+      "user.password_changed",
+      "user",
+      context.userId,
+    );
+    return { ok: true };
+  });
+
+export const recordPasswordChange = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
     await writeAudit(
       context.userId,
       context.claims?.email as string,
