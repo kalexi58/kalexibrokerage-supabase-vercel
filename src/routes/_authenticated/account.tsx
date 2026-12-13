@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { startRegistration } from "@simplewebauthn/browser";
-import { Download, Fingerprint, ShieldCheck, Trash2 } from "lucide-react";
+import { Download, Fingerprint, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { MediaGallery } from "@/components/MediaGallery";
@@ -467,7 +467,7 @@ function AccountPage() {
               {passkeyQuery.isLoading ? <p className="text-sm text-muted-foreground">Checking registered devices…</p> : null}
               {passkeyQuery.isError ? <p className="text-sm text-destructive">Device security settings could not be loaded. Refresh this page and try again.</p> : null}
               <div className="space-y-2">
-                {(passkeyQuery.data?.devices ?? []).map((device) => (
+                {(passkeyQuery.data?.devices ?? []).map((device: { credential_id: string; friendly_name: string; device_type: string; backed_up: boolean; created_at: string }) => (
                   <div key={device.credential_id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{device.friendly_name}</p>
