@@ -43,7 +43,7 @@ export function DailyOperationsBriefing() {
         canViewCalendar
           ? supabase
               .from("calendar_events")
-              .select("id,title,starts_at")
+              .select("id,title,starts_at,location")
               .gte("starts_at", start.toISOString())
               .lt("starts_at", end.toISOString())
               .order("starts_at", { ascending: true })
@@ -112,16 +112,19 @@ export function DailyOperationsBriefing() {
       console.warn("[daily briefing] Could not store the reminder date.", error);
     }
     if (isNotificationSoundEnabled()) playNotificationSound();
-    toast.info("Daily company briefing", {
-      description: `${lines.join(" · ")}${details.length ? `\n${details.join(" · ")}` : ""}`,
-      duration: 12_000,
-      action: isNotificationSoundEnabled()
-        ? undefined
-        : {
-            label: "Enable sound",
-            onClick: enableNotificationSound,
-          },
-    });
+    toast.custom((toastId) => (
+      <section className="w-[min(92vw,460px)] overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl">
+        <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-slate-950 via-blue-950 to-indigo-900 px-5 py-4 text-white"><div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-200">Kalexi · Daily briefing</p><h2 className="mt-1 text-xl font-semibold">Your day, at a glance</h2><p className="mt-1 text-xs text-blue-100">{new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Kampala" }).format(new Date())}</p></div><button type="button" aria-label="Dismiss briefing" onClick={() => toast.dismiss(toastId)} className="rounded-lg px-2 py-1 text-lg text-white/80 hover:bg-white/10">×</button></div>
+        <div className="grid grid-cols-3 gap-2 border-b p-4"><div className="rounded-xl bg-muted/60 p-3"><p className="text-2xl font-semibold tabular-nums">{events.length}</p><p className="text-[11px] text-muted-foreground">Today’s events</p></div><div className="rounded-xl bg-muted/60 p-3"><p className="text-2xl font-semibold tabular-nums">{objectives.length}</p><p className="text-[11px] text-muted-foreground">Active goals</p></div><div className="rounded-xl bg-muted/60 p-3"><p className="text-2xl font-semibold tabular-nums">{tasks.length}</p><p className="text-[11px] text-muted-foreground">Tasks due</p></div></div>
+        <div className="max-h-64 space-y-4 overflow-y-auto p-4">
+          {events.length > 0 && <div><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Today’s programme</p><div className="space-y-2">{events.map((event) => <div key={event.id} className="rounded-lg border p-3"><p className="text-sm font-semibold">{event.title}</p><p className="mt-1 text-xs text-muted-foreground">{new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kampala" }).format(new Date(event.starts_at))}{event.location ? " · " + event.location : " · Location not specified"}</p></div>)}</div></div>}
+          {objectives.length > 0 && <div><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Company objectives</p><div className="space-y-2">{objectives.slice(0, 4).map((objective) => <div key={objective.id} className="rounded-lg border p-3"><div className="flex justify-between gap-3"><p className="text-sm font-medium">{objective.title}</p><span className="text-xs tabular-nums text-muted-foreground">{objective.progress ?? 0}%</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: Math.max(0, Math.min(100, objective.progress ?? 0)) + "%" }} /></div><p className="mt-1 text-[11px] text-muted-foreground">Target: {objective.target_date ?? "No deadline set"}</p></div>)}</div></div>}
+          {tasks.length > 0 && <div><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tasks requiring attention</p>{tasks.slice(0, 4).map((task) => <p key={task.id} className="border-b py-2 text-sm">{task.title}</p>)}</div>}
+          {!events.length && !objectives.length && !tasks.length && <p className="py-5 text-center text-sm text-muted-foreground">No scheduled items or due tasks were found for today. Keep the momentum going.</p>}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/30 p-3"><button type="button" onClick={() => { window.location.assign("/calendar"); toast.dismiss(toastId); }} className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">Open company calendar</button><div className="flex items-center gap-2">{!isNotificationSoundEnabled() && <button type="button" onClick={enableNotificationSound} className="text-xs text-muted-foreground underline">Enable sound</button>}<button type="button" onClick={() => toast.dismiss(toastId)} className="rounded-lg border px-3 py-2 text-xs font-medium">Dismiss</button></div></div>
+      </section>
+    ), { duration: 30_000, position: "top-center" });
   }, [briefing.data, day, session?.userId]);
 
   useEffect(() => {
