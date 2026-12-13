@@ -10,7 +10,7 @@ import { MediaGallery } from "@/components/MediaGallery";
 import { AvatarUploader } from "@/components/StaffAvatar";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { useRefreshSession, useSession } from "@/hooks/useSession";
-import { completePasswordChange } from "@/lib/auth.functions";
+import { completePasswordChange, recordPasswordChange } from "@/lib/auth.functions";
 import { getCompanyBranding } from "@/lib/brand.functions";
 import {
   beginPasskeyRegistration,
@@ -67,6 +67,7 @@ function AccountPage() {
   const [isMobileDevice, setIsMobileDevice] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [identityDraft, setIdentityDraft] = useState({ fullName: "", email: "", phone: "" });
   const [savingIdentity, setSavingIdentity] = useState(false);
   const [emailChangePending, setEmailChangePending] = useState(false);
@@ -170,11 +171,22 @@ function AccountPage() {
     mutationFn: async () => {
       if (password.length < 10) throw new Error("Use at least 10 characters.");
       if (password !== confirm) throw new Error("Passwords do not match.");
-      await completePasswordChange({ data: { password } });
+      if (p?.must_change_password) {
+        await completePasswordChange({ data: { password } });
+      } else {
+        if (!currentPassword) throw new Error("Enter your current password.");
+        const { error } = await supabase.auth.updateUser({
+          password,
+          current_password: currentPassword,
+        });
+        if (error) throw error;
+        await recordPasswordChange();
+      }
     },
     onSuccess: async () => {
       setPassword("");
       setConfirm("");
+      setCurrentPassword("");
       refresh();
       await queryClient.invalidateQueries({ queryKey: ["session"] });
       toast.success("Password updated");
@@ -477,6 +489,12 @@ function AccountPage() {
         <Card className="shadow-[var(--shadow-panel)]">
           <CardContent className="space-y-4 p-6">
             <p className="label-caps">Change password</p>
+            {!p?.must_change_password ? (
+              <div className="space-y-2">
+                <Label htmlFor="current-password">Current password</Label>
+                <Input id="current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+              </div>
+            ) : null}
             <div className="space-y-2">
               <Label>New password</Label>
               <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
