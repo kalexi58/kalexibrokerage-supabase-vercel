@@ -350,7 +350,7 @@ function CompanyCalendarPage() {
       {error && <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm">{error}</div>}
       {notice && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">{notice}</div>}
 
-      <section className="grid min-w-0 gap-4 xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
+      <section className="grid min-w-0 grid-cols-1 gap-4">
         <div className="rounded-2xl border bg-card p-3 shadow-sm sm:p-5">
           <div className="mb-2 flex items-center justify-between gap-3 px-2">
             <h2 className="flex items-center gap-2 font-semibold">
