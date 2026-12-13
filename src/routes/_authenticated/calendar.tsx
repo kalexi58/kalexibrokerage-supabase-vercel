@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { format, isSameDay, parseISO } from "date-fns";
 import { enGB } from "date-fns/locale";
-import { ArrowLeft, CalendarDays, Clock, Flag, PartyPopper, Plus, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock, Flag, PartyPopper, Plus, RefreshCw, Sparkles, Pencil, Trash2 } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -89,6 +89,7 @@ function CompanyCalendarPage() {
   const [holidayLoading, setHolidayLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<CompanyEvent | null>(null);
   const [error, setError] = useState("");
   const [holidayMessage, setHolidayMessage] = useState("");
   const [notice, setNotice] = useState("");
@@ -254,17 +255,10 @@ function CompanyCalendarPage() {
       return;
     }
 
-    const result = await calendarDb.from("calendar_events").insert({
-      title: title.trim(),
-      description: description.trim() || null,
-      location: location.trim() || null,
-      requirements: requirements.trim() || null,
-      starts_at: start.toISOString(),
-      ends_at: end.toISOString(),
-      event_type: eventType,
-      created_by: userResult.user.id,
-      notification_groups: notificationGroups,
-    });
+    const payload = { title: title.trim(), description: description.trim() || null, location: location.trim() || null, requirements: requirements.trim() || null, starts_at: start.toISOString(), ends_at: end.toISOString(), event_type: eventType, notification_groups: notificationGroups };
+    const result = editingEvent
+      ? await (calendarDb as any).from("calendar_events").update(payload).eq("id", editingEvent.id)
+      : await calendarDb.from("calendar_events").insert({ ...payload, created_by: userResult.user.id });
 
     if (result.error) {
       setError("Event could not be saved. " + result.error.message);
@@ -274,13 +268,29 @@ function CompanyCalendarPage() {
       setLocation("");
       setRequirements("");
       setNotificationGroups(["all"]);
+      setEditingEvent(null);
       setShowForm(false);
-      setNotice("Company event saved successfully.");
+      setNotice(editingEvent ? "Company event updated successfully." : "Company event saved successfully.");
       await loadEvents();
     }
     setSaving(false);
   }
 
+  function beginEdit(event: CompanyEvent) {
+    setEditingEvent(event);
+    setSelectedDate(new Date(event.starts_at));
+    setTitle(event.title); setDescription(event.description ?? ""); setLocation(event.location ?? ""); setRequirements(event.requirements ?? "");
+    setStartTime(format(new Date(event.starts_at), "HH:mm")); setEndTime(event.ends_at ? format(new Date(event.ends_at), "HH:mm") : "10:00");
+    setEventType(event.event_type); setNotificationGroups(event.notification_groups?.length ? event.notification_groups : ["all"]);
+    setShowForm(true); setError(""); setNotice("");
+  }
+
+  async function deleteEvent(event: CompanyEvent) {
+    if (!window.confirm("Delete " + event.title + " from the company calendar?")) return;
+    const result = await (calendarDb as any).from("calendar_events").delete().eq("id", event.id);
+    if (result.error) { setError("Event could not be deleted. " + result.error.message); return; }
+    setNotice("Company event deleted."); await loadEvents();
+  }
   return (
     <AppShell>
     <div className="mx-auto w-full max-w-[1600px] min-w-0 space-y-5 p-0">
@@ -401,7 +411,7 @@ function CompanyCalendarPage() {
               <form onSubmit={createEvent} className="mt-5 space-y-4 rounded-xl border bg-muted/30 p-4">
                 <h3 className="flex items-center gap-2 font-semibold">
                   <Plus color="#16A34A" strokeWidth={2.2} className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  Create company event
+                  {editingEvent ? "Edit company event" : "Create company event"}
                 </h3>
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
@@ -485,7 +495,7 @@ function CompanyCalendarPage() {
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <Button type="submit" disabled={saving || !title.trim()}>{saving ? "Saving..." : "Save event"}</Button>
+                  <Button type="submit" disabled={saving || !title.trim()}>{saving ? "Saving..." : editingEvent ? "Save changes" : "Save event"}</Button>
                   <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
                 </div>
               </form>
@@ -504,8 +514,8 @@ function CompanyCalendarPage() {
                 {dayEvents.map((event) => (
                   <article key={event.id} className={`rounded-xl border p-4 ${eventStyles[event.event_type] ?? eventStyles["other"]}`}>
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <h3 className="font-semibold">{event.title}</h3>
-                      <span className="rounded-full border border-current/20 px-2.5 py-1 text-xs capitalize">{event.event_type}</span>
+                      <div className="min-w-0"><h3 className="font-semibold">{event.title}</h3><span className="mt-1 inline-flex rounded-full border border-current/20 px-2.5 py-1 text-xs capitalize">{event.event_type}</span></div>
+                      <div className="flex shrink-0 gap-1"><Button type="button" size="sm" variant="outline" onClick={() => beginEdit(event)}><Pencil className="mr-1 h-3.5 w-3.5" />Edit</Button><Button type="button" size="sm" variant="ghost" className="text-destructive" onClick={() => void deleteEvent(event)}><Trash2 className="mr-1 h-3.5 w-3.5" />Delete</Button></div>
                     </div>
                     <p className="mt-2 text-xs opacity-80">
                       Notifications:{" "}
