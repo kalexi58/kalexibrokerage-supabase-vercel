@@ -7,10 +7,9 @@ import { allows } from "@/lib/rbac";
 import { enableNotificationSound, isNotificationSoundEnabled, playNotificationSound } from "@/lib/notification-sound";
 
 function localDateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Kampala", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 export function DailyOperationsBriefing() {
@@ -25,10 +24,8 @@ export function DailyOperationsBriefing() {
     queryKey: ["daily-operations-briefing", session?.userId, day],
     enabled: Boolean(session?.userId && (canViewObjectives || canViewCalendar || canViewTasks)),
     queryFn: async () => {
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(start);
-      end.setDate(end.getDate() + 1);
+      const start = new Date(`${day}T00:00:00+03:00`);
+      const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
 
       const [objectivesResult, eventsResult, tasksResult] = await Promise.all([
         canViewObjectives
@@ -91,19 +88,7 @@ export function DailyOperationsBriefing() {
     }
 
     const { objectives, events, tasks } = briefing.data;
-    const lines = [
-      `${objectives.length} active company objective${objectives.length === 1 ? "" : "s"}`,
-      `${events.length} calendar event${events.length === 1 ? "" : "s"} today`,
-      `${tasks.length} task${tasks.length === 1 ? "" : "s"} due today`,
-    ];
-    const objectiveTitles = objectives.slice(0, 3).map((objective) => objective.title);
-    const eventTitles = events.slice(0, 3).map((event) => event.title);
-    const taskTitles = tasks.slice(0, 3).map((task) => task.title);
-    const details = [
-      ...objectiveTitles.map((title) => `Objective: ${title}`),
-      ...eventTitles.map((title) => `Event: ${title}`),
-      ...taskTitles.map((title) => `Due: ${title}`),
-    ];
+
 
     announcedDays.current.add(storageKey);
     try {
