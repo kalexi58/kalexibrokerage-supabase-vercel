@@ -138,7 +138,14 @@ export default function HolidayLoginAnnouncement() {
 
       if (cancelled) return;
 
-      const todaysHoliday = holidays.find((item) => item.date === today);
+      let todaysHoliday = holidays.find((item) => item.date === today);
+      const monthDay = today.slice(5);
+      if (!todaysHoliday && monthDay >= "12-15" && monthDay <= "12-26") {
+        todaysHoliday = { date: today, name: "Christmas Season 🎄", country: "Kalexi seasonal celebration", category: "Christian" };
+      }
+      if (!todaysHoliday && monthDay === "01-01") {
+        todaysHoliday = { date: today, name: "New Year 🎆", country: "Kalexi seasonal celebration", category: "Public" };
+      }
       if (!todaysHoliday) return;
 
       setHoliday(todaysHoliday);
