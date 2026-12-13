@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { startRegistration } from "@simplewebauthn/browser";
+import { Download, Fingerprint, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { MediaGallery } from "@/components/MediaGallery";
@@ -9,6 +11,13 @@ import { AvatarUploader } from "@/components/StaffAvatar";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { useRefreshSession, useSession } from "@/hooks/useSession";
 import { completePasswordChange } from "@/lib/auth.functions";
+import { getCompanyBranding } from "@/lib/brand.functions";
+import {
+  beginPasskeyRegistration,
+  deletePasskey,
+  finishPasskeyRegistration,
+  getPasskeyState,
+} from "@/lib/passkey.functions";
 import { ROLE_LABEL } from "@/lib/rbac";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +59,12 @@ function AccountPage() {
   const { data: session } = useSession();
   const refresh = useRefreshSession();
   const queryClient = useQueryClient();
+  const getBranding = useServerFn(getCompanyBranding);
+  const loadPasskeyState = useServerFn(getPasskeyState);
+  const beginDeviceRegistration = useServerFn(beginPasskeyRegistration);
+  const finishDeviceRegistration = useServerFn(finishPasskeyRegistration);
+  const revokeDevice = useServerFn(deletePasskey);
+  const [isMobileDevice, setIsMobileDevice] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [identityDraft, setIdentityDraft] = useState({ fullName: "", email: "", phone: "" });
@@ -58,6 +73,58 @@ function AccountPage() {
   const [preferences, setPreferences] = useState<InterfacePreferences>(
     DEFAULT_INTERFACE_PREFERENCES,
   );
+  const companyBrandingQuery = useQuery({
+    queryKey: ["company-branding"],
+    queryFn: () => getBranding({ data: undefined }),
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+  });
+  const passkeyQuery = useQuery({
+    queryKey: ["passkey-state", session?.userId],
+    enabled: !!session?.userId && isMobileDevice,
+    queryFn: () => loadPasskeyState(),
+    retry: 0,
+  });
+
+  useEffect(() => {
+    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    setIsMobileDevice(
+      mobile && window.isSecureContext && typeof window.PublicKeyCredential !== "undefined",
+    );
+  }, []);
+
+  const registerDeviceUnlock = useMutation({
+    mutationFn: async () => {
+      if (!isMobileDevice) throw new Error("Device unlock can only be enabled on a supported mobile device.");
+      const { options } = await beginDeviceRegistration();
+      const response = await startRegistration({ optionsJSON: options });
+      const friendlyName = /iphone|ipad|ipod/i.test(navigator.userAgent)
+        ? "iPhone / iPad"
+        : "Android device";
+      await finishDeviceRegistration({
+        data: {
+          response: response as unknown as Record<string, unknown>,
+          friendlyName,
+        },
+      });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["passkey-state", session?.userId] });
+      toast.success("Device unlock enabled.");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const removeDeviceUnlock = useMutation({
+    mutationFn: (credentialId: string) => revokeDevice({ data: { credentialId } }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["passkey-state", session?.userId] });
+      toast.success("Device unlock removed.");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
   const savedPreferences = useQuery({
     queryKey: preferenceKey(session?.userId),
     enabled: !!session?.userId,
@@ -97,24 +164,24 @@ function AccountPage() {
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const p = session?.profile;
+
   const change = useMutation({
     mutationFn: async () => {
       if (password.length < 10) throw new Error("Use at least 10 characters.");
       if (password !== confirm) throw new Error("Passwords do not match.");
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw error;
-      await completePasswordChange();
+      await completePasswordChange({ data: { password } });
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       setPassword("");
       setConfirm("");
       refresh();
+      await queryClient.invalidateQueries({ queryKey: ["session"] });
       toast.success("Password updated");
+      if (p?.must_change_password) window.location.replace("/dashboard");
     },
     onError: (e: Error) => toast.error(e.message),
   });
-
-  const p = session?.profile;
 
   useEffect(() => {
     if (p) setIdentityDraft({ fullName: p.full_name ?? "", email: p.email ?? "", phone: p.phone ?? "" });
@@ -149,6 +216,42 @@ function AccountPage() {
     } finally {
       setSavingIdentity(false);
     }
+  }
+
+  if (p?.must_change_password) {
+    return (
+      <AppShell>
+        <PageHeader
+          title="Secure your account"
+          description="Your administrator issued a temporary password. Set your private password before opening the workspace."
+        />
+        <Card className="mx-auto w-full max-w-xl border-primary/20 shadow-[var(--shadow-raised)]">
+          <CardContent className="space-y-5 p-6 sm:p-8">
+            <div className="flex items-center gap-3 rounded-xl bg-primary/5 p-4">
+              <ShieldCheck className="h-7 w-7 shrink-0 text-primary" />
+              <div>
+                <p className="font-semibold">First sign-in security setup</p>
+                <p className="text-sm text-muted-foreground">Your temporary password will be replaced. You do not need to enter it again.</p>
+              </div>
+            </div>
+            <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); change.mutate(); }}>
+              <div className="space-y-2">
+                <Label htmlFor="first-login-new-password">New password</Label>
+                <Input id="first-login-new-password" type="password" autoComplete="new-password" minLength={10} required value={password} onChange={(event) => setPassword(event.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="first-login-confirm-password">Confirm new password</Label>
+                <Input id="first-login-confirm-password" type="password" autoComplete="new-password" minLength={10} required value={confirm} onChange={(event) => setConfirm(event.target.value)} />
+              </div>
+              <p className="text-xs text-muted-foreground">Use at least 10 characters. Your password is securely managed by Kalexi authentication.</p>
+              <Button type="submit" className="w-full" disabled={change.isPending}>
+                {change.isPending ? "Securing account…" : "Save new password and continue"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </AppShell>
+    );
   }
 
   return (
@@ -279,63 +382,97 @@ function AccountPage() {
         {session && p ? (
           <Card className="shadow-[var(--shadow-panel)]">
             <CardContent className="space-y-4 p-6">
-              <div className="employee-id-card mx-auto flex min-h-[210px] max-w-md overflow-hidden rounded-xl border border-slate-300 bg-white text-slate-900 shadow-sm">
-                <div className="flex w-full flex-col">
-                  <div className="flex items-center justify-between bg-slate-950 px-4 py-3 text-white">
-                    <div>
-                      <p className="text-xs font-bold tracking-[0.18em]">KALEXI</p>
-                      <p className="text-[9px] tracking-[0.12em] text-slate-300">BROKERAGE LTD · STAFF ID</p>
-                    </div>
-                    <span className="rounded border border-white/30 px-2 py-1 text-[9px] font-semibold">OFFICIAL</span>
-                  </div>
-                  <div className="flex flex-1 items-center gap-4 p-4">
-                    {p.photo_url ? (
-                      <img src={p.photo_url} alt="" className="h-24 w-20 rounded-md border object-cover" />
-                    ) : (
-                      <div className="grid h-24 w-20 shrink-0 place-items-center rounded-md bg-slate-100 text-2xl font-semibold text-slate-500">
-                        {(p.full_name ?? "K").slice(0, 1).toUpperCase()}
+              <div className="employee-id-print-root grid gap-4 md:grid-cols-2">
+                <div className="employee-id-print-page">
+                  <div className="employee-id-card employee-id-card-front mx-auto flex min-h-[210px] w-full max-w-md flex-col overflow-hidden rounded-xl border border-slate-300 bg-white text-slate-900 shadow-sm">
+                    <div className="flex items-center justify-between gap-3 bg-slate-950 px-4 py-3 text-white">
+                      <div className="flex min-w-0 items-center gap-3">
+                        {companyBrandingQuery.data?.logoUrl ? <img src={companyBrandingQuery.data.logoUrl} alt="Kalexi company logo" className="h-10 w-10 rounded bg-white object-contain p-1" /> : <div className="grid h-10 w-10 place-items-center rounded bg-white text-sm font-bold text-slate-900">K</div>}
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold tracking-[0.12em]">KALEXI BROKERAGE LTD</p>
+                          <p className="text-[9px] tracking-[0.12em] text-slate-300">EMPLOYEE IDENTIFICATION</p>
+                        </div>
                       </div>
-                    )}
-                    <div className="min-w-0 space-y-1">
-                      <p className="break-words text-base font-bold">{p.full_name ?? "Kalexi Staff"}</p>
-                      <p className="text-xs text-slate-600">{p.job_title ?? "Staff Member"}</p>
-                      <p className="text-xs text-slate-600">{p.department ?? "Kalexi Brokerage"}</p>
-                      <p className="break-all text-[10px] text-slate-500">{p.email ?? ""}</p>
-                      <p className="pt-1 text-xs font-bold tracking-wide">
-                        KBL-EMP-{session.userId.replaceAll("-", "").slice(0, 8).toUpperCase()}
-                      </p>
+                      <span className="shrink-0 rounded border border-white/30 px-2 py-1 text-[9px] font-semibold">OFFICIAL</span>
+                    </div>
+                    <div className="flex flex-1 items-center gap-4 p-4">
+                      {p.photo_url ? <img src={p.photo_url} alt="" className="h-24 w-20 shrink-0 rounded-md border object-cover" /> : <div className="grid h-24 w-20 shrink-0 place-items-center rounded-md bg-slate-100 text-2xl font-semibold text-slate-500">{(p.full_name ?? "K").slice(0, 1).toUpperCase()}</div>}
+                      <div className="min-w-0 space-y-1">
+                        <p className="break-words text-base font-bold">{p.full_name ?? "Kalexi Staff"}</p>
+                        <p className="text-xs text-slate-600">{p.job_title ?? "Staff Member"}</p>
+                        <p className="text-xs text-slate-600">{p.department ?? "Kalexi Brokerage"}</p>
+                        <p className="break-all text-[10px] text-slate-500">{p.email ?? ""}</p>
+                        <p className="pt-1 text-xs font-bold tracking-wide">KBL-EMP-{session.userId.replaceAll("-", "").slice(0, 8).toUpperCase()}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between border-t px-4 py-2 text-[9px] text-slate-500">
+                      <span>Authorized personnel</span><span>Property · Brokerage · Operations</span>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between border-t px-4 py-2 text-[9px] text-slate-500">
-                    <span>Property · Brokerage · Operations</span>
-                    <span>Authorized personnel</span>
+                </div>
+                <div className="employee-id-print-page">
+                  <div className="employee-id-card employee-id-card-back mx-auto flex min-h-[210px] w-full max-w-md flex-col overflow-hidden rounded-xl border border-slate-300 bg-white text-slate-900 shadow-sm">
+                    <div className="flex items-center gap-3 bg-slate-950 px-4 py-3 text-white">
+                      {companyBrandingQuery.data?.logoUrl ? <img src={companyBrandingQuery.data.logoUrl} alt="Kalexi company logo" className="h-9 w-9 rounded bg-white object-contain p-1" /> : <div className="grid h-9 w-9 place-items-center rounded bg-white text-sm font-bold text-slate-900">K</div>}
+                      <div><p className="text-xs font-bold tracking-[0.12em]">KALEXI BROKERAGE LTD</p><p className="text-[9px] text-slate-300">EMPLOYEE ID · REVERSE</p></div>
+                    </div>
+                    <div className="flex flex-1 flex-col justify-between p-4">
+                      <div className="space-y-2 text-xs text-slate-700">
+                        <p className="font-semibold text-slate-900">Company property</p>
+                        <p>This identification card remains the property of Kalexi Brokerage Ltd and must be returned when employment ends or when requested by management.</p>
+                        <p>If found, please return it to Kalexi Brokerage Ltd or contact the company using the official details below.</p>
+                      </div>
+                      <div className="mt-3 border-t border-slate-200 pt-2 text-[10px] text-slate-600">
+                        <p className="font-semibold text-slate-900">info@kalexibrokerage.com</p>
+                        <p>www.kalexibrokerage.com</p>
+                        <p className="mt-1">Employee reference: KBL-EMP-{session.userId.replaceAll("-", "").slice(0, 8).toUpperCase()}</p>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
               <div className="employee-id-actions flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-muted-foreground">Use the print dialog and select “Save as PDF” to download your ID card.</p>
+                <p className="text-xs text-muted-foreground">Download both sides as a two-page PDF using your browser’s Save as PDF option.</p>
                 <Button variant="outline" onClick={() => window.print()}>
                   <Download className="mr-2 h-4 w-4" />
-                  Download / print ID
+                  Download front and back
                 </Button>
               </div>
             </CardContent>
           </Card>
         ) : null}
 
-        <Card className="shadow-[var(--shadow-panel)]">
-          <CardContent className="space-y-3 p-6">
-            <p className="label-caps">Device biometric unlock</p>
-            <p className="text-sm text-muted-foreground">
-              Kalexi's browser version currently uses your account password. Fingerprint, Face ID
-              and device PIN unlock will be enabled through a native device-authentication layer.
-              This is intentionally not registered as a cloud-synced passkey.
-            </p>
-            <p className="text-xs text-muted-foreground">
-              No fingerprint, face scan or device PIN is collected or stored by Kalexi.
-            </p>
-          </CardContent>
-        </Card>
+        {isMobileDevice ? (
+          <Card className="border-primary/15 shadow-[var(--shadow-panel)]">
+            <CardContent className="space-y-4 p-6">
+              <div className="flex items-start gap-3">
+                <div className="rounded-xl bg-primary/10 p-2 text-primary"><Fingerprint className="h-6 w-6" /></div>
+                <div className="min-w-0">
+                  <p className="label-caps">Mobile device unlock</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Use your phone’s built-in Face ID, fingerprint or screen-lock verification where the device supports a device-bound credential.</p>
+                </div>
+              </div>
+              {passkeyQuery.isLoading ? <p className="text-sm text-muted-foreground">Checking registered devices…</p> : null}
+              {passkeyQuery.isError ? <p className="text-sm text-destructive">Device security settings could not be loaded. Refresh this page and try again.</p> : null}
+              <div className="space-y-2">
+                {(passkeyQuery.data?.devices ?? []).map((device) => (
+                  <div key={device.credential_id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{device.friendly_name}</p>
+                      <p className="text-xs text-muted-foreground">{device.device_type === "singleDevice" && !device.backed_up ? "Device-bound" : "Backup status reported by device"} · Added {new Date(device.created_at).toLocaleDateString()}</p>
+                    </div>
+                    <Button type="button" size="sm" variant="ghost" disabled={removeDeviceUnlock.isPending} onClick={() => removeDeviceUnlock.mutate(device.credential_id)} aria-label="Remove device unlock"><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                ))}
+              </div>
+              <Button type="button" className="w-full" onClick={() => registerDeviceUnlock.mutate()} disabled={registerDeviceUnlock.isPending || passkeyQuery.isLoading}>
+                <Smartphone className="mr-2 h-4 w-4" />
+                {registerDeviceUnlock.isPending ? "Connecting device…" : "Enable this device"}
+              </Button>
+              <p className="text-xs text-muted-foreground">Kalexi never receives your fingerprint, face scan or device PIN. Credentials reported as cloud-backed or usable across multiple devices are rejected. Some iPhones may only offer synced passkeys, which this setting will not accept.</p>
+            </CardContent>
+          </Card>
+        ) : null}
 
         <Card className="shadow-[var(--shadow-panel)]">
           <CardContent className="space-y-4 p-6">
