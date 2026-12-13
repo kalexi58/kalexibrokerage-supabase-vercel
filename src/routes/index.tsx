@@ -3,9 +3,8 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { startAuthentication } from "@simplewebauthn/browser";
-import { Fingerprint } from "lucide-react";
+import { Eye, EyeOff, Fingerprint } from "lucide-react";
 import { toast } from "sonner";
-import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isDigitalAgentAccount } from "@/lib/agents.functions";
 import {
@@ -337,6 +336,7 @@ function SignInPage() {
               </div>
             ) : null}
             {step === "email" && (
+              <>
               <form onSubmit={submitEmail} className="space-y-5">
                 <div>
                   <p className="text-xs font-medium uppercase text-gold">
@@ -432,6 +432,7 @@ function SignInPage() {
                   </p>
                 </div>
               ) : null}
+              </>
             )}
 
             {step === "password" && (
