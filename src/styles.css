@@ -798,3 +798,58 @@ a {
     animation: none;
   }
 }
+
+
+/* Calm, restrained workspace depth: soft blue-green light behind neutral panels. */
+body:not(:has(.signin-stage)) {
+  background-image:
+    radial-gradient(ellipse at 8% 0%, color-mix(in oklch, var(--primary) 7%, transparent), transparent 34rem),
+    radial-gradient(ellipse at 100% 12%, color-mix(in oklch, var(--gold) 6%, transparent), transparent 30rem);
+  background-attachment: fixed;
+}
+.employee-id-print-root { width: 100%; }
+.employee-id-print-page { min-width: 0; }
+@media print {
+  @page { size: A4; margin: 0; }
+  body * { visibility: hidden !important; }
+  .employee-id-print-root,
+  .employee-id-print-root * { visibility: visible !important; }
+  .employee-id-print-root {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .employee-id-print-page {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    break-after: page !important;
+    page-break-after: always !important;
+  }
+  .employee-id-print-page:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+  .employee-id-card {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    width: 85.6mm !important;
+    height: 53.98mm !important;
+    min-height: 53.98mm !important;
+    max-width: none !important;
+    margin: 0 !important;
+    border-radius: 2mm !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+  .employee-id-actions { display: none !important; }
+}

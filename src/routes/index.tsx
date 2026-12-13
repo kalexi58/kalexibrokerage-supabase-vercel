@@ -2,8 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { startAuthentication } from "@simplewebauthn/browser";
+import { Eye, EyeOff, Fingerprint } from "lucide-react";
 import { toast } from "sonner";
-import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isDigitalAgentAccount } from "@/lib/agents.functions";
 import {
@@ -22,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SignInBackdrop } from "@/components/SignInBackdrop";
 import { OperationProgress } from "@/components/LoadingStates";
+import { beginPasskeySignIn, finishPasskeySignIn } from "@/lib/passkey.functions";
 
 const BOOTSTRAP_EMAIL = "kalemireabdul09@gmail.com";
 
@@ -63,6 +65,8 @@ function SignInPage() {
   const phoneSignIn = useServerFn(signInWithPhone);
   const resetPassword = useServerFn(requestPasswordReset);
   const resolveAgentAccount = useServerFn(isDigitalAgentAccount);
+  const beginDeviceSignIn = useServerFn(beginPasskeySignIn);
+  const finishDeviceSignIn = useServerFn(finishPasskeySignIn);
 
   const [step, setStep] = useState<Step>("email");
   const [loginMethod, setLoginMethod] = useState<LoginMethod>("email");
@@ -73,6 +77,15 @@ function SignInPage() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deviceUnlockAvailable, setDeviceUnlockAvailable] = useState(false);
+
+  useEffect(() => {
+    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    setDeviceUnlockAvailable(
+      mobile && window.isSecureContext && typeof window.PublicKeyCredential !== "undefined",
+    );
+  }, []);
 
   async function sendPasswordReset() {
     setError(null);
@@ -216,6 +229,35 @@ function SignInPage() {
   }
 
 
+  async function signInWithDeviceUnlock() {
+    setError(null);
+    setBusy(true);
+    try {
+      const options = await beginDeviceSignIn();
+      const response = await startAuthentication({ optionsJSON: options });
+      const result = await finishDeviceSignIn({
+        data: { response: response as unknown as Record<string, unknown> },
+      });
+      const { error: sessionError } = await supabase.auth.verifyOtp({
+        token_hash: result.tokenHash,
+        type: "magiclink",
+      });
+      if (sessionError) throw sessionError;
+      void markSignIn().catch((auditError) => {
+        console.error("[Kalexi device-unlock activity could not be recorded]", auditError);
+      });
+      await openWorkspace();
+    } catch (deviceError) {
+      console.error("[Kalexi device unlock failed]", deviceError);
+      setBusy(false);
+      setError(
+        deviceError instanceof Error
+          ? deviceError.message
+          : "Device authentication failed. Sign in with your password instead.",
+      );
+    }
+  }
+
   async function activate(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -294,6 +336,7 @@ function SignInPage() {
               </div>
             ) : null}
             {step === "email" && (
+              <>
               <form onSubmit={submitEmail} className="space-y-5">
                 <div>
                   <p className="text-xs font-medium uppercase text-gold">
@@ -372,6 +415,24 @@ function SignInPage() {
                   Forgot your password?
                 </button>
               </form>
+              {deviceUnlockAvailable ? (
+                <div className="mt-4 border-t border-white/15 pt-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full border-white/25 bg-white/5 text-navy-foreground hover:bg-white/10"
+                    onClick={() => void signInWithDeviceUnlock()}
+                    disabled={busy}
+                  >
+                    <Fingerprint className="mr-2 h-4 w-4" />
+                    {busy ? "Verifying device…" : "Use Face ID / fingerprint"}
+                  </Button>
+                  <p className="mt-2 text-center text-[11px] text-navy-foreground/65">
+                    Available only on supported mobile devices after device unlock has been enabled in My Account.
+                  </p>
+                </div>
+              ) : null}
+              </>
             )}
 
             {step === "password" && (

@@ -482,12 +482,53 @@ export const adminDeleteUser = createServerFn({ method: "POST" })
 
 export const completePasswordChange = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((input: unknown) =>
+    z.object({ password: z.string().min(10).max(128) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin
+    const { data: profile, error: profileLookupError } = await supabaseAdmin
+      .from("profiles")
+      .select("id, status, must_change_password")
+      .eq("id", context.userId)
+      .maybeSingle();
+    if (profileLookupError || !profile || profile.status !== "active") {
+      throw new Error("Your active Kalexi account could not be verified.");
+    }
+    if (!profile.must_change_password) {
+      throw new Error("This first-login password setup has already been completed. Use the normal password-change process instead.");
+    }
+
+    // The caller must already hold a valid authenticated session. Updating
+    // this same user through the trusted server admin client avoids asking
+    // first-login staff to re-enter the temporary password in a second field.
+    const { error: passwordError } = await supabaseAdmin.auth.admin.updateUserById(
+      context.userId,
+      { password: data.password },
+    );
+    if (passwordError) throw new Error(passwordError.message);
+
+    const { error: profileError } = await supabaseAdmin
       .from("profiles")
       .update({ must_change_password: false })
       .eq("id", context.userId);
+    if (profileError) {
+      throw new Error("Your password was changed, but account activation could not be completed. Retry from My Account.");
+    }
+
+    await writeAudit(
+      context.userId,
+      context.claims?.email as string,
+      "user.password_changed",
+      "user",
+      context.userId,
+    );
+    return { ok: true };
+  });
+
+export const recordPasswordChange = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
     await writeAudit(
       context.userId,
       context.claims?.email as string,

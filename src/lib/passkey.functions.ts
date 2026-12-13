@@ -7,6 +7,10 @@ const passkeyResponse = z.record(z.string(), z.unknown());
 
 function relyingParty() {
   const request = getRequest();
+  const userAgent = request.headers.get("user-agent") ?? "";
+  if (!/Android|iPhone|iPad|iPod/i.test(userAgent)) {
+    throw new Error("Device unlock is available only on supported mobile phones and tablets.");
+  }
   const requestUrl = new URL(request.url);
   const origin = request.headers.get("origin");
   if (!origin || origin !== requestUrl.origin || !["https:", "http:"].includes(requestUrl.protocol)) {
@@ -26,7 +30,7 @@ async function activeAccount(userId: string) {
   const db = await admin();
   const { data: profile, error } = await (db as any)
     .from("profiles")
-    .select("id, email, full_name, status")
+    .select("id, email, full_name, status, must_change_password")
     .eq("id", userId)
     .maybeSingle();
 
@@ -36,6 +40,9 @@ async function activeAccount(userId: string) {
     throw new Error("Your Kalexi account is inactive. Contact an administrator before enabling passkey sign-in.");
   }
   if (!profile.email) throw new Error("Your Kalexi account has no email address for secure sign-in.");
+  if (profile.must_change_password) {
+    throw new Error("Set your new account password before enabling device unlock.");
+  }
   return profile;
 }
 
@@ -80,13 +87,42 @@ export const getPasskeyState = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await activeAccount(context.userId);
-    const { count, error } = await (await admin() as any)
+    const { data: devices, error } = await (await admin() as any)
       .from("passkey_credentials")
-      .select("credential_id", { count: "exact", head: true })
-      .eq("user_id", context.userId);
+      .select("credential_id, friendly_name, device_type, backed_up, created_at")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false });
 
-    if (error) throw new Error("Could not load passkey settings.");
-    return { enabled: (count ?? 0) > 0, count: count ?? 0 };
+    if (error) throw new Error("Could not load device security settings.");
+    return { enabled: (devices ?? []).length > 0, count: (devices ?? []).length, devices: devices ?? [] };
+  });
+
+export const deletePasskey = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ credentialId: z.string().min(1).max(1024) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const profile = await activeAccount(context.userId);
+    const db = await admin();
+    const { data: deleted, error } = await (db as any)
+      .from("passkey_credentials")
+      .delete()
+      .eq("credential_id", data.credentialId)
+      .eq("user_id", context.userId)
+      .select("credential_id")
+      .maybeSingle();
+
+    if (error || !deleted) throw new Error("That device could not be removed from your account.");
+    await (db as any).from("audit_logs").insert({
+      actor_id: context.userId,
+      actor_email: profile.email,
+      action: "user.device_unlock_revoked",
+      entity_type: "user",
+      entity_id: context.userId,
+      new_value: { credential_id: data.credentialId },
+    });
+    return { ok: true };
   });
 
 export const beginPasskeyRegistration = createServerFn({ method: "POST" })
@@ -151,6 +187,12 @@ export const finishPasskeyRegistration = createServerFn({ method: "POST" })
     }
 
     const { credential, credentialDeviceType, credentialBackedUp } = verification.registrationInfo;
+    // This workspace deliberately accepts only device-bound platform credentials.
+    // Credentials reported as backed up or multi-device are rejected so staff
+    // are not unknowingly enrolling a cloud-synced credential.
+    if (credentialDeviceType !== "singleDevice" || credentialBackedUp) {
+      throw new Error("This device reports a cloud-backed or multi-device passkey. Kalexi only accepts device-bound unlock credentials.");
+    }
     const db = await admin();
     const { error } = await (db as any).from("passkey_credentials").insert({
       credential_id: credential.id,

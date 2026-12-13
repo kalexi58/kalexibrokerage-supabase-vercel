@@ -19,6 +19,12 @@ export const Route = createFileRoute("/_authenticated")({
     });
     if (!session) throw redirect({ to: "/" });
 
+    // Staff issued a temporary password must finish account setup before
+    // opening any operational route. The account page remains reachable.
+    if (session.profile?.must_change_password && location.pathname !== "/account") {
+      throw redirect({ to: "/account" });
+    }
+
     // Maintenance routing is handled by the isolated root maintenance guard.
     // Keep this authentication gate focused on validating the Supabase session.
     return { user: data.user };
