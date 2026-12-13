@@ -73,20 +73,20 @@ function Calendar({
             : "[&>svg]:text-muted-foreground flex h-8 items-center gap-1 rounded-md pl-2 pr-1 text-sm [&>svg]:size-3.5",
           defaultClassNames.caption_label,
         ),
-        table: "block w-full border-collapse",
-        weekdays: cn("grid w-full grid-cols-7 gap-1", defaultClassNames.weekdays),
+        table: "w-full table-fixed border-collapse",
+        weekdays: cn("w-full", defaultClassNames.weekdays),
         weekday: cn(
-          "min-w-0 select-none rounded-md text-center text-[0.7rem] font-medium sm:text-xs",
+          "w-[14.285%] min-w-0 select-none rounded-md py-2 text-center text-[0.7rem] font-medium sm:text-xs",
           defaultClassNames.weekday,
         ),
-        week: cn("mt-1 grid w-full grid-cols-7 gap-1", defaultClassNames.week),
+        week: cn("w-full", defaultClassNames.week),
         week_number_header: cn("w-(--cell-size) select-none", defaultClassNames.week_number_header),
         week_number: cn(
           "text-muted-foreground select-none text-[0.8rem]",
           defaultClassNames.week_number,
         ),
         day: cn(
-          "group/day relative block aspect-square min-w-0 w-full select-none p-0 text-center",
+          "group/day h-[clamp(2.75rem,8vw,4.25rem)] min-w-0 p-0 text-center",
           defaultClassNames.day,
         ),
         range_start: cn("bg-accent rounded-l-md", defaultClassNames.range_start),
@@ -165,7 +165,7 @@ function CalendarDayButton({
       data-range-end={modifiers["range_end"]}
       data-range-middle={modifiers["range_middle"]}
       className={cn(
-        "data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground data-[range-middle=true]:bg-accent data-[range-middle=true]:text-accent-foreground data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-ring/50 flex aspect-square h-full w-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-lg p-0 text-sm font-normal leading-none data-[range-end=true]:rounded-lg data-[range-middle=true]:rounded-lg data-[range-start=true]:rounded-lg group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:ring-[3px] [&>span]:text-[10px] [&>span]:opacity-70 sm:text-base",
+        "data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground data-[range-middle=true]:bg-accent data-[range-middle=true]:text-accent-foreground data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-ring/50 flex h-full min-h-10 w-full min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-lg p-0 text-sm font-normal leading-none data-[range-end=true]:rounded-lg data-[range-middle=true]:rounded-lg data-[range-start=true]:rounded-lg group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:ring-[3px] [&>span]:text-[10px] [&>span]:opacity-70 sm:text-base",
         defaultClassNames.day,
         className,
       )}
