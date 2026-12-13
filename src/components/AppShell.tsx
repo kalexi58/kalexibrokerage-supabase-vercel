@@ -187,7 +187,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className={`relative flex h-svh min-h-0 overflow-hidden bg-background ${seasonalClass}`}>
-      <HolidayLoginAnnouncement />
+      {seasonalClass === 'kalexi-seasonal-christmas' ? null : <HolidayLoginAnnouncement />}
       {seasonalClass === 'kalexi-seasonal-christmas' ? <ChristmasExperience name={session?.profile?.full_name} /> : null}
       <DailyOperationsBriefing />
       <aside className="no-print hidden w-[17rem] shrink-0 flex-col border-r border-sidebar-border bg-gradient-to-b from-sidebar via-sidebar to-navy text-sidebar-foreground md:flex md:h-svh">
