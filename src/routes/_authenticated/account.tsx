@@ -387,7 +387,7 @@ function AccountPage() {
                   <div className="employee-id-card employee-id-card-front mx-auto flex min-h-[210px] w-full max-w-md flex-col overflow-hidden rounded-xl border border-slate-300 bg-white text-slate-900 shadow-sm">
                     <div className="flex items-center justify-between gap-3 bg-slate-950 px-4 py-3 text-white">
                       <div className="flex min-w-0 items-center gap-3">
-                        {companyBrandingQuery.data?.logoUrl ? <img src={companyBrandingQuery.data.logoUrl} alt="Kalexi company logo" className="h-10 w-10 rounded bg-white object-contain p-1" /> : <div className="grid h-10 w-10 place-items-center rounded bg-white text-sm font-bold text-slate-900">K</div>}
+                        {companyBrandingQuery.data?.logoUrl ? <img src={companyBrandingQuery.data.logoUrl} alt="Kalexi company logo" className="h-10 w-10 rounded bg-white object-contain p-1" /> : <div className="grid h-10 w-10 place-items-center rounded border border-white/30 text-[7px] text-white">LOGO</div>}
                         <div className="min-w-0">
                           <p className="truncate text-xs font-bold tracking-[0.12em]">KALEXI BROKERAGE LTD</p>
                           <p className="text-[9px] tracking-[0.12em] text-slate-300">EMPLOYEE IDENTIFICATION</p>
@@ -413,7 +413,7 @@ function AccountPage() {
                 <div className="employee-id-print-page">
                   <div className="employee-id-card employee-id-card-back mx-auto flex min-h-[210px] w-full max-w-md flex-col overflow-hidden rounded-xl border border-slate-300 bg-white text-slate-900 shadow-sm">
                     <div className="flex items-center gap-3 bg-slate-950 px-4 py-3 text-white">
-                      {companyBrandingQuery.data?.logoUrl ? <img src={companyBrandingQuery.data.logoUrl} alt="Kalexi company logo" className="h-9 w-9 rounded bg-white object-contain p-1" /> : <div className="grid h-9 w-9 place-items-center rounded bg-white text-sm font-bold text-slate-900">K</div>}
+                      {companyBrandingQuery.data?.logoUrl ? <img src={companyBrandingQuery.data.logoUrl} alt="Kalexi company logo" className="h-9 w-9 rounded bg-white object-contain p-1" /> : <div className="grid h-9 w-9 place-items-center rounded border border-white/30 text-[7px] text-white">LOGO</div>}
                       <div><p className="text-xs font-bold tracking-[0.12em]">KALEXI BROKERAGE LTD</p><p className="text-[9px] text-slate-300">EMPLOYEE ID · REVERSE</p></div>
                     </div>
                     <div className="flex flex-1 flex-col justify-between p-4">
@@ -432,8 +432,8 @@ function AccountPage() {
                 </div>
               </div>
               <div className="employee-id-actions flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-muted-foreground">Download both sides as a two-page PDF using your browser’s Save as PDF option.</p>
-                <Button variant="outline" onClick={() => window.print()}>
+                <p className="text-xs text-muted-foreground">{companyBrandingQuery.data?.logoUrl ? "Download both sides as a two-page PDF using your browser’s Save as PDF option." : "The current Brand Center logo must finish loading before this ID can be downloaded."}</p>
+                <Button variant="outline" onClick={() => window.print()} disabled={companyBrandingQuery.isLoading || !companyBrandingQuery.data?.logoUrl}>
                   <Download className="mr-2 h-4 w-4" />
                   Download front and back
                 </Button>
