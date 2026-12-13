@@ -110,6 +110,22 @@ export default function HolidayLoginAnnouncement() {
       const year = Number(today.slice(0, 4));
 
       const holidays: Holiday[] = religiousHolidays(year);
+      const monthDay = today.slice(5);
+      const christmasSeason = monthDay >= "12-01" && monthDay <= "12-26";
+      if (christmasSeason) {
+        const seasonalMessage: Holiday = {
+          date: today,
+          name: "Christmas Season 🎄",
+          country: "Kalexi seasonal celebration",
+          category: "Christian",
+        };
+        setHoliday(seasonalMessage);
+        const seasonalKey = `kalexi-holiday-announced-${today}-${seasonalMessage.name}`;
+        if (!sessionStorage.getItem(seasonalKey)) {
+          sessionStorage.setItem(seasonalKey, "shown");
+          setVisible(true);
+        }
+      }
 
       const countries = [
         { code: "UG", label: "Uganda 🇺🇬" },
@@ -139,8 +155,7 @@ export default function HolidayLoginAnnouncement() {
       if (cancelled) return;
 
       let todaysHoliday = holidays.find((item) => item.date === today);
-      const monthDay = today.slice(5);
-      if (!todaysHoliday && monthDay >= "12-15" && monthDay <= "12-26") {
+      if (!todaysHoliday && monthDay >= "12-01" && monthDay <= "12-26") {
         todaysHoliday = { date: today, name: "Christmas Season 🎄", country: "Kalexi seasonal celebration", category: "Christian" };
       }
       if (!todaysHoliday && monthDay === "01-01") {
