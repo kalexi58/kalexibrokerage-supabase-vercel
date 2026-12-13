@@ -160,7 +160,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const seasonalDate = new Date();
   const seasonalMonth = seasonalDate.getMonth();
   const seasonalDay = seasonalDate.getDate();
-  const seasonalClass = seasonalMonth === 11 && seasonalDay >= 15 ? "kalexi-seasonal-christmas" : seasonalMonth === 0 && seasonalDay === 1 ? "kalexi-seasonal-new-year" : "";
+  const seasonalClass = seasonalMonth === 11 && seasonalDay >= 1 && seasonalDay <= 26 ? "kalexi-seasonal-christmas" : seasonalMonth === 0 && seasonalDay === 1 ? "kalexi-seasonal-new-year" : "";
 
   useEffect(() => {
     if (
