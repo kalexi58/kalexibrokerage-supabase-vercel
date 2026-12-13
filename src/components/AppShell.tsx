@@ -157,6 +157,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const seasonalDate = new Date();
+  const seasonalMonth = seasonalDate.getMonth();
+  const seasonalDay = seasonalDate.getDate();
+  const seasonalClass = seasonalMonth === 11 && seasonalDay >= 15 ? "kalexi-seasonal-christmas" : seasonalMonth === 0 && seasonalDay === 1 ? "kalexi-seasonal-new-year" : "";
 
   useEffect(() => {
     if (
@@ -181,7 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex h-svh min-h-0 overflow-hidden bg-background">
+    <div className={`relative flex h-svh min-h-0 overflow-hidden bg-background ${seasonalClass}`}>
       <HolidayLoginAnnouncement />
       <DailyOperationsBriefing />
       <aside className="no-print hidden w-[17rem] shrink-0 flex-col border-r border-sidebar-border bg-gradient-to-b from-sidebar via-sidebar to-navy text-sidebar-foreground md:flex md:h-svh">
@@ -371,6 +375,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main className="workspace-main relative isolate min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-[linear-gradient(135deg,#f8fbfd_0%,#f4f8fb_48%,#f9fbfd_100%)] px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6 xl:px-8">
           <style>{`
+          <style>{`
+            @keyframes kalexi-seasonal-snow { from { background-position:0 -20px, 30px 10px, 70px -30px; } to { background-position:0 100vh, 30px calc(100vh + 20px), 70px calc(100vh + 40px); } }
+            .kalexi-seasonal-christmas::before { content:""; position:absolute; inset:0; z-index:40; pointer-events:none; opacity:.34; background-image:radial-gradient(2px 2px at 20px 30px,rgba(255,255,255,.95) 98%,transparent),radial-gradient(2px 2px at 80px 100px,rgba(255,255,255,.9) 98%,transparent),radial-gradient(1.5px 1.5px at 140px 50px,rgba(255,255,255,.9) 98%,transparent); background-size:180px 180px,230px 230px,280px 280px; animation:kalexi-seasonal-snow 18s linear infinite; }
+            .kalexi-seasonal-new-year::after { content:""; position:absolute; inset:0; z-index:40; pointer-events:none; opacity:.24; background:radial-gradient(circle at 12% 8%,rgba(250,204,21,.22),transparent 22%),radial-gradient(circle at 88% 12%,rgba(59,130,246,.18),transparent 24%); }
+            @media (prefers-reduced-motion:reduce) { .kalexi-seasonal-christmas::before { animation:none; } }
             @keyframes kalexi-workspace-float { 0%,100% { transform:translate3d(0,0,0) scale(1); } 50% { transform:translate3d(18px,-18px,0) scale(1.05); } }
             @keyframes kalexi-workspace-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
             .kalexi-workspace-content { animation:kalexi-workspace-enter .42s cubic-bezier(.2,.7,.2,1) both; perspective:1400px; transform-style:preserve-3d; }
