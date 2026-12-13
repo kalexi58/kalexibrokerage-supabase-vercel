@@ -73,7 +73,7 @@ function Calendar({
             : "[&>svg]:text-muted-foreground flex h-8 items-center gap-1 rounded-md pl-2 pr-1 text-sm [&>svg]:size-3.5",
           defaultClassNames.caption_label,
         ),
-        table: "w-full border-collapse",
+        table: "block w-full border-collapse",
         weekdays: cn("grid w-full grid-cols-7 gap-1", defaultClassNames.weekdays),
         weekday: cn(
           "min-w-0 select-none rounded-md text-center text-[0.7rem] font-medium sm:text-xs",
@@ -86,7 +86,7 @@ function Calendar({
           defaultClassNames.week_number,
         ),
         day: cn(
-          "group/day relative aspect-square min-w-0 w-full select-none p-0 text-center",
+          "group/day relative block aspect-square min-w-0 w-full select-none p-0 text-center",
           defaultClassNames.day,
         ),
         range_start: cn("bg-accent rounded-l-md", defaultClassNames.range_start),
