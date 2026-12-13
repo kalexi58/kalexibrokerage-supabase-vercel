@@ -15,6 +15,7 @@ export function ChristmasExperience({ name }: ChristmasExperienceProps) {
 
   return (
     <>
+      <div aria-hidden="true" className="kalexi-santa-runner">🎅　🛷　🎁</div>
       <div aria-hidden="true" className="kalexi-christmas-lights">
         {Array.from({ length: 18 }, (_, i) => <span key={i} />)}
       </div>
@@ -46,11 +47,14 @@ export function ChristmasExperience({ name }: ChristmasExperienceProps) {
       </div>
 
       <style>{`
+        @keyframes kalexi-run-across { 0% { transform:translateX(-20vw); } 100% { transform:translateX(110vw); } }
         @keyframes kalexi-lights-glow { 0%,100% { opacity:.68; filter:brightness(.9); } 50% { opacity:1; filter:brightness(1.55); } }
         @keyframes kalexi-santa-enter { 0% { transform:translateY(70px) scale(.72); opacity:0; } 65% { transform:translateY(-8px) scale(1.03); opacity:1; } 100% { transform:translateY(0) scale(1); opacity:1; } }
         @keyframes kalexi-santa-run { 0%,100% { transform:translateX(0) rotate(-3deg); } 25% { transform:translateX(7px) rotate(4deg); } 50% { transform:translateX(0) rotate(-2deg); } 75% { transform:translateX(-7px) rotate(4deg); } }
         @keyframes kalexi-gift-float { 0%,100% { transform:translateY(0) rotate(-8deg); } 50% { transform:translateY(-12px) rotate(8deg); } }
         @keyframes kalexi-hand-wave { 0%,100% { transform:rotate(12deg); } 50% { transform:rotate(-24deg); } }
+        .kalexi-santa-runner { position:absolute; top:18px; left:0; z-index:94; pointer-events:none; white-space:nowrap; font-size:24px; animation:kalexi-run-across 18s linear infinite; }
+        .kalexi-seasonal-christmas .workspace-main h1:after { content:" 🧣"; display:inline-block; filter:drop-shadow(0 2px 3px rgba(185,28,28,.25)); }
         .kalexi-christmas-lights { position:absolute; z-index:95; top:0; left:0; right:0; height:17px; display:flex; justify-content:space-around; pointer-events:none; border-top:2px solid #176b3a; }
         .kalexi-christmas-lights span { width:9px; height:13px; margin-top:2px; border-radius:50% 50% 45% 45%; background:#ef4444; box-shadow:0 0 10px currentColor; animation:kalexi-lights-glow 1.4s ease-in-out infinite; }
         .kalexi-christmas-lights span:nth-child(3n) { background:#22c55e; animation-delay:.35s; }
@@ -73,7 +77,7 @@ export function ChristmasExperience({ name }: ChristmasExperienceProps) {
         .kalexi-santa-chat-button i { position:absolute; top:0; right:-4px; font-size:19px; font-style:normal; transform-origin:bottom left; animation:kalexi-hand-wave .8s ease-in-out infinite; }
         .kalexi-santa-chat-bubble { width:min(270px,calc(100vw - 110px)); padding:14px 16px; border:1px solid #f5d58b; border-radius:16px 16px 4px 16px; background:#fffdf5; color:#26352b; box-shadow:0 10px 30px rgba(0,0,0,.18); font-size:13px; line-height:1.5; }
         .kalexi-santa-chat-bubble p { margin-top:5px; }
-        @media (prefers-reduced-motion:reduce) { .kalexi-christmas-lights span,.kalexi-santa-big,.kalexi-santa-gifts span,.kalexi-santa-chat-button i { animation:none; } }
+        @media (prefers-reduced-motion:reduce) { .kalexi-santa-runner,.kalexi-christmas-lights span,.kalexi-santa-big,.kalexi-santa-gifts span,.kalexi-santa-chat-button i { animation:none; } }
       `}</style>
     </>
   );
