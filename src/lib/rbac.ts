@@ -297,7 +297,11 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "Objectives",
-    items: [{ to: "/objectives", label: "Company Objectives", permission: "objectives.view" }],
+    items: [
+      { to: "/objectives", label: "Company Objectives", permission: "objectives.view" },
+      { to: "/company-strategy", label: "Vision & Mission", permission: "objectives.view" },
+      { to: "/investments", label: "Company Investments", permission: "finance.view" },
+    ],
   },
   {
     label: "Archive",
