@@ -13,6 +13,7 @@ import {
   Building2,
   CalendarDays,
   ClipboardList,
+  Compass,
   FileText,
   FlaskConical,
   FolderOpen,
