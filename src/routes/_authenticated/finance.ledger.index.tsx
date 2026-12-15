@@ -48,6 +48,7 @@ type Account = {
   account_type: string;
   is_active: boolean;
   is_system: boolean;
+  is_cash_account: boolean;
 };
 
 function FinanceLedgerPage() {
@@ -59,6 +60,12 @@ function FinanceLedgerPage() {
   const canConfigure = allows(access, "finance.configure");
   const [journalOpen, setJournalOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [fundingOpen, setFundingOpen] = useState(false);
+  const [fundingCashAccountId, setFundingCashAccountId] = useState("");
+  const [fundingSourceAccountId, setFundingSourceAccountId] = useState("");
+  const [fundingAmount, setFundingAmount] = useState("");
+  const [fundingDate, setFundingDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [fundingDescription, setFundingDescription] = useState("");
   const [journalSourceKey, setJournalSourceKey] = useState(() => `manual:${crypto.randomUUID()}`);
   const [entryDate, setEntryDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [description, setDescription] = useState("");
@@ -89,7 +96,7 @@ function FinanceLedgerPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("finance_accounts")
-        .select("id, account_code, name, account_type, is_active, is_system")
+        .select("id, account_code, name, account_type, is_active, is_system, is_cash_account")
         .order("account_code");
       if (error) throw error;
       return (data ?? []) as Account[];
@@ -204,6 +211,43 @@ function FinanceLedgerPage() {
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const recordFunding = useMutation({
+    mutationFn: async () => {
+      if (!settings.data) throw new Error("Finance base currency is not available.");
+      const amount = Number(fundingAmount);
+      if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) throw new Error("Enter a positive amount with no more than two decimal places.");
+      const cashAccount = (accounts.data ?? []).find((account) => account.id === fundingCashAccountId && account.is_cash_account && account.account_type === "asset" && account.is_active);
+      const sourceAccount = (accounts.data ?? []).find((account) => account.id === fundingSourceAccountId && ["equity", "liability", "income"].includes(account.account_type) && account.is_active);
+      if (!cashAccount) throw new Error("Choose an active cash or bank account.");
+      if (!sourceAccount) throw new Error("Choose the correct funding source account: owner capital, loan payable or revenue.");
+      if (!fundingDescription.trim()) throw new Error("Add a description for this funding entry.");
+      const { error } = await supabase.rpc("create_finance_journal", {
+        _entry_date: fundingDate,
+        _description: fundingDescription.trim(),
+        _lines: [
+          { account_id: cashAccount.id, currency: settings.data.base_currency, debit: amount, credit: 0, exchange_rate: 1 },
+          { account_id: sourceAccount.id, currency: settings.data.base_currency, debit: 0, credit: amount, exchange_rate: 1 },
+        ],
+        _source_key: `funding:${crypto.randomUUID()}`,
+        _source_type: "funding",
+        _source_id: null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Funding entry submitted for independent approval. The cash balance updates after posting.");
+      setFundingOpen(false);
+      setFundingAmount("");
+      setFundingDescription("");
+      setFundingCashAccountId("");
+      setFundingSourceAccountId("");
+      void qc.invalidateQueries({ queryKey: ["finance-journals"] });
+      void qc.invalidateQueries({ queryKey: ["finance-account-balances"] });
+      void qc.invalidateQueries({ queryKey: ["finance-approval-journals"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
   const reverseJournal = useMutation({
     mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
       const { error } = await supabase.rpc("reverse_finance_journal", {
@@ -243,6 +287,7 @@ function FinanceLedgerPage() {
             <Button variant="outline" asChild><Link to="/finance">Finance overview</Link></Button>
             <Button variant="outline" asChild><Link to="/finance/approvals">Approvals</Link></Button>
             {canConfigure ? <Button variant="outline" onClick={() => setAccountOpen(true)}>Add account</Button> : null}
+            {canCreate ? <Button variant="outline" onClick={() => setFundingOpen(true)}>Record funds</Button> : null}
             {canCreate ? (
               <Button disabled={settings.isLoading || settings.isError} onClick={() => setJournalOpen(true)}>
                 New journal
@@ -399,6 +444,21 @@ function FinanceLedgerPage() {
             <Button className="w-full" disabled={createAccount.isPending} onClick={() => createAccount.mutate()}>
               Create account
             </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={fundingOpen} onOpenChange={setFundingOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Record funds received</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">Record money that has actually entered the company. Choose the cash/bank account receiving it and the accounting source. This creates a balanced journal and requires independent approval before the balance changes.</p>
+            <div className="space-y-1"><Label>Money received into</Label><Select value={fundingCashAccountId} onValueChange={setFundingCashAccountId}><SelectTrigger><SelectValue placeholder="Choose cash or bank account" /></SelectTrigger><SelectContent>{(accounts.data ?? []).filter((a) => a.is_active && a.is_cash_account && a.account_type === "asset").map((a) => <SelectItem key={a.id} value={a.id}>{a.account_code} · {a.name}</SelectItem>)}</SelectContent></Select></div>
+            <div className="space-y-1"><Label>Where did the money come from?</Label><Select value={fundingSourceAccountId} onValueChange={setFundingSourceAccountId}><SelectTrigger><SelectValue placeholder="Owner investment, loan or revenue" /></SelectTrigger><SelectContent>{(accounts.data ?? []).filter((a) => a.is_active && ["equity","liability","income"].includes(a.account_type)).map((a) => <SelectItem key={a.id} value={a.id}>{a.account_code} · {a.name} ({a.account_type})</SelectItem>)}</SelectContent></Select></div>
+            <div className="space-y-1"><Label>Amount ({settings.data?.base_currency ?? "UGX"})</Label><Input type="number" min="0.01" step="0.01" value={fundingAmount} onChange={(event) => setFundingAmount(event.target.value)} /></div>
+            <div className="space-y-1"><Label>Date received</Label><Input type="date" value={fundingDate} onChange={(event) => setFundingDate(event.target.value)} /></div>
+            <div className="space-y-1"><Label>Description / reference</Label><Input value={fundingDescription} onChange={(event) => setFundingDescription(event.target.value)} placeholder="e.g. Founder capital injection" /></div>
+            <Button className="w-full" disabled={recordFunding.isPending || !fundingCashAccountId || !fundingSourceAccountId || !fundingAmount || !fundingDescription.trim()} onClick={() => recordFunding.mutate()}>{recordFunding.isPending ? "Submitting…" : "Submit funds for approval"}</Button>
           </div>
         </DialogContent>
       </Dialog>
