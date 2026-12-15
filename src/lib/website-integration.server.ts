@@ -133,6 +133,9 @@ async function buildWebsitePropertyPayload(propertyId: string) {
     throw new Error(`Website listing validation failed: ${Object.values(errors).join(" ")}`);
   }
   const images = await publicImages(propertyId);
+  if (images.length === 0) {
+    throw new Error("Select at least one property photo and mark it for public use before publishing.");
+  }
   const body: WebsitePayload = {
     verified: true,
     verified_at: new Date(property.verified_at).toISOString().slice(0, 10),
