@@ -125,7 +125,6 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
   });
 
   const isVerified = property.data?.verification_status === "verified" && !!(property.data?.verified_at || verifier.data?.at);
-  const isAvailable = property.data?.status === "available";
   const complete = String(current.website_title || "").trim().length >= 5 &&
     ["sale", "rent"].includes(current.website_listing_type) &&
     String(current.website_description || "").trim().length > 0 &&
@@ -202,10 +201,10 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
         {canEdit ? <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={save.isPending} onClick={()=>save.mutate()}>{save.isPending?"Saving…":"Save public details"}</Button>
           <Button variant="outline" disabled={operation.isPending} onClick={()=>operation.mutate("test_connection")}><RefreshCw className="mr-2 h-4 w-4" />Test public feed</Button>
-          <Button disabled={!isVerified || !isAvailable || !complete || operation.isPending} onClick={()=>operation.mutate("publish")}>{published?"Update on website":"Publish"}</Button>
+          <Button disabled={!isVerified || !complete || operation.isPending} onClick={()=>operation.mutate("publish")}>{published?"Update on website":"Publish"}</Button>
           {published ? <Button variant="destructive" disabled={operation.isPending} onClick={()=>operation.mutate("unpublish")}>Unpublish</Button> : null}
         </div> : null}
-        {!complete ? <p className="text-xs text-muted-foreground">Publishing requires a title of at least 5 characters, a sale or rent selection, a public description and at least one selected public photo.</p> : null}
+        {!complete ? <p className="text-xs text-muted-foreground">Publishing requires a verified property, a title of at least 5 characters, a sale or rent selection, a public description and at least one selected public photo.</p> : null}
       </> : null}
     </CardContent>
   </Card>;
