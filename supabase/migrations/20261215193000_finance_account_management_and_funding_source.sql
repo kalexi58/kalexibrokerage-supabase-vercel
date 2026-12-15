@@ -14,6 +14,7 @@ using (
 -- Preserve the existing disbursement workflow while allowing the operator to
 -- select the actual cash/bank account and preventing use of unavailable funds.
 drop function if exists public.create_finance_disbursement(text,text,text,numeric,text,text,text,date,uuid,uuid);
+drop function if exists public.create_finance_disbursement(text,text,text,numeric,text,text,text,date,uuid,uuid,uuid);
 create function public.create_finance_disbursement(
   _category text, _payee_name text, _description text, _amount numeric, _currency text,
   _payment_method text, _payment_reference text, _paid_on date,
