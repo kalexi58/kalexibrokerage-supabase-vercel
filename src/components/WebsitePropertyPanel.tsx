@@ -16,6 +16,7 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
   const canEdit = allows(session?.access, "website_properties.manage");
+  const canSelectPhotos = canEdit || allows(session?.access, "properties.verify") || allows(session?.access, "properties.edit");
   const [draft, setDraft] = useState<Record<string, any>>({});
   const [errorText, setErrorText] = useState("");
 
@@ -165,11 +166,11 @@ export function WebsitePropertyPanel({ propertyId }: { propertyId: string }) {
         <div className="space-y-3">
           <div>
             <p className="text-sm font-medium">Choose public property photos</p>
-            <p className="text-xs text-muted-foreground">Select at least one image. Only selected photos are copied to the public website. Ownership documents and private evidence are never published.</p>
+            <p className="text-xs text-muted-foreground">Property verifiers, property editors and website managers can select public photos. Only selected photos are copied to the public website. Ownership documents and private evidence are never published.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {(photos.data ?? []).map((photo: any) => <label key={photo.id} className="flex cursor-pointer items-center gap-3 rounded-lg border p-2 text-sm">
-              <input type="checkbox" disabled={!canEdit} checked={!!photo.public_approved} onChange={async e => {
+              <input type="checkbox" disabled={!canSelectPhotos} checked={!!photo.public_approved} onChange={async e => {
                 const approved = e.target.checked;
                 try {
                   const { data } = await supabase.auth.getSession();
