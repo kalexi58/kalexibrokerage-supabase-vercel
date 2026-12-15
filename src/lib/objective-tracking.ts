@@ -7,6 +7,9 @@ export const OBJECTIVE_METRICS = {
   cleared_brokerage_fees: { label: "Cleared brokerage fees", unit: "currency" },
   opportunities_created: { label: "Opportunities created", unit: "opportunities" },
   verifications_completed: { label: "Verifications completed", unit: "cases" },
+  cash_inflows: { label: "Cash received (posted)", unit: "currency" },
+  cash_outflows: { label: "Cash paid out (posted)", unit: "currency" },
+  net_cash_flow: { label: "Net cash flow (posted)", unit: "currency" },
 } as const;
 
 export type ObjectiveMetric = keyof typeof OBJECTIVE_METRICS;
