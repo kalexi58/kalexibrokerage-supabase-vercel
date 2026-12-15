@@ -66,6 +66,7 @@ function FinanceLedgerPage() {
   const [accountCode, setAccountCode] = useState("");
   const [accountName, setAccountName] = useState("");
   const [accountType, setAccountType] = useState<(typeof ACCOUNT_TYPES)[number]>("asset");
+  const [isCashAccount, setIsCashAccount] = useState(false);
   const [expandedEntry, setExpandedEntry] = useState<string | null>(null);
 
   const settings = useQuery({
@@ -186,6 +187,7 @@ function FinanceLedgerPage() {
         account_code: accountCode.trim().toUpperCase(),
         name: accountName.trim(),
         account_type: accountType,
+        is_cash_account: accountType === "asset" && isCashAccount,
         created_by: session.userId,
       });
       if (error) throw error;
@@ -194,6 +196,7 @@ function FinanceLedgerPage() {
       toast.success("Chart-of-account entry created.");
       setAccountCode("");
       setAccountName("");
+      setIsCashAccount(false);
       setAccountOpen(false);
       void qc.invalidateQueries({ queryKey: ["finance-accounts"] });
       void qc.invalidateQueries({ queryKey: ["finance-account-balances"] });
@@ -384,13 +387,15 @@ function FinanceLedgerPage() {
             </div>
             <div className="space-y-1">
               <Label>Account type</Label>
-              <Select value={accountType} onValueChange={(value) => setAccountType(value as typeof accountType)}>
+              <Select value={accountType} onValueChange={(value) => { setAccountType(value as typeof accountType); if (value !== "asset") setIsCashAccount(false); }}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {ACCOUNT_TYPES.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
+            {accountType === "asset" ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isCashAccount} onChange={(event) => setIsCashAccount(event.target.checked)} /> Use as a cash / bank funding account for company payments</label> : null}
+            <p className="text-xs text-muted-foreground">To record the opening money, submit a balanced journal: debit this cash/bank account and credit the correct source, such as owner capital, loan payable or company revenue. Only approved and posted entries count as available balances.</p>
             <Button className="w-full" disabled={createAccount.isPending} onClick={() => createAccount.mutate()}>
               Create account
             </Button>
