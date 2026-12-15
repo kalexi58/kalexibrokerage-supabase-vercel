@@ -29,8 +29,8 @@ export const Route = createFileRoute("/api/website-properties")({
           const {
             publishPropertyToWebsite, syncAllVerifiedProperties,
             testWebsiteConnection, unpublishPropertyFromWebsite,
-          } = await import("@/lib/website-publishing.server");
-          const { setPropertyImagePublicApproval } = await import("@/lib/website-integration.server");
+            setPropertyImagePublicApproval,
+          } = await import("@/lib/website-integration.server");
           if (body.action === "test_connection") {
             const result = await testWebsiteConnection(user.id);
             return Response.json({ ok: true, result });
