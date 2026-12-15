@@ -341,7 +341,7 @@ function ObjectivesPage() {
                         <li key={`${result.metric}-${index}`} className="flex justify-between gap-3">
                           <span>{OBJECTIVE_METRICS[result.metric].label}</span>
                           <span className="shrink-0 font-medium text-foreground">
-                            {result.metric === "cleared_brokerage_fees"
+                            {OBJECTIVE_METRICS[result.metric].unit === "currency"
                               ? `${formatMoney(result.current, o.currency ?? "UGX")} / ${formatMoney(result.target, o.currency ?? "UGX")}`
                               : `${result.current.toLocaleString()} / ${result.target.toLocaleString()} ${OBJECTIVE_METRICS[result.metric].unit}`}
                           </span>
