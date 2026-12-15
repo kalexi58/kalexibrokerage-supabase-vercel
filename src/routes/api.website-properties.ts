@@ -1,30 +1,39 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-async function authorisedUser(request: Request) {
+async function authorisedUser(request: Request, permissions: string[]) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const authorization = request.headers.get("authorization") ?? "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-  if (!token) return null;
+  if (!token) return { user: null, error: "Your session has expired. Sign in again." };
   const { data, error } = await supabaseAdmin.auth.getUser(token);
-  if (error || !data.user) return null;
-  const { data: allowed, error: permissionError } = await (supabaseAdmin as any).rpc(
-    "has_permission",
-    { _user_id: data.user.id, _perm: "website_properties.manage" },
-  );
-  if (permissionError || allowed !== true) return null;
-  return data.user;
+  if (error || !data.user) return { user: null, error: "Your session is invalid. Sign in again." };
+  for (const permission of permissions) {
+    const { data: allowed, error: permissionError } = await (supabaseAdmin as any).rpc(
+      "has_permission",
+      { _user_id: data.user.id, _perm: permission },
+    );
+    if (!permissionError && allowed === true) return { user: data.user, error: null };
+  }
+  return { user: null, error: "Your role needs property verification, property editing, or website listing permission to select public photos." };
 }
 
 export const Route = createFileRoute("/api/website-properties")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const user = await authorisedUser(request);
-        if (!user) return Response.json({ error: "Not authorised." }, { status: 401 });
         let body: any;
         try { body = await request.json(); } catch {
           return Response.json({ error: "Invalid JSON." }, { status: 400 });
         }
+        const permissionSet =
+          body.action === "test_connection" || body.action === "sync_all"
+            ? ["website_properties.manage"]
+            : body.action === "set_public_image" || body.action === "publish" || body.action === "unpublish"
+              ? ["website_properties.manage", "properties.verify", "properties.edit"]
+              : ["website_properties.manage"];
+        const auth = await authorisedUser(request, permissionSet);
+        const user = auth.user;
+        if (!user) return Response.json({ error: auth.error }, { status: auth.error?.includes("session") ? 401 : 403 });
         try {
           const {
             publishPropertyToWebsite, syncAllVerifiedProperties,
