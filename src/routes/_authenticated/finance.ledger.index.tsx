@@ -60,6 +60,8 @@ function FinanceLedgerPage() {
   const canConfigure = allows(access, "finance.configure");
   const [journalOpen, setJournalOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [expandedAccount, setExpandedAccount] = useState<string | null>(null);
   const [fundingOpen, setFundingOpen] = useState(false);
   const [fundingCashAccountId, setFundingCashAccountId] = useState("");
   const [fundingSourceAccountId, setFundingSourceAccountId] = useState("");
@@ -74,6 +76,11 @@ function FinanceLedgerPage() {
   const [accountName, setAccountName] = useState("");
   const [accountType, setAccountType] = useState<(typeof ACCOUNT_TYPES)[number]>("asset");
   const [isCashAccount, setIsCashAccount] = useState(false);
+  const [revenueAllocationOpen, setRevenueAllocationOpen] = useState(false);
+  const [revenueAccountId, setRevenueAccountId] = useState("");
+  const [revenueDate, setRevenueDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [revenueDescription, setRevenueDescription] = useState("");
+  const [revenueAllocations, setRevenueAllocations] = useState([{ accountId: "", amount: "" }]);
   const [expandedEntry, setExpandedEntry] = useState<string | null>(null);
 
   const settings = useQuery({
@@ -183,31 +190,47 @@ function FinanceLedgerPage() {
     onError: (error: Error) => toast.error(error.message),
   });
 
-  const createAccount = useMutation({
+  const saveAccount = useMutation({
     mutationFn: async () => {
       if (!session) throw new Error("Your session expired. Sign in again.");
-      if (!/^[A-Z0-9._-]{2,30}$/i.test(accountCode.trim())) {
-        throw new Error("Account code must be 2–30 letters, numbers, dots, underscores or hyphens.");
-      }
+      if (!/^[A-Z0-9._-]{2,30}$/i.test(accountCode.trim())) throw new Error("Account code must be 2–30 letters, numbers, dots, underscores or hyphens.");
       if (!accountName.trim()) throw new Error("Account name is required.");
-      const { error } = await supabase.from("finance_accounts").insert({
-        account_code: accountCode.trim().toUpperCase(),
-        name: accountName.trim(),
-        account_type: accountType,
-        is_cash_account: accountType === "asset" && isCashAccount,
-        created_by: session.userId,
-      });
-      if (error) throw error;
+      const values = { account_code: accountCode.trim().toUpperCase(), name: accountName.trim(),
+        ...(editingAccount ? {} : { account_type: accountType, created_by: session.userId }),
+        is_cash_account: accountType === "asset" && isCashAccount };
+      const result = editingAccount
+        ? await supabase.from("finance_accounts").update(values).eq("id", editingAccount.id)
+        : await supabase.from("finance_accounts").insert(values);
+      if (result.error) throw result.error;
     },
     onSuccess: () => {
-      toast.success("Chart-of-account entry created.");
-      setAccountCode("");
-      setAccountName("");
-      setIsCashAccount(false);
-      setAccountOpen(false);
+      toast.success(editingAccount ? "Account updated." : "Account created.");
+      setAccountCode(""); setAccountName(""); setIsCashAccount(false); setEditingAccount(null); setAccountOpen(false);
       void qc.invalidateQueries({ queryKey: ["finance-accounts"] });
       void qc.invalidateQueries({ queryKey: ["finance-account-balances"] });
     },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const deleteAccount = useMutation({
+    mutationFn: async (account: Account) => {
+      if (account.is_system) throw new Error("System accounts cannot be deleted.");
+      const { count, error: countError } = await supabase.from("finance_journal_lines").select("id", { count: "exact", head: true }).eq("account_id", account.id);
+      if (countError) throw countError;
+      if ((count ?? 0) > 0) throw new Error("This account has transaction history. Deactivate it instead of deleting it.");
+      const { error } = await supabase.from("finance_accounts").delete().eq("id", account.id);
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Unused account deleted."); void qc.invalidateQueries({ queryKey: ["finance-accounts"] }); void qc.invalidateQueries({ queryKey: ["finance-account-balances"] }); },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const setAccountActive = useMutation({
+    mutationFn: async ({ account, active }: { account: Account; active: boolean }) => {
+      const { error } = await supabase.from("finance_accounts").update({ is_active: active }).eq("id", account.id);
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Account status updated."); void qc.invalidateQueries({ queryKey: ["finance-accounts"] }); },
     onError: (error: Error) => toast.error(error.message),
   });
 
@@ -244,6 +267,33 @@ function FinanceLedgerPage() {
       void qc.invalidateQueries({ queryKey: ["finance-journals"] });
       void qc.invalidateQueries({ queryKey: ["finance-account-balances"] });
       void qc.invalidateQueries({ queryKey: ["finance-approval-journals"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const allocateRevenue = useMutation({
+    mutationFn: async () => {
+      if (!settings.data) throw new Error("Finance base currency is not available.");
+      const source = (accounts.data ?? []).find(a => a.id === revenueAccountId && a.is_active && a.account_type === "income");
+      if (!source) throw new Error("Choose an active revenue account.");
+      if (!revenueDescription.trim()) throw new Error("Enter a revenue reference or description.");
+      const valid = revenueAllocations.map(x => ({ account: (accounts.data ?? []).find(a => a.id === x.accountId && a.is_active && a.is_cash_account && a.account_type === "asset"), amount: Number(x.amount) }));
+      if (valid.some(x => !x.account || !Number.isFinite(x.amount) || x.amount <= 0 || Math.round(x.amount * 100) !== x.amount * 100)) throw new Error("Every allocation needs an active cash/bank account and a positive amount.");
+      const total = valid.reduce((sum, x) => sum + x.amount, 0);
+      const seen = new Set<string>();
+      if (valid.some(x => { const id=x.account!.id; if(seen.has(id)) return true; seen.add(id); return false; })) throw new Error("Use each cash/bank account only once in the allocation.");
+      const journalLines = [...valid.map(x => ({ account_id: x.account!.id, currency: settings.data!.base_currency, debit: x.amount, credit: 0, exchange_rate: 1 })),
+        { account_id: source.id, currency: settings.data.base_currency, debit: 0, credit: total, exchange_rate: 1 }];
+      const { error } = await supabase.rpc("create_finance_journal", {
+        _entry_date: revenueDate, _description: revenueDescription.trim(), _lines: journalLines,
+        _source_key: `revenue-allocation:${crypto.randomUUID()}`, _source_type: "manual", _source_id: null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Revenue allocation submitted for independent approval. Available balances update after posting.");
+      setRevenueAllocationOpen(false); setRevenueAccountId(""); setRevenueDescription(""); setRevenueAllocations([{ accountId: "", amount: "" }]);
+      void qc.invalidateQueries({ queryKey: ["finance-journals"] }); void qc.invalidateQueries({ queryKey: ["finance-account-balances"] }); void qc.invalidateQueries({ queryKey: ["finance-approval-journals"] });
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -286,7 +336,8 @@ function FinanceLedgerPage() {
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" asChild><Link to="/finance">Finance overview</Link></Button>
             <Button variant="outline" asChild><Link to="/finance/approvals">Approvals</Link></Button>
-            {canConfigure ? <Button variant="outline" onClick={() => setAccountOpen(true)}>Add account</Button> : null}
+            {canConfigure ? <Button variant="outline" onClick={() => { setEditingAccount(null); setAccountCode(""); setAccountName(""); setAccountType("asset"); setIsCashAccount(false); setAccountOpen(true); }}>Add account</Button> : null}
+            {canCreate ? <Button variant="outline" onClick={() => setRevenueAllocationOpen(true)}>Allocate revenue</Button> : null}
             {canCreate ? <Button variant="outline" onClick={() => setFundingOpen(true)}>Record funds</Button> : null}
             {canCreate ? (
               <Button disabled={settings.isLoading || settings.isError} onClick={() => setJournalOpen(true)}>
@@ -320,24 +371,42 @@ function FinanceLedgerPage() {
                     <th className="px-2 py-2">Code</th>
                     <th className="px-2 py-2">Account</th>
                     <th className="px-2 py-2">Type</th>
-                    <th className="px-2 py-2 text-right">Posted balance</th>
+                    <th className="px-2 py-2 text-right">Available balance</th>
+                    <th className="px-2 py-2">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(accounts.data ?? []).map((account) => {
                     const balance = balances.data?.find((item) => item.account_id === account.id);
+                    const accountLines = (journalLines.data ?? []).filter(line => line.account_id === account.id);
+                    const accountHistory = accountLines.map(line => ({ line, entry: (entries.data ?? []).find(e => e.id === line.journal_id) })).filter(x => x.entry?.status === "posted");
+                    const hasHistory = accountLines.length > 0;
+                    const isExpanded = expandedAccount === account.id;
                     return (
-                      <tr key={account.id} className="border-t">
-                        <td className="px-2 py-2 font-mono text-xs">{account.account_code}</td>
-                        <td className="px-2 py-2">
-                          {account.name}
-                          {!account.is_active ? <span className="ml-2 text-xs text-muted-foreground">Inactive</span> : null}
-                        </td>
-                        <td className="px-2 py-2 capitalize">{account.account_type}</td>
-                        <td className="px-2 py-2 text-right">
-                          {formatMoney(balance?.balance ?? 0, balance?.base_currency ?? baseCurrency)}
-                        </td>
-                      </tr>
+                      <>
+                        <tr key={account.id} className="border-t">
+                          <td className="px-2 py-2 font-mono text-xs">{account.account_code}</td>
+                          <td className="px-2 py-2">
+                            <button type="button" className="text-left font-medium hover:underline" onClick={() => setExpandedAccount(isExpanded ? null : account.id)}>{account.name}</button>
+                            {!account.is_active ? <span className="ml-2 text-xs text-muted-foreground">Inactive</span> : null}
+                            {account.is_cash_account ? <span className="ml-2 text-xs text-muted-foreground">Cash / bank</span> : null}
+                          </td>
+                          <td className="px-2 py-2 capitalize">{account.account_type}</td>
+                          <td className="px-2 py-2 text-right font-semibold tabular-nums">{formatMoney(balance?.balance ?? 0, balance?.base_currency ?? baseCurrency)}</td>
+                          <td className="px-2 py-2">{canConfigure ? <div className="flex flex-wrap gap-1">
+                            <Button size="sm" variant="outline" onClick={() => { setEditingAccount(account); setAccountCode(account.account_code); setAccountName(account.name); setAccountType(account.account_type as typeof accountType); setIsCashAccount(account.is_cash_account); setAccountOpen(true); }}>Edit</Button>
+                            {!account.is_system ? <Button size="sm" variant="outline" onClick={() => setAccountActive.mutate({ account, active: !account.is_active })}>{account.is_active ? "Deactivate" : "Activate"}</Button> : null}
+                            {!account.is_system && !hasHistory ? <Button size="sm" variant="destructive" disabled={deleteAccount.isPending} onClick={() => { if (window.confirm(`Permanently delete unused account ${account.account_code} · ${account.name}?`)) deleteAccount.mutate(account); }}>Delete</Button> : null}
+                          </div> : null}</td>
+                        </tr>
+                        {isExpanded ? <tr key={account.id + "-history"}><td colSpan={5} className="bg-muted/20 px-3 py-3">
+                          <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Posted money movement and source</p>
+                          {accountHistory.length === 0 ? <p className="text-xs text-muted-foreground">No posted movements found in the latest 300 journal entries.</p> : <div className="space-y-2">{accountHistory.map(({line,entry}) => {
+                            const counterpart = (journalLines.data ?? []).filter(other => other.journal_id === line.journal_id && other.account_id !== account.id).map(other => accounts.data?.find(a => a.id === other.account_id)?.name ?? "Other account").join(", ");
+                            return <div key={line.id} className="flex flex-wrap justify-between gap-2 border-b pb-2 text-xs"><span>{entry!.entry_date} · {entry!.description}<span className="block text-muted-foreground">Source / counterpart: {counterpart || "Not available"}</span></span><span className="font-medium tabular-nums">{line.base_debit > 0 ? "In " : "Out "}{formatMoney(line.base_debit > 0 ? line.base_debit : line.base_credit, baseCurrency)}</span></div>;
+                          })}</div>}
+                        </td></tr> : null}
+                      </>
                     );
                   })}
                 </tbody>
@@ -418,32 +487,42 @@ function FinanceLedgerPage() {
         </Panel>
       </div>
 
-      <Dialog open={accountOpen} onOpenChange={setAccountOpen}>
+      <Dialog open={accountOpen} onOpenChange={(open) => { setAccountOpen(open); if (!open) setEditingAccount(null); }}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Add chart-of-account entry</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editingAccount ? "Edit account" : "Add chart-of-account entry"}</DialogTitle></DialogHeader>
           <div className="space-y-4">
-            <div className="space-y-1">
-              <Label>Account code</Label>
-              <Input value={accountCode} onChange={(event) => setAccountCode(event.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>Account name</Label>
-              <Input value={accountName} onChange={(event) => setAccountName(event.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>Account type</Label>
-              <Select value={accountType} onValueChange={(value) => { setAccountType(value as typeof accountType); if (value !== "asset") setIsCashAccount(false); }}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {ACCOUNT_TYPES.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}
-                </SelectContent>
+            <div className="space-y-1"><Label>Account code</Label><Input value={accountCode} onChange={(event) => setAccountCode(event.target.value)} /></div>
+            <div className="space-y-1"><Label>Account name</Label><Input value={accountName} onChange={(event) => setAccountName(event.target.value)} /></div>
+            <div className="space-y-1"><Label>Account type</Label>
+              <Select value={accountType} disabled={!!editingAccount && (journalLines.data ?? []).some(line => line.account_id === editingAccount.id)} onValueChange={(value) => { setAccountType(value as typeof accountType); if (value !== "asset") setIsCashAccount(false); }}>
+                <SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{ACCOUNT_TYPES.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent>
               </Select>
+              {editingAccount && (journalLines.data ?? []).some(line => line.account_id === editingAccount.id) ? <p className="text-xs text-muted-foreground">Account type is locked because this account has transaction history.</p> : null}
             </div>
-            {accountType === "asset" ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isCashAccount} onChange={(event) => setIsCashAccount(event.target.checked)} /> Use as a cash / bank funding account for company payments</label> : null}
-            <p className="text-xs text-muted-foreground">To record the opening money, submit a balanced journal: debit this cash/bank account and credit the correct source, such as owner capital, loan payable or company revenue. Only approved and posted entries count as available balances.</p>
-            <Button className="w-full" disabled={createAccount.isPending} onClick={() => createAccount.mutate()}>
-              Create account
-            </Button>
+            {accountType === "asset" ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isCashAccount} onChange={(event) => setIsCashAccount(event.target.checked)} /> Use as a cash / bank funding account</label> : null}
+            <p className="text-xs text-muted-foreground">Opening funds must be recorded through a balanced entry with a source such as owner capital, loan payable or revenue. Only approved and posted entries count as available balance.</p>
+            <Button className="w-full" disabled={saveAccount.isPending} onClick={() => saveAccount.mutate()}>{saveAccount.isPending ? "Saving…" : editingAccount ? "Save changes" : "Create account"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={revenueAllocationOpen} onOpenChange={setRevenueAllocationOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Allocate received revenue</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">Record revenue already received and split it across one or more cash/bank accounts. The allocation must balance exactly and is subject to independent approval.</p>
+            <div className="space-y-1"><Label>Revenue source account</Label><Select value={revenueAccountId} onValueChange={setRevenueAccountId}><SelectTrigger><SelectValue placeholder="Choose income account" /></SelectTrigger><SelectContent>{(accounts.data ?? []).filter(a => a.is_active && a.account_type === "income").map(a => <SelectItem key={a.id} value={a.id}>{a.account_code} · {a.name}</SelectItem>)}</SelectContent></Select></div>
+            <div className="space-y-1"><Label>Date received</Label><Input type="date" value={revenueDate} onChange={e => setRevenueDate(e.target.value)} /></div>
+            <div className="space-y-1"><Label>Description / reference</Label><Input value={revenueDescription} onChange={e => setRevenueDescription(e.target.value)} placeholder="e.g. Property brokerage commission received" /></div>
+            <div className="space-y-2"><div className="flex items-center justify-between"><Label>Allocate money into</Label><Button size="sm" variant="outline" onClick={() => setRevenueAllocations(rows => [...rows,{accountId:"",amount:""}])}>Add allocation</Button></div>
+              {revenueAllocations.map((row,index) => <div key={index} className="grid grid-cols-[1fr_120px_auto] items-end gap-2">
+                <div className="space-y-1"><Label>Cash / bank account</Label><Select value={row.accountId} onValueChange={value => setRevenueAllocations(rows => rows.map((r,i)=>i===index?{...r,accountId:value}:r))}><SelectTrigger><SelectValue placeholder="Choose account" /></SelectTrigger><SelectContent>{(accounts.data ?? []).filter(a => a.is_active && a.is_cash_account && a.account_type === "asset").map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select></div>
+                <div className="space-y-1"><Label>Amount</Label><Input type="number" min="0.01" step="0.01" value={row.amount} onChange={e => setRevenueAllocations(rows => rows.map((r,i)=>i===index?{...r,amount:e.target.value}:r))} /></div>
+                <Button size="sm" variant="ghost" disabled={revenueAllocations.length===1} onClick={() => setRevenueAllocations(rows => rows.filter((_,i)=>i!==index))}>Remove</Button>
+              </div>)}
+            </div>
+            <p className="text-sm font-semibold">Total allocated: {formatMoney(revenueAllocations.reduce((sum,row)=>sum+(Number(row.amount)||0),0),baseCurrency)}</p>
+            <Button className="w-full" disabled={allocateRevenue.isPending || !revenueAccountId || !revenueDescription.trim() || revenueAllocations.some(row=>!row.accountId || !(Number(row.amount)>0))} onClick={() => allocateRevenue.mutate()}>{allocateRevenue.isPending ? "Submitting…" : "Submit revenue allocation"}</Button>
           </div>
         </DialogContent>
       </Dialog>
