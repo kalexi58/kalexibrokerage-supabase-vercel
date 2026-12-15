@@ -229,7 +229,7 @@ function FinanceLedgerPage() {
           { account_id: sourceAccount.id, currency: settings.data.base_currency, debit: 0, credit: amount, exchange_rate: 1 },
         ],
         _source_key: `funding:${crypto.randomUUID()}`,
-        _source_type: "funding",
+        _source_type: "manual",
         _source_id: null,
       });
       if (error) throw error;
