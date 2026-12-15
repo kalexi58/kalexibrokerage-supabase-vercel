@@ -67,7 +67,7 @@ function FinanceOperationsPage() {
 
   const [payment, setPayment] = useState({
     category: "goods", payee: "", description: "", amount: "", currency: "UGX",
-    method: "bank_transfer", reference: "", paidOn: today, expenseAccountId: "", fundingAccountId: "", liabilityId: "",
+    method: "bank_transfer", reference: "", paidOn: today, expenseAccountId: "", liabilityId: "",
   });
   const [service, setService] = useState({
     code: "", name: "", description: "", category: "brokerage", price: "",
@@ -324,13 +324,12 @@ function FinanceOperationsPage() {
         _paid_on: payment.paidOn,
         _expense_account_id: payment.category === "liability_settlement" ? null : payment.expenseAccountId,
         _liability_id: payment.category === "liability_settlement" ? payment.liabilityId : null,
-        _funding_account_id: payment.fundingAccountId,
       });
       if (error) throw error;
     },
     onSuccess: () => {
       toast.success("Payment submitted for independent journal approval. No bank transfer was sent by Kalexi.");
-      setPayment({ category:"goods",payee:"",description:"",amount:"",currency:"UGX",method:"bank_transfer",reference:"",paidOn:today,expenseAccountId:"",fundingAccountId:"",liabilityId:"" });
+      setPayment({ category:"goods",payee:"",description:"",amount:"",currency:"UGX",method:"bank_transfer",reference:"",paidOn:today,expenseAccountId:"",liabilityId:"" });
       invalidateFinance();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -577,7 +576,7 @@ function FinanceOperationsPage() {
 
   const expenseAccounts = (accounts.data ?? []).filter((a) => a.account_type === "expense");
   const assetAccounts = (accounts.data ?? []).filter((a) => a.account_type === "asset");
-  const fundingAccounts = (accounts.data ?? []).filter((a) => a.account_type === "asset" && a.is_cash_account);
+  const fundingAccounts = (accounts.data ?? []).filter((a) => ["asset","liability","equity"].includes(a.account_type));
   const liabilityAccounts = (accounts.data ?? []).filter((a) => a.account_type === "liability");
   const liabilityCounterAccounts = (accounts.data ?? []).filter((a) => ["asset","expense"].includes(a.account_type));
   const totals = (balances.data ?? []).reduce((sum, row) => {
@@ -651,13 +650,12 @@ function FinanceOperationsPage() {
               <Field label="Payment method"><Select value={payment.method} onValueChange={(v) => setPayment((p) => ({...p,method:v}))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{METHODS.map((m) => <SelectItem key={m} value={m}>{labelMethod(m)}</SelectItem>)}</SelectContent></Select></Field>
               <Field label="Payment reference"><Input value={payment.reference} onChange={(e) => setPayment((p) => ({...p,reference:e.target.value}))} /></Field>
               <Field label="Payment date"><Input type="date" value={payment.paidOn} onChange={(e) => setPayment((p) => ({...p,paidOn:e.target.value}))} /></Field>
-              <Field label="Pay from account"><Select value={payment.fundingAccountId} onValueChange={(v) => setPayment((p) => ({...p,fundingAccountId:v}))}><SelectTrigger><SelectValue placeholder="Choose cash or bank source" /></SelectTrigger><SelectContent>{fundingAccounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.account_code} · {a.name}</SelectItem>)}</SelectContent></Select></Field>
               {payment.category === "liability_settlement" ? (
                 <Field label="Liability to settle"><Select value={payment.liabilityId} onValueChange={(v) => setPayment((p) => ({...p,liabilityId:v}))}><SelectTrigger><SelectValue placeholder="Choose liability" /></SelectTrigger><SelectContent>{(liabilities.data ?? []).filter((l) => ["active","partially_paid"].includes(l.status)).map((l) => <SelectItem key={l.id} value={l.id}>{l.liability_ref} · {l.creditor_name} · {formatMoney(liabilityAvailable(l),l.currency)} available after pending payments</SelectItem>)}</SelectContent></Select></Field>
               ) : (
                 <Field label="Expense account"><Select value={payment.expenseAccountId} onValueChange={(v) => setPayment((p) => ({...p,expenseAccountId:v}))}><SelectTrigger><SelectValue placeholder="Choose expense account" /></SelectTrigger><SelectContent>{expenseAccounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.account_code} · {a.name}</SelectItem>)}</SelectContent></Select></Field>
               )}
-              <div className="md:col-span-2"><Button disabled={createPayment.isPending || !payment.payee.trim() || !payment.description.trim() || !payment.amount || !payment.reference.trim() || (!payment.fundingAccountId || (payment.category === "liability_settlement" ? !payment.liabilityId : !payment.expenseAccountId))} onClick={() => createPayment.mutate()}>{createPayment.isPending ? "Submitting…" : "Submit payment for approval"}</Button></div>
+              <div className="md:col-span-2"><Button disabled={createPayment.isPending || !payment.payee.trim() || !payment.description.trim() || !payment.amount || !payment.reference.trim() || (payment.category === "liability_settlement" ? !payment.liabilityId : !payment.expenseAccountId)} onClick={() => createPayment.mutate()}>{createPayment.isPending ? "Submitting…" : "Submit payment for approval"}</Button></div>
             </CardContent></Card>
           ) : <Notice text="Your role can view payments but cannot create them." />}
           <Card><CardContent className="p-5">
