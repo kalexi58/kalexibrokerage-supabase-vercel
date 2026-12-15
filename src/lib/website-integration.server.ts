@@ -122,8 +122,8 @@ async function buildWebsitePropertyPayload(propertyId: string) {
       }).eq("id", propertyId);
     }
   }
-  if (property.verification_status !== "verified" || !property.verified_at || property.status !== "available" || property.archived_at) {
-    throw new Error("Only verified, available, non-archived properties can be published.");
+  if (property.verification_status !== "verified" || !property.verified_at || property.archived_at) {
+    throw new Error("Only verified, non-archived properties can be published.");
   }
   const { errors, title, description, propertyType } = validateProperty(property);
   if (Object.keys(errors).length) {
@@ -232,7 +232,7 @@ export async function unpublishPropertyFromWebsite(propertyId: string, userId: s
 export async function setPropertyImagePublicApproval(propertyId: string, fileId: string, approved: boolean) {
   const { data: file, error } = await (supabaseAdmin as any).from("property_files")
     .select("id,property_id,category,mime_type,website_public_path")
-    .eq("id", fileId).eq("property_id", propertyId).maybeSingle();
+    .eq("id", fileId).eq("property_id", propertyId).is("archived_at", null).maybeSingle();
   if (error || !file || file.category !== "photo" || !["image/jpeg", "image/png", "image/webp"].includes(file.mime_type)) {
     throw new Error("Only an existing property photo can be approved for public use.");
   }
@@ -241,12 +241,14 @@ export async function setPropertyImagePublicApproval(propertyId: string, fileId:
       .from(PUBLIC_IMAGE_BUCKET).remove([file.website_public_path]);
     if (removeError) throw new Error("The public copy could not be removed. Approval was not changed.");
   }
-  const { error: updateError } = await (supabaseAdmin as any).from("property_files").update({
+  const { data: updated, error: updateError } = await (supabaseAdmin as any).from("property_files").update({
     public_approved: approved,
     website_public_path: approved ? file.website_public_path : null,
-  }).eq("id", fileId).eq("property_id", propertyId);
-  if (updateError) throw new Error("Photo approval could not be saved.");
-  return { ok: true, approved };
+  }).eq("id", fileId).eq("property_id", propertyId).is("archived_at", null)
+    .select("id,public_approved").maybeSingle();
+  if (updateError) throw new Error(`Photo approval could not be saved: ${updateError.message}`);
+  if (!updated || updated.public_approved !== approved) throw new Error("Photo approval was not saved. Refresh the property photos and try again.");
+  return { ok: true, approved: updated.public_approved };
 }
 
 export async function processWebsiteSyncQueue() {
@@ -289,7 +291,7 @@ export async function syncAllVerifiedProperties(userId: string | null) {
   const properties: { id: string }[] = [];
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await (supabaseAdmin as any).from("properties").select("id")
-      .eq("verification_status", "verified").eq("status", "available")
+      .eq("verification_status", "verified")
       .is("archived_at", null).order("id", { ascending: true }).range(offset, offset + 499);
     if (error) throw new Error("Could not load verified properties.");
     properties.push(...(data ?? []));
