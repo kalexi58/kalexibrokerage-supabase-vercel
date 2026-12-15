@@ -153,6 +153,16 @@ function FinanceLedgerPage() {
     },
   });
 
+  const cashBalances = useQuery({
+    queryKey: ["finance-cash-available-balances"],
+    enabled: canView,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("finance_cash_available_balances");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const createJournal = useMutation({
     mutationFn: async () => {
       if (!settings.data) throw new Error("Finance base currency is not available. Refresh before submitting.");
@@ -371,7 +381,7 @@ function FinanceLedgerPage() {
                     <th className="px-2 py-2">Code</th>
                     <th className="px-2 py-2">Account</th>
                     <th className="px-2 py-2">Type</th>
-                    <th className="px-2 py-2 text-right">Available balance</th>
+                    <th className="px-2 py-2 text-right">Balance / available</th>
                     <th className="px-2 py-2">Actions</th>
                   </tr>
                 </thead>
@@ -392,7 +402,7 @@ function FinanceLedgerPage() {
                             {account.is_cash_account ? <span className="ml-2 text-xs text-muted-foreground">Cash / bank</span> : null}
                           </td>
                           <td className="px-2 py-2 capitalize">{account.account_type}</td>
-                          <td className="px-2 py-2 text-right font-semibold tabular-nums">{formatMoney(balance?.balance ?? 0, balance?.base_currency ?? baseCurrency)}</td>
+                          <td className="px-2 py-2 text-right font-semibold tabular-nums">{account.is_cash_account ? <><span className="block">{formatMoney(cashBalances.data?.find(item => item.account_id === account.id)?.available_balance ?? 0, baseCurrency)}</span><span className="block text-[10px] font-normal text-muted-foreground">Available after pending payments</span></> : formatMoney(balance?.balance ?? 0, balance?.base_currency ?? baseCurrency)}</td>
                           <td className="px-2 py-2">{canConfigure ? <div className="flex flex-wrap gap-1">
                             <Button size="sm" variant="outline" onClick={() => { setEditingAccount(account); setAccountCode(account.account_code); setAccountName(account.name); setAccountType(account.account_type as typeof accountType); setIsCashAccount(account.is_cash_account); setAccountOpen(true); }}>Edit</Button>
                             {!account.is_system ? <Button size="sm" variant="outline" onClick={() => setAccountActive.mutate({ account, active: !account.is_active })}>{account.is_active ? "Deactivate" : "Activate"}</Button> : null}
