@@ -115,6 +115,15 @@ function FinanceOperationsPage() {
       return data ?? [];
     },
   });
+  const cashBalances = useQuery({
+    queryKey: ["finance-cash-available-balances"],
+    enabled: canView,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("finance_cash_available_balances");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
   const metrics = useQuery({
     queryKey: ["finance-management-metrics", "month-to-date"],
     enabled: canView,
@@ -651,7 +660,7 @@ function FinanceOperationsPage() {
               <Field label="Payment method"><Select value={payment.method} onValueChange={(v) => setPayment((p) => ({...p,method:v}))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{METHODS.map((m) => <SelectItem key={m} value={m}>{labelMethod(m)}</SelectItem>)}</SelectContent></Select></Field>
               <Field label="Payment reference"><Input value={payment.reference} onChange={(e) => setPayment((p) => ({...p,reference:e.target.value}))} /></Field>
               <Field label="Payment date"><Input type="date" value={payment.paidOn} onChange={(e) => setPayment((p) => ({...p,paidOn:e.target.value}))} /></Field>
-              <Field label="Pay from cash / bank account"><Select value={payment.fundingAccountId} onValueChange={(v) => setPayment((p) => ({...p,fundingAccountId:v}))}><SelectTrigger><SelectValue placeholder="Choose where the money will come from" /></SelectTrigger><SelectContent>{(accounts.data ?? []).filter((a) => a.is_cash_account && a.account_type === "asset").map((a) => { const b = (balances.data ?? []).find((x) => x.account_id === a.id); const available = Number(b?.balance ?? 0); return <SelectItem key={a.id} value={a.id}>{a.account_code} · {a.name} · {formatMoney(available,b?.base_currency ?? payment.currency)} available</SelectItem>; })}</SelectContent></Select></Field>
+              <Field label="Pay from cash / bank account"><Select value={payment.fundingAccountId} onValueChange={(v) => setPayment((p) => ({...p,fundingAccountId:v}))}><SelectTrigger><SelectValue placeholder="Choose where the money will come from" /></SelectTrigger><SelectContent>{(accounts.data ?? []).filter((a) => a.is_cash_account && a.account_type === "asset").map((a) => { const b = (cashBalances.data ?? []).find((x) => x.account_id === a.id); const available = Number(b?.available_balance ?? 0); return <SelectItem key={a.id} value={a.id}>{a.account_code} · {a.name} · {formatMoney(available,b?.base_currency ?? payment.currency)} available after pending payments</SelectItem>; })}</SelectContent></Select></Field>
               {payment.category === "liability_settlement" ? (
                 <Field label="Liability to settle"><Select value={payment.liabilityId} onValueChange={(v) => setPayment((p) => ({...p,liabilityId:v}))}><SelectTrigger><SelectValue placeholder="Choose liability" /></SelectTrigger><SelectContent>{(liabilities.data ?? []).filter((l) => ["active","partially_paid"].includes(l.status)).map((l) => <SelectItem key={l.id} value={l.id}>{l.liability_ref} · {l.creditor_name} · {formatMoney(liabilityAvailable(l),l.currency)} available after pending payments</SelectItem>)}</SelectContent></Select></Field>
               ) : (
