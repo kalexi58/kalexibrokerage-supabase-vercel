@@ -67,7 +67,7 @@ function FinanceOperationsPage() {
 
   const [payment, setPayment] = useState({
     category: "goods", payee: "", description: "", amount: "", currency: "UGX",
-    method: "bank_transfer", reference: "", paidOn: today, expenseAccountId: "", liabilityId: "",
+    method: "bank_transfer", reference: "", paidOn: today, expenseAccountId: "", fundingAccountId: "", liabilityId: "",
   });
   const [service, setService] = useState({
     code: "", name: "", description: "", category: "brokerage", price: "",
@@ -324,12 +324,13 @@ function FinanceOperationsPage() {
         _paid_on: payment.paidOn,
         _expense_account_id: payment.category === "liability_settlement" ? null : payment.expenseAccountId,
         _liability_id: payment.category === "liability_settlement" ? payment.liabilityId : null,
+        _funding_account_id: payment.fundingAccountId,
       });
       if (error) throw error;
     },
     onSuccess: () => {
       toast.success("Payment submitted for independent journal approval. No bank transfer was sent by Kalexi.");
-      setPayment({ category:"goods",payee:"",description:"",amount:"",currency:"UGX",method:"bank_transfer",reference:"",paidOn:today,expenseAccountId:"",liabilityId:"" });
+      setPayment({ category:"goods",payee:"",description:"",amount:"",currency:"UGX",method:"bank_transfer",reference:"",paidOn:today,expenseAccountId:"",fundingAccountId:"",liabilityId:"" });
       invalidateFinance();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -650,12 +651,13 @@ function FinanceOperationsPage() {
               <Field label="Payment method"><Select value={payment.method} onValueChange={(v) => setPayment((p) => ({...p,method:v}))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{METHODS.map((m) => <SelectItem key={m} value={m}>{labelMethod(m)}</SelectItem>)}</SelectContent></Select></Field>
               <Field label="Payment reference"><Input value={payment.reference} onChange={(e) => setPayment((p) => ({...p,reference:e.target.value}))} /></Field>
               <Field label="Payment date"><Input type="date" value={payment.paidOn} onChange={(e) => setPayment((p) => ({...p,paidOn:e.target.value}))} /></Field>
+              <Field label="Pay from cash / bank account"><Select value={payment.fundingAccountId} onValueChange={(v) => setPayment((p) => ({...p,fundingAccountId:v}))}><SelectTrigger><SelectValue placeholder="Choose where the money will come from" /></SelectTrigger><SelectContent>{(accounts.data ?? []).filter((a) => a.is_cash_account && a.account_type === "asset").map((a) => { const b = (balances.data ?? []).find((x) => x.account_id === a.id); const available = Number(b?.balance ?? 0); return <SelectItem key={a.id} value={a.id}>{a.account_code} · {a.name} · {formatMoney(available,b?.base_currency ?? payment.currency)} available</SelectItem>; })}</SelectContent></Select></Field>
               {payment.category === "liability_settlement" ? (
                 <Field label="Liability to settle"><Select value={payment.liabilityId} onValueChange={(v) => setPayment((p) => ({...p,liabilityId:v}))}><SelectTrigger><SelectValue placeholder="Choose liability" /></SelectTrigger><SelectContent>{(liabilities.data ?? []).filter((l) => ["active","partially_paid"].includes(l.status)).map((l) => <SelectItem key={l.id} value={l.id}>{l.liability_ref} · {l.creditor_name} · {formatMoney(liabilityAvailable(l),l.currency)} available after pending payments</SelectItem>)}</SelectContent></Select></Field>
               ) : (
                 <Field label="Expense account"><Select value={payment.expenseAccountId} onValueChange={(v) => setPayment((p) => ({...p,expenseAccountId:v}))}><SelectTrigger><SelectValue placeholder="Choose expense account" /></SelectTrigger><SelectContent>{expenseAccounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.account_code} · {a.name}</SelectItem>)}</SelectContent></Select></Field>
               )}
-              <div className="md:col-span-2"><Button disabled={createPayment.isPending || !payment.payee.trim() || !payment.description.trim() || !payment.amount || !payment.reference.trim() || (payment.category === "liability_settlement" ? !payment.liabilityId : !payment.expenseAccountId)} onClick={() => createPayment.mutate()}>{createPayment.isPending ? "Submitting…" : "Submit payment for approval"}</Button></div>
+              <div className="md:col-span-2"><Button disabled={createPayment.isPending || !payment.payee.trim() || !payment.description.trim() || !payment.amount || !payment.reference.trim() || !payment.fundingAccountId || (payment.category === "liability_settlement" ? !payment.liabilityId : !payment.expenseAccountId)} onClick={() => createPayment.mutate()}>{createPayment.isPending ? "Submitting…" : "Submit payment for approval"}</Button></div>
             </CardContent></Card>
           ) : <Notice text="Your role can view payments but cannot create them." />}
           <Card><CardContent className="p-5">
