@@ -544,6 +544,22 @@ function Dashboard() {
     refetchInterval: REFRESH_INTERVAL,
   });
 
+  const financeMetrics = useQuery({
+    queryKey: ["dashboard-finance-management-metrics"],
+    enabled: canViewFinance,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("finance_management_metrics", { _from: null, _to: null });
+      if (error) throw error;
+      return data as {
+        currency: string; revenue: number; expenses: number; net_profit: number;
+        profit_margin_pct: number | null; cash_balance_ledger: number; cash_inflows: number;
+        cash_outflows: number; net_cash_flow: number; cash_runway_months_ledger: number | null;
+        cash_basis_warning: string; profit_basis_warning: string;
+      };
+    },
+    refetchInterval: REFRESH_INTERVAL,
+  });
+
   useEffect(() => {
     if (!session?.userId || !canViewClients) return;
 
@@ -569,6 +585,16 @@ function Dashboard() {
         "postgres_changes",
         { event: "*", schema: "public", table: "transactions" },
         refreshDashboard,
+      );
+    }
+    if (canViewFinance) {
+      channel = channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "finance_journal_entries" },
+        () => {
+          refreshDashboard();
+          void queryClient.invalidateQueries({ queryKey: ["dashboard-finance-management-metrics"] });
+        },
       );
     }
     if (canViewProperties) {
@@ -1042,6 +1068,28 @@ function Dashboard() {
               </Card>
             ) : null}
           </section>
+
+          {canViewFinance ? (
+            <section className="mt-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-lg font-semibold">Company financial position</h2>
+                  <p className="text-sm text-muted-foreground">Based on approved and posted accounting entries, not pending requests.</p>
+                </div>
+                <Button asChild variant="outline" size="sm"><Link to="/finance/operations">Finance operations <ArrowUpRight className="ml-1 h-4 w-4" /></Link></Button>
+              </div>
+              {financeMetrics.isError ? <p className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">Posted financial performance could not be loaded. Check Finance Operations.</p> : null}
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <MetricCard label="Revenue recognised" value={financeMetrics.data ? formatMoney(financeMetrics.data.revenue, financeMetrics.data.currency) : "Loading…"} detail="Posted income accounts" icon={Wallet} />
+                <MetricCard label="Operating expenses" value={financeMetrics.data ? formatMoney(financeMetrics.data.expenses, financeMetrics.data.currency) : "Loading…"} detail="Posted expense accounts" icon={Wallet} />
+                <MetricCard label="Net profit / loss" value={financeMetrics.data ? formatMoney(financeMetrics.data.net_profit, financeMetrics.data.currency) : "Loading…"} detail={financeMetrics.data?.net_profit != null ? (financeMetrics.data.net_profit >= 0 ? "Positive performance" : "Negative performance") : "Awaiting posted entries"} icon={Activity} />
+                <MetricCard label="Cash inflows" value={financeMetrics.data ? formatMoney(financeMetrics.data.cash_inflows, financeMetrics.data.currency) : "Loading…"} detail="Cash received into tracked accounts" icon={ArrowUpRight} />
+                <MetricCard label="Cash outflows" value={financeMetrics.data ? formatMoney(financeMetrics.data.cash_outflows, financeMetrics.data.currency) : "Loading…"} detail="Cash paid from tracked accounts" icon={Wallet} />
+                <MetricCard label="Net cash movement" value={financeMetrics.data ? formatMoney(financeMetrics.data.net_cash_flow, financeMetrics.data.currency) : "Loading…"} detail={financeMetrics.data?.net_cash_flow != null ? (financeMetrics.data.net_cash_flow >= 0 ? "Cash increased" : "Cash decreased") : "Awaiting posted entries"} icon={Activity} />
+              </div>
+              {financeMetrics.data ? <p className="text-xs text-muted-foreground">{financeMetrics.data.profit_basis_warning} {financeMetrics.data.cash_basis_warning}</p> : null}
+            </section>
+          ) : null}
 
           {canViewFinance ? (
             <section className="mt-5">
