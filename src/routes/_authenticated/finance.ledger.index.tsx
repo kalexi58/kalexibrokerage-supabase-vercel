@@ -196,7 +196,7 @@ function FinanceLedgerPage() {
       if (!/^[A-Z0-9._-]{2,30}$/i.test(accountCode.trim())) throw new Error("Account code must be 2–30 letters, numbers, dots, underscores or hyphens.");
       if (!accountName.trim()) throw new Error("Account name is required.");
       const values = { account_code: accountCode.trim().toUpperCase(), name: accountName.trim(),
-        ...(editingAccount ? {} : { account_type: accountType, created_by: session.userId }),
+        ...(editingAccount ? ((journalLines.data ?? []).some(line => line.account_id === editingAccount.id) ? {} : { account_type: accountType }) : { account_type: accountType, created_by: session.userId }),
         is_cash_account: accountType === "asset" && isCashAccount };
       const result = editingAccount
         ? await supabase.from("finance_accounts").update(values).eq("id", editingAccount.id)
