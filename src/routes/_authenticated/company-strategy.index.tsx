@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
+import { StrategicIdeas } from "@/components/StrategicIdeas";
 
 export const Route = createFileRoute("/_authenticated/company-strategy/")({
   head: () => ({ meta: [{ title: "Company Strategy — Kalexi" }, { name: "robots", content: "noindex" }] }),
@@ -51,7 +52,7 @@ function CompanyStrategyPage() {
   });
   if (!canView) return <AppShell><PageHeader title="Company strategy" /><NoAccess module="Objectives" /></AppShell>;
   return <AppShell>
-    <PageHeader title="Company strategy" description="The official direction, purpose and strategic priorities of Kalexi Brokerage Ltd." actions={canEdit ? <Button onClick={() => save.mutate()} disabled={save.isPending || !loaded}><Save className="mr-2 h-4 w-4"/>{save.isPending ? "Saving…" : "Save strategy"}</Button> : undefined}/>
+    <PageHeader title="Strategic Command Centre" description="Set the company direction, capture future opportunities and turn approved ideas into measurable objectives." actions={canEdit ? <Button onClick={() => save.mutate()} disabled={save.isPending || !loaded}><Save className="mr-2 h-4 w-4"/>{save.isPending ? "Saving…" : "Save strategy"}</Button> : undefined}/>
     {profile.isLoading ? <p className="text-sm text-muted-foreground">Loading company strategy…</p> : <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
       <div className="space-y-5">
         <Panel title="Corporate identity"><div className="grid gap-4">
@@ -74,5 +75,6 @@ function CompanyStrategyPage() {
         <div className="rounded-xl border border-primary/15 bg-primary/[0.04] p-4 text-sm text-muted-foreground">Company objectives and key results measure delivery against this strategy. Keep the vision stable and update measurable objectives as priorities change.</div>
       </div>
     </div>}
+    <StrategicIdeas />
   </AppShell>;
 }
