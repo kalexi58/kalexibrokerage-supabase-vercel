@@ -102,7 +102,7 @@ export function StrategicIdeas() {
       if (!session) throw new Error("Your session has expired.");
       const { error } = await (supabase as any).from("strategic_ideas").update({ status: nextStatus, updated_at: new Date().toISOString() }).eq("id", idea.id);
       if (error) throw error;
-      await logAudit({ actorId: session.userId, actorEmail: session.email, action: "strategic_idea.status_changed", entityType: "strategic_ideas", entityId: idea.id, previousValue: { status: idea.status }, newValue: { status: nextStatus } });
+      await logAudit({ actorId: session.userId, actorEmail: session.email, action: "strategic_idea.status_changed", entityType: "strategic_ideas", entityId: idea.id, newValue: { status: nextStatus } });
     },
     onSuccess: () => { toast.success("Idea status updated."); qc.invalidateQueries({ queryKey: ["strategic-ideas"] }); },
     onError: (error: Error) => toast.error(error.message),
