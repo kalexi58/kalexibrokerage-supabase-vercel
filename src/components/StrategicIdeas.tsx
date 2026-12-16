@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Archive, ArrowRight, CalendarClock, Lightbulb, Plus, Target } from "lucide-react";
+import { ArrowRight, CalendarClock, Lightbulb, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession, logAudit } from "@/hooks/useSession";
 import { allows } from "@/lib/rbac";
