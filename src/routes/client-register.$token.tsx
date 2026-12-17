@@ -181,7 +181,7 @@ function PublicClientRegistration() {
   async function uploadFile(file: File, clientRef: string, index: number) {
     const extension = file.name.split(".").pop()?.replace(/[^a-zA-Z0-9]/g, "") || "file";
     const safeName = `${Date.now()}-${index}.${extension}`;
-    const path = `${clientRef}/${safeName}`;
+    const path = `${clientRef}/${token}/${safeName}`;
 
     const { error } = await supabase.storage
       .from(BUCKET)
@@ -256,6 +256,18 @@ function PublicClientRegistration() {
 
           for (let i = 0; i < allFiles.length; i++) {
             const result = await uploadFile(allFiles[i], data.trim(), i);
+            const { error: metadataError } = await (supabase as any).rpc("record_client_registration_attachment", {
+              p_token: token,
+              p_client_ref: data.trim(),
+              p_file_name: allFiles[i].name,
+              p_file_path: result.path,
+              p_file_type: allFiles[i].type || "application/octet-stream",
+              p_file_category: photo && i === 0 ? "profile_photo" : "supporting_document",
+            });
+            if (metadataError) {
+              await supabase.storage.from(BUCKET).remove([result.path]);
+              throw new Error(`Could not save ${allFiles[i].name} to the client record: ${metadataError.message}`);
+            }
             results.push(result.path);
           }
 
