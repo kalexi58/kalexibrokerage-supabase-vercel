@@ -39,13 +39,14 @@ function redemptionReceiptHtml(receipt: any) {
   <tr><td>Phone / account</td><td>${escapeReceiptHtml(receipt.recipient_phone)} · ${escapeReceiptHtml(receipt.destination_account_number)}</td></tr>
   <tr><td>Payment method</td><td>${escapeReceiptHtml(receipt.payment_provider || receipt.payment_method)}</td></tr>
   <tr><td>Transaction ID</td><td>${escapeReceiptHtml(receipt.transaction_id)}</td></tr>
+  <tr><td>Kalexi Finance reference</td><td>${escapeReceiptHtml(receipt.finance_payment_ref || "—")}</td></tr>
   <tr><td>Additional reference</td><td>${escapeReceiptHtml(receipt.external_reference || "—")}</td></tr>
   <tr><td>Date paid</td><td>${escapeReceiptHtml(receipt.paid_on)}</td></tr>
   <tr><td>Purpose</td><td>${escapeReceiptHtml(receipt.purpose)}</td></tr></table>
   <p class="muted" style="margin-top:28px">This receipt records a payment entered into the Kalexi system.</p></body></html>`;
 }
 function printRedemptionReceipt(receipt: any) {
-  const win = window.open("", "_blank", "noopener,noreferrer");
+  const win = window.open("", "_blank");
   if (!win) { window.alert("Allow pop-ups to print this receipt."); return; }
   win.document.write(redemptionReceiptHtml(receipt)); win.document.close(); win.focus(); win.print();
 }
@@ -55,7 +56,9 @@ function downloadRedemptionReceipt(receipt: any) {
 }
 function shareRedemptionReceipt(receipt: any) {
   const text = `Kalexi receipt ${receipt.receipt_ref}\nPaid to: ${receipt.recipient_name}\nAmount: ${receipt.currency} ${Number(receipt.amount).toLocaleString()}\nTransaction ID: ${receipt.transaction_id}\nPurpose: ${receipt.purpose}`;
-  if (navigator.share) void navigator.share({ title: "Kalexi payment receipt", text }).catch(() => undefined);
+  const file = new File([redemptionReceiptHtml(receipt)], `${receipt.receipt_ref}.html`, { type: "text/html" });
+  if (navigator.share && navigator.canShare?.({ files: [file] })) void navigator.share({ title: "Kalexi payment receipt", text, files: [file] }).catch(() => undefined);
+  else if (navigator.share) void navigator.share({ title: "Kalexi payment receipt", text }).catch(() => undefined);
   else void navigator.clipboard.writeText(text);
 }
 
@@ -220,7 +223,7 @@ function RedemptionPage() {
       </div>
       {r.receipt ? <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-3">
         <p className="font-semibold">Receipt issued · {r.receipt.receipt_ref}</p>
-        <p className="mt-1 text-xs text-muted-foreground">Transaction ID: {r.receipt.transaction_id} · Finance reference: {r.receipt.disbursement_id}</p>
+        <p className="mt-1 text-xs text-muted-foreground">Transaction ID: {r.receipt.transaction_id} · Finance payment ref: {r.receipt.finance_payment_ref ?? r.receipt.disbursement_id}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => printRedemptionReceipt(r.receipt)}>Print / Save PDF</Button>
           <Button size="sm" variant="outline" onClick={() => downloadRedemptionReceipt(r.receipt)}>Download receipt</Button>
