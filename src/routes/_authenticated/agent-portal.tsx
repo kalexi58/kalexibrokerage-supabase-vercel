@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CalendarDays, Clock, MapPin, ClipboardList, Building2, Share2 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -35,6 +35,49 @@ const TIPS = [
 ];
 const TRACKED_DEAL_STAGES = DEAL_STAGES.filter((stage) => stage !== "archived");
 type AgentIdAction = (mode?: "download" | "print" | "share") => Promise<void>;
+
+function escapeReceiptHtml(value: unknown) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character] as string);
+}
+
+function agentReceiptHtml(receipt: any) {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeReceiptHtml(receipt.receipt_ref)}</title><style>
+  body{font-family:Arial,sans-serif;color:#172b4d;padding:36px;max-width:760px;margin:auto}
+  h1{font-size:22px;margin-bottom:4px} .muted{color:#667085;font-size:12px}
+  .ref{font-size:18px;font-weight:700;margin:18px 0}
+  table{width:100%;border-collapse:collapse;margin-top:18px}td{padding:11px;border-bottom:1px solid #e5e7eb}
+  td:first-child{color:#667085;width:38%}.amount{font-size:24px;font-weight:700}
+  </style></head><body><h1>KALEXI BROKERAGE LTD</h1><p class="muted">Agent reward payment receipt</p>
+  <div class="ref">${escapeReceiptHtml(receipt.receipt_ref)}</div>
+  <p class="amount">${escapeReceiptHtml(receipt.currency)} ${Number(receipt.amount).toLocaleString()}</p>
+  <table><tr><td>Paid to</td><td>${escapeReceiptHtml(receipt.recipient_name)}</td></tr>
+  <tr><td>Phone / account</td><td>${escapeReceiptHtml(receipt.recipient_phone)} · ${escapeReceiptHtml(receipt.destination_account_number)}</td></tr>
+  <tr><td>Payment method</td><td>${escapeReceiptHtml(receipt.payment_provider || receipt.payment_method)}</td></tr>
+  <tr><td>Transaction ID</td><td>${escapeReceiptHtml(receipt.transaction_id)}</td></tr>
+  <tr><td>External reference</td><td>${escapeReceiptHtml(receipt.external_reference || "—")}</td></tr>
+  <tr><td>Payment date</td><td>${escapeReceiptHtml(receipt.paid_on)}</td></tr>
+  <tr><td>Purpose</td><td>${escapeReceiptHtml(receipt.purpose)}</td></tr></table>
+  <p class="muted" style="margin-top:28px">This receipt records a payment entered into the Kalexi system. Keep it for your records.</p></body></html>`;
+}
+function printAgentRedemptionReceipt(receipt: any) {
+  const win = window.open("", "_blank", "noopener,noreferrer");
+  if (!win) { window.alert("Allow pop-ups to print this receipt."); return; }
+  win.document.write(agentReceiptHtml(receipt));
+  win.document.close();
+  win.focus();
+  win.print();
+}
+function downloadAgentRedemptionReceipt(receipt: any) {
+  const blob = new Blob([agentReceiptHtml(receipt)], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `${receipt.receipt_ref}.html`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
 
 function AgentPortal() {
   const navigate = useNavigate();
@@ -74,9 +117,24 @@ function AgentPortal() {
     setAgentIdAction(() => action);
   }, []);
   const [commissionAmounts, setCommissionAmounts] = useState<Record<string, string>>({});
-  async function signOut() { qc.clear(); await supabase.auth.signOut(); navigate({ to: "/", replace: true }); }
+  const [payoutDestination, setPayoutDestination] = useState({
+    method: "mobile_money" as "mobile_money" | "bank",
+    provider: "",
+    accountName: "",
+    accountNumber: "",
+  });
   const d = q.data;
-
+  const payoutProfile = d?.kind === "agent" ? d.payoutProfile : null;
+  useEffect(() => {
+    if (!payoutProfile) return;
+    setPayoutDestination({
+      method: payoutProfile.payment_method === "bank" ? "bank" : "mobile_money",
+      provider: payoutProfile.payment_provider ?? "",
+      accountName: payoutProfile.payment_account_name ?? "",
+      accountNumber: payoutProfile.payment_account_number ?? "",
+    });
+  }, [payoutProfile]);
+  async function signOut() { qc.clear(); await supabase.auth.signOut(); navigate({ to: "/", replace: true }); }
   const header = (
     <header className="no-print flex items-center justify-between gap-3 bg-sidebar px-4 py-4 text-sidebar-foreground">
       <div className="flex items-center gap-3"><KalexiMark className="h-9 w-9" />
@@ -131,12 +189,21 @@ function AgentPortal() {
   const { me, performance: p, tokens, clients } = d;
   const active = validAgent(me.status, me.expires_at);
   const refLink = `${typeof window !== "undefined" ? window.location.origin : ""}/r/${me.referral_code}`;
-  const shareText = encodeURIComponent(`Looking for property, land, minerals or a supplier? Register with Kalexi Brokerage through my link: ${refLink}`);
+  const shareText = encodeURIComponent(`Looking for property, land or a business opportunity? Register with Kalexi Brokerage through my link: ${refLink}`);
 
   async function redeem() {
     try {
       const requestTokens = Math.min(tokensToRedeem, tokens.available);
-      const r = await redeemTokens({ data: { tokens: requestTokens } });
+      if (!payoutDestination.accountName.trim() || payoutDestination.accountNumber.trim().length < 4) {
+        throw new Error("Confirm the name and account number where Kalexi should deposit your reward.");
+      }
+      const r = await redeemTokens({ data: {
+        tokens: requestTokens,
+        paymentMethod: payoutDestination.method,
+        paymentProvider: payoutDestination.provider,
+        paymentAccountName: payoutDestination.accountName,
+        paymentAccountNumber: payoutDestination.accountNumber,
+      } });
       toast.success(`Your request for ${r.tokens} token${r.tokens === 1 ? "" : "s"} has been sent to Kalexi for verification. Payment follows approval.`);
       setTokensToRedeem(1);
       await qc.invalidateQueries({ queryKey: ["agent-dashboard"] });
@@ -241,11 +308,41 @@ function AgentPortal() {
                   disabled={!active || tokens.available === 0}
                 />
                 <p className="mb-3 text-xs text-muted-foreground">Estimated request: UGX {(Math.min(tokensToRedeem, tokens.available) * 1000).toLocaleString()}</p>
-                <Button className="w-full" disabled={!active || !tokens.available || tokensToRedeem < 1} onClick={redeem}>Request point redemption</Button>
+                <div className="mb-3 space-y-2 rounded-lg border bg-muted/20 p-3">
+                  <p className="text-sm font-semibold">Confirm where Kalexi should deposit your reward</p>
+                  <label className="block text-xs font-medium">Payment method</label>
+                  <select value={payoutDestination.method} onChange={(event) => setPayoutDestination((current) => ({ ...current, method: event.target.value as "mobile_money" | "bank" }))} className="min-h-10 w-full rounded-md border bg-background px-3 text-sm">
+                    <option value="mobile_money">Mobile money</option>
+                    <option value="bank">Bank account</option>
+                  </select>
+                  <label className="block text-xs font-medium">Provider / bank name</label>
+                  <input value={payoutDestination.provider} onChange={(event) => setPayoutDestination((current) => ({ ...current, provider: event.target.value }))} placeholder="MTN, Airtel or bank name" className="min-h-10 w-full rounded-md border bg-background px-3 text-sm" />
+                  <label className="block text-xs font-medium">Account holder name</label>
+                  <input value={payoutDestination.accountName} onChange={(event) => setPayoutDestination((current) => ({ ...current, accountName: event.target.value }))} className="min-h-10 w-full rounded-md border bg-background px-3 text-sm" />
+                  <label className="block text-xs font-medium">Mobile money / bank account number</label>
+                  <input value={payoutDestination.accountNumber} onChange={(event) => setPayoutDestination((current) => ({ ...current, accountNumber: event.target.value }))} className="min-h-10 w-full rounded-md border bg-background px-3 text-sm" />
+                  <p className="text-[11px] text-muted-foreground">These details are saved with this redemption request. Check them carefully before submitting.</p>
+                </div>
+                <Button className="w-full" disabled={!active || !tokens.available || tokensToRedeem < 1 || !payoutDestination.accountName.trim() || payoutDestination.accountNumber.trim().length < 4} onClick={redeem}>Request point redemption</Button>
                 {d.redemptions.length ? (
-                  <ul className="mt-4 divide-y text-sm">{d.redemptions.map((r) => (
-                    <li key={r.id} className="flex items-center justify-between gap-3 py-3"><span><strong className="block">UGX {Number(r.amount).toLocaleString()}</strong><span className="text-xs text-muted-foreground">{Number(r.tokens_used)} token{Number(r.tokens_used) === 1 ? "" : "s"} · {new Date(r.created_at).toLocaleDateString()}</span></span><StatusPill value={r.status} /></li>
-                  ))}</ul>
+                  <div className="mt-4 space-y-3">{d.redemptions.map((r) => (
+                    <article key={r.id} className="rounded-lg border p-3">
+                      <div className="flex items-center justify-between gap-3"><span><strong className="block">UGX {Number(r.amount).toLocaleString()}</strong><span className="text-xs text-muted-foreground">{Number(r.tokens_used)} token{Number(r.tokens_used) === 1 ? "" : "s"} · {new Date(r.created_at).toLocaleDateString()}</span></span><StatusPill value={r.status} /></div>
+                      <p className="mt-2 text-xs text-muted-foreground">Deposit to: {r.payment_provider || r.payment_method} · {r.payment_account_name} · {r.payment_account_number}</p>
+                      <div className="mt-2 text-xs"><strong>Clients referred for these tokens:</strong>
+                        {(r.referredClients ?? []).length ? <ul className="mt-1 list-disc pl-5">{r.referredClients.map((client: any) => <li key={client.id}>{client.full_name} · {client.client_ref}</li>)}</ul> : <p className="text-muted-foreground">Referral details are being reconciled.</p>}
+                      </div>
+                      {r.receipt ? <div className="mt-3 rounded-md bg-muted/40 p-3">
+                        <p className="font-semibold">Payment receipt {r.receipt.receipt_ref}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Transaction ID: {r.receipt.transaction_id} · Paid {new Date(r.receipt.paid_on).toLocaleDateString()}</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <Button size="sm" variant="outline" onClick={() => printAgentRedemptionReceipt(r.receipt)}>Print / Save PDF</Button>
+                          <Button size="sm" variant="outline" onClick={() => downloadAgentRedemptionReceipt(r.receipt)}>Download receipt</Button>
+                          <Button size="sm" variant="outline" onClick={() => { const text = `Kalexi payment receipt ${r.receipt.receipt_ref}\nPaid to: ${r.receipt.recipient_name}\nAmount: ${r.receipt.currency} ${Number(r.receipt.amount).toLocaleString()}\nTransaction ID: ${r.receipt.transaction_id}\nPurpose: ${r.receipt.purpose}`; if (navigator.share) void navigator.share({ title: "Kalexi payment receipt", text }).catch(() => undefined); else void navigator.clipboard.writeText(text); }}>Share details</Button>
+                        </div>
+                      </div> : null}
+                    </article>
+                  ))}</div>
                 ) : null}
               </section>
               <section className={box}>
@@ -709,7 +806,7 @@ function AgentPortal() {
           <section className={box}>
             <AgentMessages />
             <h2 className="mb-3 mt-8 font-display font-semibold">Company announcements</h2>
-            {d.notices.length ? d.notices.map((n) => (
+            {(d.notices ?? []).length ? (d.notices ?? []).map((n) => (
               <article key={n.id} className="border-b py-3 last:border-0"><p className="font-medium">{n.title}</p>
                 <p className="whitespace-pre-wrap text-sm text-muted-foreground">{n.body}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{new Date(n.created_at).toLocaleDateString()}</p></article>
