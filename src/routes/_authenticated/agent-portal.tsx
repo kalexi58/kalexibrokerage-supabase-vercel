@@ -659,17 +659,58 @@ function AgentPortal() {
                 {propertiesQuery.data.map((property) => {
                   const photo = property.media.find((item) => item.mimeType.startsWith("image/"));
                   const price = property.asking_price === null ? "Price on request" : formatMoney(Number(property.asking_price), property.currency);
+                  const shareMessage = [
+                    "KALEXI BROKERAGE LTD | VERIFIED PROPERTY",
+                    property.name + " (" + property.property_ref + ")",
+                    titleCase(property.category) + " · " + property.location,
+                    "Asking price: " + price,
+                    property.description?.trim() || "",
+                    property.media.length
+                      ? "Property photos and videos:\\n" + property.media.map((item, index) => (index + 1) + ". " + item.name + ": " + item.url).join("\\n")
+                      : "",
+                    "This listing was marked verified and available by Kalexi at the time it was shared.",
+                    "Contact Kalexi Brokerage Ltd to arrange a viewing and confirm current availability."
+                  ].filter(Boolean).join("\n");
                   const share = () => {
-                    const message = [
-                      "KALEXI BROKERAGE LTD | VERIFIED PROPERTY",
-                      property.name + " (" + property.property_ref + ")",
-                      titleCase(property.category) + " · " + property.location,
-                      "Asking price: " + price,
-                      property.description?.trim() || "",
-                      "This listing was marked verified and available by Kalexi at the time it was shared.",
-                      "Contact Kalexi Brokerage Ltd to arrange a viewing and confirm current availability."
-                    ].filter(Boolean).join("\n");
-                    window.open("https://wa.me/?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
+                    window.open("https://wa.me/?text=" + encodeURIComponent(shareMessage), "_blank", "noopener,noreferrer");
+                  };
+                  const shareMedia = async () => {
+                    if (!property.media.length) {
+                      toast.error("This listing has no shareable photos or videos attached.");
+                      return;
+                    }
+                    try {
+                      const files = await Promise.all(property.media.map(async (item, index) => {
+                        const response = await fetch(item.url);
+                        if (!response.ok) throw new Error("A media file could not be downloaded for sharing.");
+                        const blob = await response.blob();
+                        const fallbackExtension = item.mimeType.startsWith("video/") ? "mp4" : "jpg";
+                        const safeName = (item.name || `property-media-${index + 1}.${fallbackExtension}`).replace(/[^a-zA-Z0-9._-]/g, "-");
+                        return new File([blob], safeName, { type: blob.type || item.mimeType });
+                      }));
+                      if (typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ files }))) {
+                        await navigator.share({
+                          title: property.name,
+                          text: `Property media from Kalexi Brokerage Ltd · ${property.property_ref}`,
+                          files,
+                        });
+                        toast.success("Property media shared.");
+                        return;
+                      }
+                      throw new Error("File sharing is not supported on this device.");
+                    } catch (error) {
+                      if (error instanceof DOMException && error.name === "AbortError") return;
+                      const mediaLinks = property.media.map((item) => item.url).join("\\n");
+                      try {
+                        await navigator.clipboard.writeText(mediaLinks);
+                        toast.info("Direct media sharing is unavailable here. Shareable media links have been copied.");
+                        window.open("https://wa.me/?text=" + encodeURIComponent(
+                          `Property media · ${property.name} (${property.property_ref})\\n\\n${mediaLinks}`
+                        ), "_blank", "noopener,noreferrer");
+                      } catch {
+                        toast.error(error instanceof Error ? error.message : "Property media could not be shared.");
+                      }
+                    }
                   };
                   return (
                     <article key={property.id} className="overflow-hidden rounded-xl border bg-card">
@@ -682,7 +723,14 @@ function AgentPortal() {
                         <p className="flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{property.location}</p>
                         <div className="flex items-center justify-between gap-2 border-t pt-3"><span className="text-xs text-muted-foreground">{titleCase(property.category)}</span><span className="text-sm font-semibold">{price}</span></div>
                         {property.description ? <p className="line-clamp-3 text-xs text-muted-foreground">{property.description}</p> : null}
-                        <Button size="sm" className="w-full" onClick={share}><Share2 className="mr-2 h-4 w-4" />Share listing on WhatsApp</Button>
+                        {property.media.length ? (
+                          <div className="grid grid-cols-2 gap-2">
+                            <Button size="sm" className="w-full" onClick={share}><Share2 className="mr-2 h-4 w-4" />Share listing</Button>
+                            <Button size="sm" variant="outline" className="w-full" onClick={() => void shareMedia()}><Share2 className="mr-2 h-4 w-4" />Share media ({property.media.length})</Button>
+                          </div>
+                        ) : (
+                          <Button size="sm" className="w-full" onClick={share}><Share2 className="mr-2 h-4 w-4" />Share listing on WhatsApp</Button>
+                        )}
                       </div>
                     </article>
                   );
