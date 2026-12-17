@@ -1,6 +1,9 @@
--- Finance foundation: dedicated receivables and employee/third-party loan registers.
--- This migration is additive. It does not modify or delete existing financial records.
--- All cash movements must still be posted through the approved double-entry journal workflow.
+-- Additive finance foundation. Existing ledgers and financial history are preserved.
+-- Receivables/loans are registers only: cash movements must be posted through the
+-- existing approved double-entry journal workflow, never by editing balances.
+
+create sequence if not exists public.finance_receivable_ref_seq;
+create sequence if not exists public.finance_loan_ref_seq;
 
 create table if not exists public.finance_receivables (
   id uuid primary key default gen_random_uuid(),
@@ -10,8 +13,8 @@ create table if not exists public.finance_receivables (
   description text,
   opened_on date not null default current_date,
   due_on date,
-  original_amount numeric(14,2) not null check (original_amount > 0),
-  amount_received numeric(14,2) not null default 0 check (amount_received >= 0 and amount_received <= original_amount),
+  original_amount numeric(14,2) not null check (original_amount > 0 and original_amount = round(original_amount,2)),
+  amount_received numeric(14,2) not null default 0 check (amount_received >= 0 and amount_received <= original_amount and amount_received = round(amount_received,2)),
   currency text not null default 'UGX' check (currency ~ '^[A-Z]{3}$'),
   receivable_account_id uuid not null references public.finance_accounts(id),
   income_account_id uuid references public.finance_accounts(id),
@@ -23,8 +26,6 @@ create table if not exists public.finance_receivables (
   check (due_on is null or due_on >= opened_on)
 );
 
-create sequence if not exists public.finance_receivable_ref_seq;
-
 create table if not exists public.finance_loans (
   id uuid primary key default gen_random_uuid(),
   loan_ref text not null unique default ('KBL-LOAN-' || lpad(nextval('public.finance_loan_ref_seq')::text, 6, '0')),
@@ -33,8 +34,8 @@ create table if not exists public.finance_loans (
   description text,
   issued_on date not null default current_date,
   due_on date,
-  principal_amount numeric(14,2) not null check (principal_amount > 0),
-  amount_repaid numeric(14,2) not null default 0 check (amount_repaid >= 0 and amount_repaid <= principal_amount),
+  principal_amount numeric(14,2) not null check (principal_amount > 0 and principal_amount = round(principal_amount,2)),
+  amount_repaid numeric(14,2) not null default 0 check (amount_repaid >= 0 and amount_repaid <= principal_amount and amount_repaid = round(amount_repaid,2)),
   currency text not null default 'UGX' check (currency ~ '^[A-Z]{3}$'),
   receivable_account_id uuid not null references public.finance_accounts(id),
   cash_account_id uuid not null references public.finance_accounts(id),
@@ -45,8 +46,6 @@ create table if not exists public.finance_loans (
   updated_at timestamptz not null default now(),
   check (due_on is null or due_on >= issued_on)
 );
-
-create sequence if not exists public.finance_loan_ref_seq;
 
 create index if not exists finance_receivables_due_idx
   on public.finance_receivables (due_on, status) where status in ('open','partially_paid','overdue');
@@ -91,18 +90,6 @@ create policy finance_loans_update on public.finance_loans
   for update to authenticated
   using (public.maintenance_access_allowed() and public.has_permission(auth.uid(),'finance.edit'))
   with check (public.maintenance_access_allowed() and public.has_permission(auth.uid(),'finance.edit'));
-
-drop policy if exists finance_receivables_maintenance_gate on public.finance_receivables;
-create policy finance_receivables_maintenance_gate on public.finance_receivables
-  for all to authenticated
-  using (public.maintenance_access_allowed())
-  with check (public.maintenance_access_allowed());
-
-drop policy if exists finance_loans_maintenance_gate on public.finance_loans;
-create policy finance_loans_maintenance_gate on public.finance_loans
-  for all to authenticated
-  using (public.maintenance_access_allowed())
-  with check (public.maintenance_access_allowed());
 
 grant select, insert, update on public.finance_receivables to authenticated;
 grant select, insert, update on public.finance_loans to authenticated;
