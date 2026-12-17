@@ -929,7 +929,7 @@ async function tokenState(db: any, agentId: string) {
 export const getAgentDashboard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const db = await admin();
+    const db = (await admin()) as any;
     const { data: me } = await db
       .from("agents")
       .select("*")
@@ -1695,7 +1695,7 @@ export const createAgentReferralInvite = createServerFn({ method: "POST" })
     z.object({ code: z.string().trim().min(4).max(32).regex(/^[a-zA-Z0-9]+$/) }).parse(input),
   )
   .handler(async ({ data }) => {
-    const db = await admin();
+    const db = (await admin()) as any;
     const { data: agent, error: agentError } = await db
       .from("agents")
       .select("id, user_id, full_name, status, expires_at")
