@@ -64,7 +64,9 @@ function shareRedemptionReceipt(receipt: any) {
 
 function RedemptionPage() {
   const { data: session } = useSession();
-  const read = allows(session?.access, "agents.view"); const manage = allows(session?.access, "agents.manage");
+  const read = allows(session?.access, "agents.view");
+  const manage = allows(session?.access, "agents.manage");
+  const canRecordPayment = manage && allows(session?.access, "finance.payments.manage") && allows(session?.access, "finance.create");
   const [filter, setFilter] = useState("requested"); const [busy, setBusy] = useState<string | null>(null);
   const [paymentTarget, setPaymentTarget] = useState<any | null>(null);
   const [paymentForm, setPaymentForm] = useState({
@@ -103,7 +105,7 @@ function RedemptionPage() {
   } });
   const fundingAccounts = useQuery({
     queryKey: ["agent-redemption-funding-accounts"],
-    enabled: read && manage,
+    enabled: canRecordPayment,
     queryFn: async () => {
       const { data, error } = await supabase.from("finance_accounts")
         .select("id,account_code,name,is_cash_account")
@@ -232,8 +234,9 @@ function RedemptionPage() {
         </div>
       </div> : null}
       {manage && (r.status === "requested" || r.status === "pending") ? <div className="mt-4 flex flex-wrap gap-2 border-t pt-3"><Button disabled={busy === r.id} size="sm" onClick={() => action(r.id, "approved")}><Check color="#16A34A" strokeWidth={2.2} />Approve reward</Button><Button disabled={busy === r.id} variant="outline" size="sm" onClick={() => action(r.id, "rejected")}><X color="#DC2626" strokeWidth={2.2} />Reject</Button></div> : null}
-      {manage && r.status === "approved" && !r.receipt ? <div className="mt-4 flex flex-wrap gap-2 border-t pt-3"><Button disabled={busy === r.id} size="sm" onClick={() => openPaymentForm(r)}><Banknote />Record payment & issue receipt</Button></div> : null}
-      {paymentTarget?.id === r.id ? <div className="mt-4 space-y-3 rounded-lg border bg-muted/20 p-4">
+      {canRecordPayment && r.status === "approved" && !r.receipt ? <div className="mt-4 flex flex-wrap gap-2 border-t pt-3"><Button disabled={busy === r.id} size="sm" onClick={() => openPaymentForm(r)}><Banknote />Record payment & issue receipt</Button></div> : null}
+      {manage && r.status === "approved" && !canRecordPayment && !r.receipt ? <p className="mt-3 text-xs text-muted-foreground">Finance payment management permissions are required to record the transfer and issue a receipt.</p> : null}
+      {paymentTarget?.id === r.id && canRecordPayment ? <div className="mt-4 space-y-3 rounded-lg border bg-muted/20 p-4">
         <h3 className="font-semibold">Confirm actual payment and issue receipt</h3>
         <p className="text-xs text-muted-foreground">Only complete this after the transfer has actually been made. A linked Finance disbursement and journal will be created for review.</p>
         <div className="grid gap-3 sm:grid-cols-2">
