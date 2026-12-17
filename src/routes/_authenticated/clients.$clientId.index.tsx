@@ -177,7 +177,7 @@ function ClientDetail() {
       const { data, error } = await supabase.from("client_registration_attachments").select("id, file_name, file_path, file_type, file_category, uploaded_at").eq("client_ref", client.data!.client_ref).order("uploaded_at", { ascending: false });
       if (error) throw error;
       return Promise.all((data ?? []).map(async (item) => {
-        const { data: signed } = await supabase.storage.from("kalexi-client-documents").createSignedUrl(item.file_path, 600);
+        const { data: signed } = await supabase.storage.from("client-registration-attachments").createSignedUrl(item.file_path, 600);
         return { ...item, signedUrl: signed?.signedUrl ?? null };
       }));
     },
