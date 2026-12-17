@@ -947,7 +947,7 @@ export const getAgentDashboard = createServerFn({ method: "POST" })
         .maybeSingle();
       return app ? { kind: "pending" as const, application: app } : null;
     }
-    const [{ data: all }, { data: clients }, { data: notices }, { data: redemptions }] =
+    const [{ data: all }, { data: clients }, { data: notices }, { data: redemptions }, { data: payoutProfile }] =
       await Promise.all([
         db.from("agents").select("id").eq("status", "active"),
         db
@@ -962,10 +962,37 @@ export const getAgentDashboard = createServerFn({ method: "POST" })
           .limit(20),
         db
           .from("agent_redemptions")
-          .select("id, tokens_used, amount, currency, status, created_at")
+          .select("id, tokens_used, amount, currency, status, created_at, processed_at, payment_method, payment_provider, payment_account_name, payment_account_number")
           .eq("agent_id", me.id)
           .order("created_at", { ascending: false }),
+        db
+          .from("agent_applications")
+          .select("payment_method, payment_provider, payment_account_name, payment_account_number")
+          .eq("id", me.application_id)
+          .maybeSingle(),
       ]);
+    const redemptionIds = (redemptions ?? []).map((row) => row.id);
+    const [redemptionAllocations, redemptionReceipts] = redemptionIds.length
+      ? await Promise.all([
+          db.from("agent_redemption_client_allocations")
+            .select("redemption_id, clients(id, client_ref, full_name, phone)")
+            .in("redemption_id", redemptionIds),
+          db.from("agent_redemption_receipts")
+            .select("id, receipt_ref, redemption_id, recipient_name, recipient_phone, payment_method, payment_provider, destination_account_number, transaction_id, external_reference, amount, currency, paid_on, purpose, created_at")
+            .in("redemption_id", redemptionIds),
+        ])
+      : [{ data: [], error: null }, { data: [], error: null }];
+    if (redemptionAllocations.error || redemptionReceipts.error) {
+      throw new Error("Your reward history and referral details could not be loaded.");
+    }
+    const redemptionDetails = (redemptions ?? []).map((row) => ({
+      ...row,
+      referredClients: (redemptionAllocations.data ?? [])
+        .filter((item: any) => item.redemption_id === row.id)
+        .map((item: any) => item.clients)
+        .filter(Boolean),
+      receipt: (redemptionReceipts.data ?? []).find((item: any) => item.redemption_id === row.id) ?? null,
+    }));
     const counts = new Map<string, number>();
     for (const c of clients ?? []) {
       if (c.agent_id) counts.set(c.agent_id, (counts.get(c.agent_id) ?? 0) + 1);
@@ -1167,7 +1194,8 @@ export const getAgentDashboard = createServerFn({ method: "POST" })
         canRedeem: tokens.canRedeem,
         approximateValue: approximateReward(tokens.available),
       },
-      redemptions: redemptions ?? [],
+      redemptions: redemptionDetails,
+      payoutProfile: payoutProfile ?? null,
       notices: notices ?? [],
     };
   });
@@ -1175,8 +1203,14 @@ export const getAgentDashboard = createServerFn({ method: "POST" })
 type TokenRedemptionRpcClient = {
   rpc: (
     name: "request_agent_token_redemption",
-    args: { _tokens: number },
-  ) => PromiseLike<{ error: { message: string } | null }>;
+    args: {
+      _tokens: number;
+      _payment_method: "mobile_money" | "bank";
+      _payment_provider: string;
+      _payment_account_name: string;
+      _payment_account_number: string;
+    },
+  ) => PromiseLike<{ data: { tokens: number; amount: number; status: string } | null; error: { message: string } | null }>;
 };
 
 type RedemptionStatusRpcClient = {
@@ -1188,16 +1222,27 @@ type RedemptionStatusRpcClient = {
 
 export const redeemAgentTokens = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
-    z.object({ tokens: z.number().int().positive() }).parse(input),
+    z.object({
+      tokens: z.number().int().positive(),
+      paymentMethod: z.enum(["mobile_money", "bank"]),
+      paymentProvider: z.string().trim().max(100).default(""),
+      paymentAccountName: z.string().trim().min(2).max(140),
+      paymentAccountNumber: z.string().trim().min(4).max(60),
+    }).parse(input),
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
     const rewardsDb = context.supabase as unknown as TokenRedemptionRpcClient;
-    const { error } = await rewardsDb.rpc("request_agent_token_redemption", {
+    const { data: result, error } = await rewardsDb.rpc("request_agent_token_redemption", {
       _tokens: data.tokens,
+      _payment_method: data.paymentMethod,
+      _payment_provider: data.paymentProvider,
+      _payment_account_name: data.paymentAccountName,
+      _payment_account_number: data.paymentAccountNumber,
     });
     if (error) throw new Error(error.message);
-    return { amount: data.tokens * 1000, tokens: data.tokens };
+    if (!result) throw new Error("The redemption request confirmation was not returned.");
+    return { amount: result.amount, tokens: result.tokens, status: result.status };
   });
 
 export const getAgentImpact = createServerFn({ method: "POST" })
