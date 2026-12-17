@@ -36,7 +36,6 @@ export const Route = createFileRoute("/_authenticated/clients/new")({
 const CLIENT_TYPES = ["Buyer", "Seller", "Supplier", "Investor", "Landlord", "Tenant", "Other"];
 const SECTORS = [
   "Real Estate",
-  "Minerals",
   "Petroleum & Energy",
   "Agriculture",
   "Commercial",
