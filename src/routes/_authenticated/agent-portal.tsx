@@ -56,13 +56,14 @@ function agentReceiptHtml(receipt: any) {
   <tr><td>Phone / account</td><td>${escapeReceiptHtml(receipt.recipient_phone)} · ${escapeReceiptHtml(receipt.destination_account_number)}</td></tr>
   <tr><td>Payment method</td><td>${escapeReceiptHtml(receipt.payment_provider || receipt.payment_method)}</td></tr>
   <tr><td>Transaction ID</td><td>${escapeReceiptHtml(receipt.transaction_id)}</td></tr>
+  <tr><td>Kalexi Finance reference</td><td>${escapeReceiptHtml(receipt.finance_payment_ref || "—")}</td></tr>
   <tr><td>External reference</td><td>${escapeReceiptHtml(receipt.external_reference || "—")}</td></tr>
   <tr><td>Payment date</td><td>${escapeReceiptHtml(receipt.paid_on)}</td></tr>
   <tr><td>Purpose</td><td>${escapeReceiptHtml(receipt.purpose)}</td></tr></table>
   <p class="muted" style="margin-top:28px">This receipt records a payment entered into the Kalexi system. Keep it for your records.</p></body></html>`;
 }
 function printAgentRedemptionReceipt(receipt: any) {
-  const win = window.open("", "_blank", "noopener,noreferrer");
+  const win = window.open("", "_blank");
   if (!win) { window.alert("Allow pop-ups to print this receipt."); return; }
   win.document.write(agentReceiptHtml(receipt));
   win.document.close();
@@ -338,7 +339,10 @@ function AgentPortal() {
                         <div className="mt-2 flex flex-wrap gap-2">
                           <Button size="sm" variant="outline" onClick={() => printAgentRedemptionReceipt(r.receipt)}>Print / Save PDF</Button>
                           <Button size="sm" variant="outline" onClick={() => downloadAgentRedemptionReceipt(r.receipt)}>Download receipt</Button>
-                          <Button size="sm" variant="outline" onClick={() => { const text = `Kalexi payment receipt ${r.receipt.receipt_ref}\nPaid to: ${r.receipt.recipient_name}\nAmount: ${r.receipt.currency} ${Number(r.receipt.amount).toLocaleString()}\nTransaction ID: ${r.receipt.transaction_id}\nPurpose: ${r.receipt.purpose}`; if (navigator.share) void navigator.share({ title: "Kalexi payment receipt", text }).catch(() => undefined); else void navigator.clipboard.writeText(text); }}>Share details</Button>
+                          <Button size="sm" variant="outline" onClick={() => { const text = `Kalexi payment receipt ${r.receipt.receipt_ref}\nPaid to: ${r.receipt.recipient_name}\nAmount: ${r.receipt.currency} ${Number(r.receipt.amount).toLocaleString()}\nTransaction ID: ${r.receipt.transaction_id}\nPurpose: ${r.receipt.purpose}`; const file = new File([agentReceiptHtml(r.receipt)], `${r.receipt.receipt_ref}.html`, { type: "text/html" });
+                            if (navigator.share && navigator.canShare?.({ files: [file] })) void navigator.share({ title: "Kalexi payment receipt", text, files: [file] }).catch(() => undefined);
+                            else if (navigator.share) void navigator.share({ title: "Kalexi payment receipt", text }).catch(() => undefined);
+                            else void navigator.clipboard.writeText(text); }}>Share details</Button>
                         </div>
                       </div> : null}
                     </article>
