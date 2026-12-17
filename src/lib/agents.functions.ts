@@ -400,7 +400,7 @@ export const submitAgentApplication = createServerFn({ method: "POST" })
         paymentProvider: z.string().trim().max(100).nullish(),
         paymentAccountName: z.string().trim().min(2).max(140),
         paymentAccountNumber: z.string().trim().min(4).max(60),
-        password: z.string().min(12).max(72),
+        password: z.string().min(12, "Your password must contain at least 12 characters.").max(72, "Your password must be 72 characters or fewer.").regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/, "Use a capital letter, a small letter, a number and a symbol in your password."),
         registryId: z.string().uuid().nullish(),
         village: z.string().trim().max(100).nullish(),
         declarations: z.object({
