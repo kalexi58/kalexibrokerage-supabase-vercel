@@ -1216,7 +1216,7 @@ type TokenRedemptionRpcClient = {
 type RedemptionStatusRpcClient = {
   rpc: (
     name: "set_agent_redemption_status",
-    args: { _redemption_id: string; _next_status: "approved" | "paid" | "rejected" },
+    args: { _redemption_id: string; _next_status: "approved" | "rejected" },
   ) => PromiseLike<{ error: { message: string } | null }>;
 };
 
@@ -1660,7 +1660,7 @@ export const getAgentIdTheme = createServerFn({ method: "POST" })
 export const setRedemptionStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) =>
-    z.object({ id: z.string().uuid(), status: z.enum(["approved", "paid", "rejected"]) }).parse(i),
+    z.object({ id: z.string().uuid(), status: z.enum(["approved", "rejected"]) }).parse(i),
   )
   .handler(async ({ data, context }) => {
     const rewardsDb = context.supabase as unknown as RedemptionStatusRpcClient;
