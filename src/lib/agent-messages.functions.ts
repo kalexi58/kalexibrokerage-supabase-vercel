@@ -133,13 +133,14 @@ export const sendAgentMessage = createServerFn({ method: "POST" })
         path: z.string().max(400),
         name: z.string().max(150),
         type: z.string().max(100),
-      })).max(5),
-    }).refine((value) => Boolean(value.body) || value.attachments.length > 0, "Add a message or attachment."),
+      })).max(5).default([]),
+    }).refine((value) => Boolean(value.body) || (value.attachments?.length ?? 0) > 0, "Add a message or attachment."),
   )
   .handler(async ({ data, context }) => {
     const { ownerUserId, db } = await resolveAgentOwner(context, data.owner, true);
 
-    if (data.attachments.some((attachment) =>
+    const safeAttachments = Array.isArray(data.attachments) ? data.attachments : [];
+    if (safeAttachments.some((attachment) =>
       !attachment.path.startsWith(`agent-messages/${ownerUserId}/${context.userId}/`) ||
       attachment.path.includes("..")
     )) {
@@ -150,7 +151,7 @@ export const sendAgentMessage = createServerFn({ method: "POST" })
       owner_user_id: ownerUserId,
       sender_id: context.userId,
       body: data.body,
-      attachments: data.attachments,
+      attachments: safeAttachments,
     });
 
     if (error) {
