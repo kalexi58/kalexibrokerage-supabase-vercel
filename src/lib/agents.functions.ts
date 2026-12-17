@@ -1774,9 +1774,11 @@ export const getAgentAvailableProperties = createServerFn({ method: "POST" })
     const mediaByProperty = new Map<string, Array<{ id: string; name: string; mimeType: string; url: string }>>();
     for (const file of files ?? []) {
       if (!file.mime_type?.startsWith("image/") && !file.mime_type?.startsWith("video/")) continue;
+      // These URLs are intended for external sharing with prospective buyers.
+      // They remain time-limited and are only issued for verified, available listings.
       const { data: signed, error: signedError } = await db.storage
         .from("property-files")
-        .createSignedUrl(file.storage_path, 600);
+        .createSignedUrl(file.storage_path, 60 * 60 * 24 * 7);
       if (signedError || !signed) continue;
       const list = mediaByProperty.get(file.property_id) ?? [];
       list.push({
