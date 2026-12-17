@@ -1682,10 +1682,10 @@ export const lookupReferral = createServerFn({ method: "POST" })
       await admin()
     )
       .from("agents")
-      .select("id, full_name, status")
+      .select("id, full_name, status, expires_at")
       .eq("referral_code", data.code.toUpperCase())
       .maybeSingle();
-    if (!a || a.status !== "active") return null;
+    if (!a || !validAgent(a.status, a.expires_at)) return null;
     return { agentId: a.id, agentName: a.full_name.split(" ")[0] };
   });
 
