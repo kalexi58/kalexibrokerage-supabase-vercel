@@ -3,7 +3,6 @@ import { logAudit } from "@/hooks/useSession";
 
 export const SECTORS = [
   "Real Estate & Land",
-  "Minerals & Mining",
   "Agriculture & Produce",
   "Vehicles & Machinery",
   "Construction & Materials",
