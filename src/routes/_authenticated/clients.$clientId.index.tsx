@@ -133,7 +133,13 @@ function ClientDetail() {
     queryFn: async () => {
       const { data, error } = await supabase.from("verifications").select("id, case_ref, case_kind, subject, sector, summary, findings, status, officer_id, decided_at, created_at").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
       if (error) throw error;
-      return data ?? [];
+      const rows = data ?? [];
+      const officerIds = [...new Set(rows.flatMap((row) => row.officer_id ? [row.officer_id] : []))];
+      const officers = officerIds.length
+        ? await supabase.from("profiles").select("id,full_name,email").in("id", officerIds)
+        : { data: [], error: null };
+      if (officers.error) throw officers.error;
+      return rows.map((row) => ({ ...row, officer: officers.data?.find((person) => person.id === row.officer_id) ?? null }));
     },
   });
 
@@ -400,13 +406,17 @@ function ClientDetail() {
         <Section title="Research and intelligence files" description="Research questions, sources and findings attached to the client" count={research.data?.length}>
           <LoadingOrError query={research} label="research files" />
           {!research.isLoading && !research.isError && !research.data?.length ? <Empty label="No research cases are linked to this client." /> : null}
-          <div className="space-y-3">{research.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.subject}</strong><StatusPill value={item.status} /></div><p className="ref-mono text-xs text-muted-foreground">{item.case_ref} · {fmtDate(item.created_at)}</p>{item.research_question ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.research_question}</p> : null}{item.related_party ? <p className="mt-2 text-xs">Related party: {item.related_party}</p> : null}{item.findings ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.findings}</p> : null}{item.notes ? <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.notes}</p> : null}</div>)}</div>
+          <div className="space-y-3">{research.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.subject}</strong><StatusPill value={item.status} /></div><p className="ref-mono text-xs text-muted-foreground">{item.case_ref} · {fmtDate(item.created_at)}</p>{item.research_question ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.research_question}</p> : null}{item.related_party ? <p className="mt-2 text-xs">Related party: {item.related_party}</p> : null}{item.officer ? <p className="mt-2 text-xs text-muted-foreground">Reviewed by: {item.officer.full_name} · {item.officer.email}</p> : item.officer_id ? <p className="mt-2 text-xs text-muted-foreground">Reviewer ID: {item.officer_id}</p> : null}{item.decided_at ? <p className="text-xs text-muted-foreground">Decision date: {fmtDate(item.decided_at)}</p> : null}{item.findings ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.findings}</p> : null}{item.notes ? <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.notes}</p> : null}</div>)}</div>
         </Section>
 
         <Section title="Registration attachments" description="Private files uploaded during client registration" count={registrationFiles.data?.length}>
           <LoadingOrError query={registrationFiles} label="registration attachments" />
           {!registrationFiles.isLoading && !registrationFiles.isError && !registrationFiles.data?.length ? <Empty label="No registration attachments were found." /> : null}
-          <div className="space-y-2">{registrationFiles.data?.map((item) => <div key={item.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div className="min-w-0"><p className="break-words text-sm font-medium">{item.file_name}</p><p className="text-xs text-muted-foreground">{item.file_category} · {item.file_type} · {fmtDate(item.uploaded_at)}</p></div>{item.signedUrl ? <a href={item.signedUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-primary hover:underline">Open file</a> : <span className="text-xs text-muted-foreground">Private file unavailable</span>}</div>)}</div>
+          <div className="grid gap-3 sm:grid-cols-2">{registrationFiles.data?.map((item) => <div key={item.id} className="min-w-0 rounded-lg border p-3">
+            {item.signedUrl && item.file_type.startsWith("image/") ? <a href={item.signedUrl} target="_blank" rel="noreferrer" className="mb-3 block"><img src={item.signedUrl} alt={item.file_name} className="h-44 w-full rounded-md bg-muted object-contain" /></a> : null}
+            <div className="min-w-0"><p className="break-words text-sm font-medium">{item.file_name}</p><p className="text-xs text-muted-foreground">{item.file_category} · {item.file_type} · {fmtDate(item.uploaded_at)}</p></div>
+            {item.signedUrl ? <a href={item.signedUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-primary hover:underline">Open / download file</a> : <span className="mt-2 block text-xs text-muted-foreground">Private file unavailable</span>}
+          </div>)}</div>
         </Section>
 
         <Section title="Document vault records" description="Documents formally registered against this client" count={documents.data?.length}>
