@@ -17,9 +17,12 @@ type RegistrationRpc = {
       p_client_type: string;
       p_sector: string;
       p_requirement: string;
+      p_photo_path: string;
+      p_photo_name: string;
+      p_photo_type: string;
     }
   ) => Promise<{
-    data: string | null;
+    data: { success: boolean; client_id: string; client_ref: string } | null;
     error: { message: string } | null;
   }>;
 };
@@ -210,6 +213,11 @@ function PublicClientRegistration() {
       return;
     }
 
+    if (!photo) {
+      toast.error("A clear profile photograph is required to complete registration.");
+      return;
+    }
+
     if (files.length > MAX_FILES) {
       toast.error(`Maximum ${MAX_FILES} attachments allowed.`);
       return;
@@ -220,6 +228,14 @@ function PublicClientRegistration() {
     setUploaded([]);
 
     try {
+      const extension = photo.name.split(".").pop()?.replace(/[^a-zA-Z0-9]/g, "") || "jpg";
+      const photoPath = `pending/${token}/${crypto.randomUUID()}.${extension}`;
+      const { error: photoUploadError } = await supabase.storage.from(BUCKET).upload(photoPath, photo, {
+        upsert: false,
+        contentType: photo.type,
+      });
+      if (photoUploadError) throw new Error(`Could not upload your required profile photograph: ${photoUploadError.message}`);
+
       const { data, error } = await rpc.rpc("submit_client_registration", {
         p_token: token,
         p_full_name: form.full_name.trim(),
@@ -229,9 +245,13 @@ function PublicClientRegistration() {
         p_client_type: form.client_type,
         p_sector: form.sector,
         p_requirement: form.requirement.trim(),
+        p_photo_path: photoPath,
+        p_photo_name: photo.name,
+        p_photo_type: photo.type,
       });
 
       if (error) {
+        await supabase.storage.from(BUCKET).remove([photoPath]);
         const message = error.message || "Registration failed.";
         if (/duplicate|already exists|already registered|already with/i.test(message)) {
           throw new Error("This client may already be registered with Kalexi. Please contact our office to verify the existing record.");
@@ -239,46 +259,40 @@ function PublicClientRegistration() {
         throw new Error(message);
       }
 
-      if (!data?.trim()) {
+      const clientRef = data?.client_ref;
+      if (!clientRef) {
+        await supabase.storage.from(BUCKET).remove([photoPath]);
         throw new Error("Registration confirmation was not returned.");
       }
 
-      setReference(data.trim());
+      setReference(clientRef);
+      const results = [photoPath];
 
-      const allFiles = [
-        ...(photo ? [photo] : []),
-        ...files,
-      ];
-
-      if (allFiles.length) {
+      if (files.length) {
         try {
-          const results = [];
-
-          for (let i = 0; i < allFiles.length; i++) {
-            const result = await uploadFile(allFiles[i], data.trim(), i);
+          for (let i = 0; i < files.length; i++) {
+            const result = await uploadFile(files[i], clientRef, i);
             const { error: metadataError } = await (supabase as any).rpc("record_client_registration_attachment", {
               p_token: token,
-              p_client_ref: data.trim(),
-              p_file_name: allFiles[i].name,
+              p_client_ref: clientRef,
+              p_file_name: files[i].name,
               p_file_path: result.path,
-              p_file_type: allFiles[i].type || "application/octet-stream",
-              p_file_category: photo && i === 0 ? "profile_photo" : "supporting_document",
+              p_file_type: files[i].type || "application/octet-stream",
+              p_file_category: "supporting_document",
             });
             if (metadataError) {
               await supabase.storage.from(BUCKET).remove([result.path]);
-              throw new Error(`Could not save ${allFiles[i].name} to the client record: ${metadataError.message}`);
+              throw new Error(`Could not save ${files[i].name} to the client record: ${metadataError.message}`);
             }
             results.push(result.path);
           }
-
           setUploaded(results);
         } catch (uploadError) {
-          setUploadWarning(
-            uploadError instanceof Error
-              ? uploadError.message
-              : "Some attachments could not be uploaded."
-          );
+          setUploadWarning(uploadError instanceof Error ? uploadError.message : "Some attachments could not be uploaded.");
+          setUploaded(results);
         }
+      } else {
+        setUploaded(results);
       }
 
       toast.success("Your registration has been received.");
@@ -515,9 +529,9 @@ function PublicClientRegistration() {
               <section className="space-y-5 rounded-xl border border-slate-100 bg-white p-4 sm:p-6">
                 <h2 className="border-b border-slate-200 pb-3 text-lg font-bold tracking-tight text-[#102747]">Profile photograph</h2>
                 <p className="text-sm text-muted-foreground">
-                  Upload a clear profile photograph. JPG, PNG or WEBP, maximum 15 MB.
+                  Required: upload a clear profile photograph. JPG, PNG or WEBP, maximum 15 MB.
                 </p>
-                <input type="file" accept="image/jpeg,image/png,image/webp"
+                <input type="file" required accept="image/jpeg,image/png,image/webp"
                   className={`${fieldClass} cursor-pointer file:mr-4 file:rounded-lg file:border-0 file:bg-[#eaf1ff] file:px-4 file:py-2 file:font-semibold file:text-blue-800`}
                   onChange={e => {
                     const selected = e.target.files?.[0] || null;
