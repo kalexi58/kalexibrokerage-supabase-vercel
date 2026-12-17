@@ -53,6 +53,7 @@ export function AgentMessages({ owner }: { owner?: string }) {
       const attachments: { path: string; name: string; type: string }[] = [];
       for (const file of files) {
         const slot = await createMessageUpload({ data: { owner, name: file.name } });
+        if (!slot?.path || !slot?.token) throw new Error("The attachment upload session was not created. Retry the message.");
         const { error } = await supabase.storage
           .from("kalexi-vault")
           .uploadToSignedUrl(slot.path, slot.token, file);
@@ -114,7 +115,7 @@ export function AgentMessages({ owner }: { owner?: string }) {
                   <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-primary">{fromAgent ? "You · Agent" : "Kalexi team"}</p>
                   {message.body ? <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p> : null}
                   <div className="mt-2 grid gap-2">
-                    {message.attachments.map((attachment) => (
+                    {(Array.isArray(message.attachments) ? message.attachments : []).map((attachment) => (
                       <div key={attachment.path}>
                         {attachment.type.startsWith("image/") ? (
                           <a href={attachment.url} target="_blank" rel="noreferrer"><img src={attachment.url} alt={attachment.name} className="max-h-56 rounded-lg object-contain" /></a>
