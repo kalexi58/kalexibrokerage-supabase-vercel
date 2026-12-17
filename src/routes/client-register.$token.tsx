@@ -506,7 +506,7 @@ function PublicClientRegistration() {
                     <label className="mb-2 block text-sm font-medium">Sector *</label>
                     <select className={fieldClass} value={form.sector}
                       onChange={e => update("sector", e.target.value)}>
-                      {["Real Estate", "Minerals", "Petroleum & Energy", "Agriculture", "Commercial", "Other"].map(x =>
+                      {["Real Estate", "Petroleum & Energy", "Agriculture", "Commercial", "Other"].map(x =>
                         <option key={x}>{x}</option>
                       )}
                     </select>
