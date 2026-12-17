@@ -11,6 +11,7 @@ import { useSession } from "@/hooks/useSession";
 import { allows } from "@/lib/rbac";
 import { supabase } from "@/integrations/supabase/client";
 import { setRedemptionStatus } from "@/lib/agents.functions";
+import { downloadAgentRedemptionReceiptPdf, shareAgentRedemptionReceiptPdf } from "@/lib/agent-redemption-receipt";
 import {
   getAgentCommissionPayouts,
   getAgentCommissionLedger,
@@ -49,17 +50,6 @@ function printRedemptionReceipt(receipt: any) {
   const win = window.open("", "_blank");
   if (!win) { window.alert("Allow pop-ups to print this receipt."); return; }
   win.document.write(redemptionReceiptHtml(receipt)); win.document.close(); win.focus(); win.print();
-}
-function downloadRedemptionReceipt(receipt: any) {
-  const url = URL.createObjectURL(new Blob([redemptionReceiptHtml(receipt)], { type: "text/html;charset=utf-8" }));
-  const anchor = document.createElement("a"); anchor.href = url; anchor.download = `${receipt.receipt_ref}.html`; anchor.click(); URL.revokeObjectURL(url);
-}
-function shareRedemptionReceipt(receipt: any) {
-  const text = `Kalexi receipt ${receipt.receipt_ref}\nPaid to: ${receipt.recipient_name}\nAmount: ${receipt.currency} ${Number(receipt.amount).toLocaleString()}\nTransaction ID: ${receipt.transaction_id}\nPurpose: ${receipt.purpose}`;
-  const file = new File([redemptionReceiptHtml(receipt)], `${receipt.receipt_ref}.html`, { type: "text/html" });
-  if (navigator.share && navigator.canShare?.({ files: [file] })) void navigator.share({ title: "Kalexi payment receipt", text, files: [file] }).catch(() => undefined);
-  else if (navigator.share) void navigator.share({ title: "Kalexi payment receipt", text }).catch(() => undefined);
-  else void navigator.clipboard.writeText(text);
 }
 
 function RedemptionPage() {
@@ -229,8 +219,8 @@ function RedemptionPage() {
         <p className="mt-1 text-xs text-muted-foreground">Transaction ID: {r.receipt.transaction_id} · Finance payment ref: {r.receipt.finance_payment_ref ?? r.receipt.disbursement_id}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => printRedemptionReceipt(r.receipt)}>Print / Save PDF</Button>
-          <Button size="sm" variant="outline" onClick={() => downloadRedemptionReceipt(r.receipt)}>Download receipt</Button>
-          <Button size="sm" variant="outline" onClick={() => shareRedemptionReceipt(r.receipt)}>Share receipt details</Button>
+          <Button size="sm" variant="outline" onClick={() => downloadAgentRedemptionReceiptPdf(r.receipt)}>Download receipt</Button>
+          <Button size="sm" variant="outline" onClick={() => void shareAgentRedemptionReceiptPdf(r.receipt).catch(() => toast.error("Receipt could not be shared."))}>Share receipt details</Button>
         </div>
       </div> : null}
       {manage && (r.status === "requested" || r.status === "pending") ? <div className="mt-4 flex flex-wrap gap-2 border-t pt-3"><Button disabled={busy === r.id} size="sm" onClick={() => action(r.id, "approved")}><Check color="#16A34A" strokeWidth={2.2} />Approve reward</Button><Button disabled={busy === r.id} variant="outline" size="sm" onClick={() => action(r.id, "rejected")}><X color="#DC2626" strokeWidth={2.2} />Reject</Button></div> : null}
