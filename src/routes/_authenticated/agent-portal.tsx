@@ -70,15 +70,6 @@ function printAgentRedemptionReceipt(receipt: any) {
   win.focus();
   win.print();
 }
-function downloadAgentRedemptionReceipt(receipt: any) {
-  const blob = new Blob([agentReceiptHtml(receipt)], { type: "text/html;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `${receipt.receipt_ref}.html`;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
 
 function AgentPortal() {
   const navigate = useNavigate();
@@ -339,11 +330,8 @@ function AgentPortal() {
                         <p className="mt-1 text-xs text-muted-foreground">Transaction ID: {r.receipt.transaction_id} · Paid {new Date(r.receipt.paid_on).toLocaleDateString()}</p>
                         <div className="mt-2 flex flex-wrap gap-2">
                           <Button size="sm" variant="outline" onClick={() => printAgentRedemptionReceipt(r.receipt)}>Print / Save PDF</Button>
-                          <Button size="sm" variant="outline" onClick={() => downloadAgentRedemptionReceipt(r.receipt)}>Download receipt</Button>
-                          <Button size="sm" variant="outline" onClick={() => { const text = `Kalexi payment receipt ${r.receipt.receipt_ref}\nPaid to: ${r.receipt.recipient_name}\nAmount: ${r.receipt.currency} ${Number(r.receipt.amount).toLocaleString()}\nTransaction ID: ${r.receipt.transaction_id}\nPurpose: ${r.receipt.purpose}`; const file = new File([agentReceiptHtml(r.receipt)], `${r.receipt.receipt_ref}.html`, { type: "text/html" });
-                            if (navigator.share && navigator.canShare?.({ files: [file] })) void navigator.share({ title: "Kalexi payment receipt", text, files: [file] }).catch(() => undefined);
-                            else if (navigator.share) void navigator.share({ title: "Kalexi payment receipt", text }).catch(() => undefined);
-                            else void navigator.clipboard.writeText(text); }}>Share details</Button>
+                          <Button size="sm" variant="outline" onClick={() => downloadAgentRedemptionReceiptPdf(r.receipt)}>Download receipt</Button>
+                          <Button size="sm" variant="outline" onClick={() => void shareAgentRedemptionReceiptPdf(r.receipt).catch(() => toast.error("Receipt could not be shared."))}}>Share details</Button>
                         </div>
                       </div> : null}
                     </article>
