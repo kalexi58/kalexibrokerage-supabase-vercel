@@ -978,7 +978,7 @@ export const getAgentDashboard = createServerFn({ method: "POST" })
             .select("redemption_id, clients(id, client_ref, full_name, phone)")
             .in("redemption_id", redemptionIds),
           db.from("agent_redemption_receipts")
-            .select("id, receipt_ref, redemption_id, recipient_name, recipient_phone, payment_method, payment_provider, destination_account_number, transaction_id, external_reference, amount, currency, paid_on, purpose, created_at")
+            .select("id, receipt_ref, redemption_id, recipient_name, recipient_phone, payment_method, payment_provider, destination_account_number, transaction_id, external_reference, finance_payment_ref, amount, currency, paid_on, purpose, created_at")
             .in("redemption_id", redemptionIds),
         ])
       : [{ data: [], error: null }, { data: [], error: null }];
