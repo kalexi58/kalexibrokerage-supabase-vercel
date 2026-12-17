@@ -661,55 +661,76 @@ function AgentPortal() {
                   const price = property.asking_price === null ? "Price on request" : formatMoney(Number(property.asking_price), property.currency);
                   const shareMessage = [
                     "KALEXI BROKERAGE LTD | VERIFIED PROPERTY",
-                    property.name + " (" + property.property_ref + ")",
-                    titleCase(property.category) + " · " + property.location,
-                    "Asking price: " + price,
-                    property.description?.trim() || "",
-                    property.media.length
-                      ? "Property photos and videos:\\n" + property.media.map((item, index) => (index + 1) + ". " + item.name + ": " + item.url).join("\\n")
+                    `${property.name} (${property.property_ref})`,
+                    `${titleCase(property.category)} · ${property.location}`,
+                    `Asking price: ${price}`,
+                    property.description?.trim()
+                      ? property.description.trim().replace(/\\s+/g, " ").slice(0, 180) +
+                        (property.description.trim().length > 180 ? "…" : "")
                       : "",
-                    "This listing was marked verified and available by Kalexi at the time it was shared.",
-                    "Contact Kalexi Brokerage Ltd to arrange a viewing and confirm current availability."
+                    "Contact Kalexi Brokerage Ltd to arrange a viewing.",
                   ].filter(Boolean).join("\n");
-                  const share = () => {
-                    window.open("https://wa.me/?text=" + encodeURIComponent(shareMessage), "_blank", "noopener,noreferrer");
-                  };
-                  const shareMedia = async () => {
-                    if (!property.media.length) {
-                      toast.error("This listing has no shareable photos or videos attached.");
-                      return;
-                    }
+                  const share = async () => {
+                    const photos = property.media
+                      .filter((item) => item.mimeType.startsWith("image/"))
+                      .slice(0, 2);
+                    const files: File[] = [];
                     try {
-                      const files = await Promise.all(property.media.map(async (item, index) => {
+                      for (let index = 0; index < photos.length; index += 1) {
+                        const item = photos[index];
                         const response = await fetch(item.url);
-                        if (!response.ok) throw new Error("A media file could not be downloaded for sharing.");
+                        if (!response.ok) throw new Error("A property photo could not be prepared.");
                         const blob = await response.blob();
-                        const fallbackExtension = item.mimeType.startsWith("video/") ? "mp4" : "jpg";
-                        const safeName = (item.name || `property-media-${index + 1}.${fallbackExtension}`).replace(/[^a-zA-Z0-9._-]/g, "-");
-                        return new File([blob], safeName, { type: blob.type || item.mimeType });
-                      }));
-                      if (typeof navigator.share === "function" && (!navigator.canShare || navigator.canShare({ files }))) {
+                        const extension = blob.type.includes("png") ? "png" : blob.type.includes("webp") ? "webp" : "jpg";
+                        const safeName = (item.name || `property-photo-${index + 1}.${extension}`)
+                          .replace(/\\.[^.]+$/, `.${extension}`)
+                          .replace(/[^a-zA-Z0-9._-]/g, "-");
+                        files.push(new File([blob], safeName, { type: blob.type || item.mimeType }));
+                      }
+
+                      if (files.length && typeof navigator.share === "function" &&
+                          (!navigator.canShare || navigator.canShare({ files }))) {
                         await navigator.share({
-                          title: property.name,
-                          text: `Property media from Kalexi Brokerage Ltd · ${property.property_ref}`,
+                          title: `${property.name} | Kalexi Brokerage Ltd`,
+                          text: shareMessage,
                           files,
                         });
-                        toast.success("Property media shared.");
+                        toast.success("Property listing and photos shared.");
                         return;
                       }
-                      throw new Error("File sharing is not supported on this device.");
+
+                      if (files.length) {
+                        files.forEach((file) => {
+                          const objectUrl = URL.createObjectURL(file);
+                          const link = document.createElement("a");
+                          link.href = objectUrl;
+                          link.download = file.name;
+                          document.body.appendChild(link);
+                          link.click();
+                          link.remove();
+                          window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+                        });
+                        try {
+                          await navigator.clipboard.writeText(shareMessage);
+                        } catch {
+                          // The photos are still downloaded for manual attachment.
+                        }
+                        toast.info("The first two property photos were downloaded. Attach them to your message; the listing caption was copied where supported.");
+                        return;
+                      }
+
+                      if (typeof navigator.share === "function") {
+                        await navigator.share({
+                          title: `${property.name} | Kalexi Brokerage Ltd`,
+                          text: shareMessage,
+                        });
+                        return;
+                      }
+                      await navigator.clipboard.writeText(shareMessage);
+                      toast.info("Listing caption copied. This device cannot attach files through its share menu.");
                     } catch (error) {
                       if (error instanceof DOMException && error.name === "AbortError") return;
-                      const mediaLinks = property.media.map((item) => item.url).join("\\n");
-                      try {
-                        await navigator.clipboard.writeText(mediaLinks);
-                        toast.info("Direct media sharing is unavailable here. Shareable media links have been copied.");
-                        window.open("https://wa.me/?text=" + encodeURIComponent(
-                          `Property media · ${property.name} (${property.property_ref})\\n\\n${mediaLinks}`
-                        ), "_blank", "noopener,noreferrer");
-                      } catch {
-                        toast.error(error instanceof Error ? error.message : "Property media could not be shared.");
-                      }
+                      toast.error(error instanceof Error ? error.message : "The property listing could not be shared.");
                     }
                   };
                   return (
@@ -723,14 +744,9 @@ function AgentPortal() {
                         <p className="flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{property.location}</p>
                         <div className="flex items-center justify-between gap-2 border-t pt-3"><span className="text-xs text-muted-foreground">{titleCase(property.category)}</span><span className="text-sm font-semibold">{price}</span></div>
                         {property.description ? <p className="line-clamp-3 text-xs text-muted-foreground">{property.description}</p> : null}
-                        {property.media.length ? (
-                          <div className="grid grid-cols-2 gap-2">
-                            <Button size="sm" className="w-full" onClick={share}><Share2 className="mr-2 h-4 w-4" />Share listing</Button>
-                            <Button size="sm" variant="outline" className="w-full" onClick={() => void shareMedia()}><Share2 className="mr-2 h-4 w-4" />Share media ({property.media.length})</Button>
-                          </div>
-                        ) : (
-                          <Button size="sm" className="w-full" onClick={share}><Share2 className="mr-2 h-4 w-4" />Share listing on WhatsApp</Button>
-                        )}
+                        <Button size="sm" className="w-full" onClick={() => void share()}>
+                          <Share2 className="mr-2 h-4 w-4" />Share listing
+                        </Button>
                       </div>
                     </article>
                   );
