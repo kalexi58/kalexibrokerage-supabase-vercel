@@ -267,4 +267,20 @@ revoke update, delete on public.finance_loans from authenticated;
 revoke update, delete on public.finance_receivable_payments from authenticated;
 revoke update, delete on public.finance_loan_repayments from authenticated;
 
+
+-- Mutating the registers must go through the checked RPCs below; direct inserts
+-- would create balances without the matching journal and must not be possible.
+drop policy if exists finance_receivables_insert on public.finance_receivables;
+drop policy if exists finance_loans_insert on public.finance_loans;
+drop policy if exists finance_receivable_payments_insert on public.finance_receivable_payments;
+drop policy if exists finance_loan_repayments_insert on public.finance_loan_repayments;
+revoke insert, update, delete on public.finance_receivables from authenticated;
+revoke insert, update, delete on public.finance_loans from authenticated;
+revoke insert, update, delete on public.finance_receivable_payments from authenticated;
+revoke insert, update, delete on public.finance_loan_repayments from authenticated;
+alter function public.create_finance_receivable(text,text,text,date,date,numeric,text,uuid,uuid) security definer;
+alter function public.create_finance_loan(text,text,text,date,date,numeric,text,uuid,uuid) security definer;
+alter function public.record_finance_receivable_payment(uuid,numeric,date,uuid,text,text) security definer;
+alter function public.record_finance_loan_repayment(uuid,numeric,date,uuid,text,text) security definer;
+
 comment on table public.finance_cash_forecasts is 'Expected cash flows; forecast entries are never included in actual cash or posted ledger balances.';
