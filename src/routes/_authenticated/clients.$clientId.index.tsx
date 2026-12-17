@@ -52,8 +52,10 @@ function ClientDetail() {
     enabled: !!client.data?.photo_path,
     queryFn: async () => {
       const { data, error } = await supabase.storage.from("client-registration-attachments").createSignedUrl(client.data!.photo_path!, 600);
-      if (error) throw error;
-      return data.signedUrl;
+      if (!error && data?.signedUrl) return data.signedUrl;
+      const legacy = await supabase.storage.from("client-photos").createSignedUrl(client.data!.photo_path!, 600);
+      if (legacy.error) throw error ?? legacy.error;
+      return legacy.data.signedUrl;
     },
   });
 
