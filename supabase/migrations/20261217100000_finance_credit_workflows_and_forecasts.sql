@@ -257,4 +257,14 @@ grant execute on function public.create_finance_loan(text,text,text,date,date,nu
 grant execute on function public.record_finance_receivable_payment(uuid,numeric,date,uuid,text,text) to authenticated;
 grant execute on function public.record_finance_loan_repayment(uuid,numeric,date,uuid,text,text) to authenticated;
 
+
+-- Financial register balances are derived from posted journal-linked payments.
+-- Do not permit direct client edits to principal/received/repaid amounts or statuses.
+drop policy if exists finance_receivables_update on public.finance_receivables;
+drop policy if exists finance_loans_update on public.finance_loans;
+revoke update, delete on public.finance_receivables from authenticated;
+revoke update, delete on public.finance_loans from authenticated;
+revoke update, delete on public.finance_receivable_payments from authenticated;
+revoke update, delete on public.finance_loan_repayments from authenticated;
+
 comment on table public.finance_cash_forecasts is 'Expected cash flows; forecast entries are never included in actual cash or posted ledger balances.';
