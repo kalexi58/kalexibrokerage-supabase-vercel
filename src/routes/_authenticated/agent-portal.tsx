@@ -331,7 +331,7 @@ function AgentPortal() {
                         <div className="mt-2 flex flex-wrap gap-2">
                           <Button size="sm" variant="outline" onClick={() => printAgentRedemptionReceipt(r.receipt)}>Print / Save PDF</Button>
                           <Button size="sm" variant="outline" onClick={() => downloadAgentRedemptionReceiptPdf(r.receipt)}>Download receipt</Button>
-                          <Button size="sm" variant="outline" onClick={() => void shareAgentRedemptionReceiptPdf(r.receipt).catch(() => toast.error("Receipt could not be shared."))}}>Share details</Button>
+                          <Button size="sm" variant="outline" onClick={() => void shareAgentRedemptionReceiptPdf(r.receipt).catch(() => toast.error("Receipt could not be shared."))}>Share details</Button>
                         </div>
                       </div> : null}
                     </article>
