@@ -333,6 +333,7 @@ function AgentPortal() {
                       <div className="mt-2 text-xs"><strong>Clients referred for these tokens:</strong>
                         {(r.referredClients ?? []).length ? <ul className="mt-1 list-disc pl-5">{r.referredClients.map((client: any) => <li key={client.id}>{client.full_name} · {client.client_ref}</li>)}</ul> : <p className="text-muted-foreground">Referral details are being reconciled.</p>}
                       </div>
+                      {r.status === "paid" && !r.receipt ? <p className="mt-3 rounded-md bg-muted/40 p-3 text-xs text-muted-foreground">This payment was processed before the new receipt records were introduced. Ask management for the historical payment confirmation.</p> : null}
                       {r.receipt ? <div className="mt-3 rounded-md bg-muted/40 p-3">
                         <p className="font-semibold">Payment receipt {r.receipt.receipt_ref}</p>
                         <p className="mt-1 text-xs text-muted-foreground">Transaction ID: {r.receipt.transaction_id} · Paid {new Date(r.receipt.paid_on).toLocaleDateString()}</p>
