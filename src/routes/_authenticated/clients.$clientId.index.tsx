@@ -51,7 +51,7 @@ function ClientDetail() {
     queryKey: ["client-photo", client.data?.id, client.data?.photo_path],
     enabled: !!client.data?.photo_path,
     queryFn: async () => {
-      const { data, error } = await supabase.storage.from("client-photos").createSignedUrl(client.data!.photo_path!, 600);
+      const { data, error } = await supabase.storage.from("client-registration-attachments").createSignedUrl(client.data!.photo_path!, 600);
       if (error) throw error;
       return data.signedUrl;
     },
