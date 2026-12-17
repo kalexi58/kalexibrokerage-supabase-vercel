@@ -1689,70 +1689,36 @@ export const lookupReferral = createServerFn({ method: "POST" })
     return { agentId: a.id, agentName: a.full_name.split(" ")[0] };
   });
 
-/** Public: a client registers themselves through an agent's referral link. */
-export const registerReferredClient = createServerFn({ method: "POST" })
-  .inputValidator((i: unknown) =>
-    z
-      .object({
-        code: code.nullish(),
-        fullName: z.string().trim().min(2).max(120),
-        phone: z.string().trim().min(6).max(30),
-        email: z.string().trim().email().max(255).optional().or(z.literal("")),
-        clientType: z.string().trim().min(2).max(40),
-        sector: z.string().trim().min(2).max(60),
-        requirement: z.string().trim().min(5).max(2000),
-      })
-      .parse(i),
+/** Public: create a one-time secure client-registration invite from an agent referral code. */
+export const createAgentReferralInvite = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({ code: z.string().trim().min(4).max(32).regex(/^[a-zA-Z0-9]+$/) }).parse(input),
   )
   .handler(async ({ data }) => {
     const db = await admin();
-    let referringAgent: {
-      id: string;
-      status: string;
-    } | null = null;
-    if (data.code) {
-      const { data: agent, error: agentError } = await db
-        .from("agents")
-        .select("id, status")
-        .eq("referral_code", data.code.toUpperCase())
-        .maybeSingle();
-      if (agentError) throw new Error("Could not verify the referral code.");
-      if (agent?.status === "active") referringAgent = agent;
-    }
-    const agentId = referringAgent?.id ?? null;
-    const { data: dup } = await db
-      .from("clients")
-      .select("id")
-      .eq("phone", data.phone)
+    const { data: agent, error: agentError } = await db
+      .from("agents")
+      .select("id, user_id, full_name, status, expires_at")
+      .eq("referral_code", data.code.toUpperCase())
       .maybeSingle();
-    if (dup)
-      throw new Error("This phone number is already registered with Kalexi. We'll be in touch.");
-    const { data: row, error } = await db
-      .from("clients")
-      .insert({
-        full_name: data.fullName,
-        phone: data.phone,
-        email: data.email || null,
-        client_type: data.clientType,
-        sector: data.sector,
-        requirement: data.requirement,
-        agent_id: agentId,
-        referral_code: agentId ? (data.code?.toUpperCase() ?? null) : null,
-      })
-      .select("id, client_ref")
-      .single();
-    if (error) throw new Error("Registration could not be completed. Please try again.");
-    if (!referringAgent) {
-      await audit(
-        null,
-        data.email || null,
-        "client.self_registered",
-        row.id,
-        { agent_id: null },
-        "clients",
-      );
+    if (agentError) throw new Error("Could not verify the referral code.");
+    if (!agent || !validAgent(agent.status, agent.expires_at)) {
+      throw new Error("This agent referral link is invalid or has expired. Contact Kalexi for a new link.");
     }
-    return { reference: row.client_ref };
+
+    const { data: invite, error: inviteError } = await db
+      .from("client_registration_invites")
+      .insert({
+        created_by: agent.user_id,
+        expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      })
+      .select("token")
+      .single();
+    if (inviteError || !invite?.token) {
+      console.error("[agent referral] Invite creation failed:", inviteError?.message);
+      throw new Error("Could not prepare the secure registration form. Please retry.");
+    }
+    return { token: invite.token, agentName: agent.full_name.split(" ")[0] };
   });
 
 
