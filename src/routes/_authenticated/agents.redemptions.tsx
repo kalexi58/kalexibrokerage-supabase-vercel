@@ -72,7 +72,7 @@ function RedemptionPage() {
   const qc = useQueryClient(); const process = useServerFn(setRedemptionStatus);
   const processCommission = useServerFn(processAgentCommissionPayout);
   const q = useQuery({ queryKey: ["agent-redemptions"], enabled: read, queryFn: async () => {
-    const { data, error } = await supabase.from("agent_redemptions")
+    const { data, error } = await (supabase as any).from("agent_redemptions")
       .select("*, agents(full_name, agent_code, phone, application_id)")
       .order("created_at", { ascending: false });
     if (error) throw error;
@@ -81,13 +81,13 @@ function RedemptionPage() {
     const applicationIds = [...new Set(redemptionRows.flatMap((row) => row.agents?.application_id ? [row.agents.application_id] : []))];
     const [payments, allocations, receipts] = await Promise.all([
       applicationIds.length
-        ? supabase.from("agent_applications").select("id,payment_method,payment_provider,payment_account_name,payment_account_number,declarations").in("id", applicationIds)
+        ? (supabase as any).from("agent_applications").select("id,payment_method,payment_provider,payment_account_name,payment_account_number,declarations").in("id", applicationIds)
         : Promise.resolve({ data: [], error: null } as any),
       ids.length
-        ? supabase.from("agent_redemption_client_allocations").select("redemption_id,clients(id,client_ref,full_name,phone,created_at)").in("redemption_id", ids)
+        ? (supabase as any).from("agent_redemption_client_allocations").select("redemption_id,clients(id,client_ref,full_name,phone,created_at)").in("redemption_id", ids)
         : Promise.resolve({ data: [], error: null } as any),
       ids.length
-        ? supabase.from("agent_redemption_receipts").select("*").in("redemption_id", ids)
+        ? (supabase as any).from("agent_redemption_receipts").select("*").in("redemption_id", ids)
         : Promise.resolve({ data: [], error: null } as any),
     ]);
     if (payments.error || allocations.error || receipts.error) throw payments.error ?? allocations.error ?? receipts.error;
