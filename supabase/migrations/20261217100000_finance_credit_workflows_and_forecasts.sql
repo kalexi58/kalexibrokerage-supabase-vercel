@@ -295,7 +295,7 @@ alter table public.finance_loans add constraint finance_loans_status_check check
 
 create or replace function public.sync_finance_credit_registers()
 returns trigger language plpgsql security definer set search_path=public
-as $
+as $finance_sync$
 declare
   v_id uuid;
   v_original_type text;
@@ -353,7 +353,7 @@ begin
       updated_at=now() where l.id=v_id;
   end loop;
   return new;
-end; $;
+end; $finance_sync$;
 revoke all on function public.sync_finance_credit_registers() from public, anon, authenticated;
 
 
@@ -361,7 +361,7 @@ revoke all on function public.sync_finance_credit_registers() from public, anon,
 create or replace function public.finance_cash_available_balances()
 returns table(account_id uuid,account_code text,account_name text,base_currency text,posted_balance numeric,pending_payments numeric,available_balance numeric)
 language plpgsql stable security definer set search_path=public
-as $
+as $cash_available$
 begin
   if not public.maintenance_access_allowed() or not public.has_permission(auth.uid(),'finance.view') then
     raise exception 'Finance view permission is required.';
@@ -387,6 +387,6 @@ begin
   ) p on true
   where a.is_active and a.is_cash_account and a.account_type='asset' and s.singleton=true
   order by a.account_code;
-end; $;
+end; $cash_available$;
 
 comment on table public.finance_cash_forecasts is 'Expected cash flows; forecast entries are never included in actual cash or posted ledger balances.';
