@@ -283,4 +283,77 @@ alter function public.create_finance_loan(text,text,text,date,date,numeric,text,
 alter function public.record_finance_receivable_payment(uuid,numeric,date,uuid,text,text) security definer;
 alter function public.record_finance_loan_repayment(uuid,numeric,date,uuid,text,text) security definer;
 
+
+-- Reversal-aware register reconciliation. A posted reversal cancels the original
+-- payment effect in the receivable/loan register without deleting audit history.
+alter table public.finance_receivable_payments drop constraint if exists finance_receivable_payments_status_check;
+alter table public.finance_receivable_payments add constraint finance_receivable_payments_status_check check (status in ('pending_approval','posted','rejected','reversed'));
+alter table public.finance_loan_repayments drop constraint if exists finance_loan_repayments_status_check;
+alter table public.finance_loan_repayments add constraint finance_loan_repayments_status_check check (status in ('pending_approval','posted','rejected','reversed'));
+alter table public.finance_loans drop constraint if exists finance_loans_status_check;
+alter table public.finance_loans add constraint finance_loans_status_check check (status in ('pending_approval','active','partially_repaid','repaid','overdue','written_off','rejected','cancelled'));
+
+create or replace function public.sync_finance_credit_registers()
+returns trigger language plpgsql security definer set search_path=public
+as $
+declare
+  v_id uuid;
+  v_original_type text;
+  v_original_id uuid;
+begin
+  if new.status is not distinct from old.status then return new; end if;
+  if new.status not in ('posted','rejected') then return new; end if;
+
+  update public.finance_receivables set status=case when new.status='rejected' then 'cancelled' else 'open' end, updated_at=now()
+    where journal_entry_id=new.id and status='pending_approval';
+  update public.finance_loans set status=case when new.status='rejected' then 'rejected' else 'active' end, updated_at=now()
+    where journal_entry_id=new.id and status='pending_approval';
+  update public.finance_receivable_payments set status=new.status where journal_entry_id=new.id;
+  update public.finance_loan_repayments set status=new.status where journal_entry_id=new.id;
+
+  if new.status='posted' and new.source_type='reversal' and new.source_id is not null then
+    select source_type,source_id into v_original_type,v_original_id
+      from public.finance_journal_entries where id=new.source_id;
+    if v_original_type='receivable_payment' then
+      update public.finance_receivable_payments set status='reversed' where journal_entry_id=v_original_id;
+      select receivable_id into v_id from public.finance_receivable_payments where journal_entry_id=v_original_id;
+    elsif v_original_type='loan_repayment' then
+      update public.finance_loan_repayments set status='reversed' where journal_entry_id=v_original_id;
+      select loan_id into v_id from public.finance_loan_repayments where journal_entry_id=v_original_id;
+    elsif v_original_type='receivable' then
+      update public.finance_receivables set status='cancelled',updated_at=now() where journal_entry_id=v_original_id;
+    elsif v_original_type='loan' then
+      update public.finance_loans set status='cancelled',updated_at=now() where journal_entry_id=v_original_id;
+    end if;
+  end if;
+
+  for v_id in select distinct receivable_id from public.finance_receivable_payments
+    where journal_entry_id=new.id or (new.source_type='reversal' and journal_entry_id=v_original_id)
+  loop
+    update public.finance_receivables r set
+      amount_received=coalesce((select sum(p.amount) from public.finance_receivable_payments p where p.receivable_id=v_id and p.status='posted'),0),
+      status=case
+        when r.status='cancelled' then 'cancelled'
+        when coalesce((select sum(p.amount) from public.finance_receivable_payments p where p.receivable_id=v_id and p.status='posted'),0)>=r.original_amount then 'paid'
+        when coalesce((select sum(p.amount) from public.finance_receivable_payments p where p.receivable_id=v_id and p.status='posted'),0)>0 then 'partially_paid'
+        when r.due_on is not null and r.due_on<current_date then 'overdue' else 'open' end,
+      updated_at=now() where r.id=v_id;
+  end loop;
+
+  for v_id in select distinct loan_id from public.finance_loan_repayments
+    where journal_entry_id=new.id or (new.source_type='reversal' and journal_entry_id=v_original_id)
+  loop
+    update public.finance_loans l set
+      amount_repaid=coalesce((select sum(p.amount) from public.finance_loan_repayments p where p.loan_id=v_id and p.status='posted'),0),
+      status=case
+        when l.status in ('cancelled','rejected') then l.status
+        when coalesce((select sum(p.amount) from public.finance_loan_repayments p where p.loan_id=v_id and p.status='posted'),0)>=l.principal_amount then 'repaid'
+        when coalesce((select sum(p.amount) from public.finance_loan_repayments p where p.loan_id=v_id and p.status='posted'),0)>0 then 'partially_repaid'
+        when l.due_on is not null and l.due_on<current_date then 'overdue' else 'active' end,
+      updated_at=now() where l.id=v_id;
+  end loop;
+  return new;
+end; $;
+revoke all on function public.sync_finance_credit_registers() from public, anon, authenticated;
+
 comment on table public.finance_cash_forecasts is 'Expected cash flows; forecast entries are never included in actual cash or posted ledger balances.';
