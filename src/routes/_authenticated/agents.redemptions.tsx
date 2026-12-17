@@ -221,6 +221,7 @@ function RedemptionPage() {
         {(r.referredClients ?? []).length ? <ul className="mt-2 grid gap-2 text-sm sm:grid-cols-2">{r.referredClients.map((client: any) => <li key={client.id} className="rounded-md bg-muted/40 p-2"><strong>{client.full_name}</strong><span className="block text-xs text-muted-foreground">{client.client_ref} · {client.phone}</span></li>)}</ul> : <p className="mt-1 text-xs text-muted-foreground">No client allocations are linked to this request.</p>}
         {r.paymentProfile?.declarations ? <details className="mt-3 text-xs"><summary className="cursor-pointer font-semibold">Agent programme terms accepted</summary><pre className="mt-2 whitespace-pre-wrap rounded bg-muted p-2">{JSON.stringify(r.paymentProfile.declarations, null, 2)}</pre></details> : null}
       </div>
+      {r.status === "paid" && !r.receipt ? <p className="mt-4 rounded-md bg-muted/40 p-3 text-xs text-muted-foreground">Historical payment recorded before receipt tracking was introduced. This request has no digital receipt yet and needs Finance reconciliation.</p> : null}
       {r.receipt ? <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-3">
         <p className="font-semibold">Receipt issued · {r.receipt.receipt_ref}</p>
         <p className="mt-1 text-xs text-muted-foreground">Transaction ID: {r.receipt.transaction_id} · Finance payment ref: {r.receipt.finance_payment_ref ?? r.receipt.disbursement_id}</p>
