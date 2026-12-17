@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Paperclip, Send, X } from "lucide-react";
 import { toast } from "sonner";
@@ -20,9 +20,28 @@ export function AgentMessages({ owner }: { owner?: string }) {
     refetchOnWindowFocus: true,
   });
 
+  useEffect(() => {
+    const channel = supabase
+      .channel(`agent-conversation-${owner ?? "self"}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "agent_messages",
+          ...(owner ? { filter: `owner_user_id=eq.${owner}` } : {}),
+        },
+        () => { void qc.invalidateQueries({ queryKey: ["agent-messages", owner] }); },
+      )
+      .subscribe();
+
+    return () => { void supabase.removeChannel(channel); };
+  }, [owner, qc]);
+
   async function send() {
     if (busy || (!body.trim() && !files.length)) return;
     setBusy(true);
+    const uploadedPaths: string[] = [];
     try {
       if (files.length > 5 || files.some((file) =>
         file.size > 20 * 1024 * 1024 ||
@@ -38,6 +57,7 @@ export function AgentMessages({ owner }: { owner?: string }) {
           .from("kalexi-vault")
           .uploadToSignedUrl(slot.path, slot.token, file);
         if (error) throw error;
+        uploadedPaths.push(slot.path);
         attachments.push({ path: slot.path, name: file.name, type: file.type });
       }
 
@@ -47,6 +67,10 @@ export function AgentMessages({ owner }: { owner?: string }) {
       await qc.invalidateQueries({ queryKey: ["agent-messages", owner] });
       toast.success("Your message has been sent to Kalexi.");
     } catch (error) {
+      if (uploadedPaths.length) {
+        const { error: cleanupError } = await supabase.storage.from("kalexi-vault").remove(uploadedPaths);
+        if (cleanupError) console.error("[agent messages] Failed to clean up unsent attachments:", cleanupError.message);
+      }
       toast.error(error instanceof Error ? error.message : "Your message could not be sent.");
     } finally {
       setBusy(false);
