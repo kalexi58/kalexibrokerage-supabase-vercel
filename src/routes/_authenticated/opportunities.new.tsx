@@ -42,13 +42,6 @@ const SECTOR_FIELDS: Record<string, { key: string; label: string }[]> = {
     { key: "title_number", label: "Title number" },
     { key: "land_use", label: "Land use" },
   ],
-  "Minerals & Mining": [
-    { key: "mineral", label: "Mineral" },
-    { key: "grade", label: "Grade" },
-    { key: "quantity_per_month", label: "Quantity/month" },
-    { key: "licence_number", label: "Licence number" },
-    { key: "origin", label: "Origin" },
-  ],
   "Agriculture & Produce": [
     { key: "produce", label: "Produce" },
     { key: "grade", label: "Grade" },
