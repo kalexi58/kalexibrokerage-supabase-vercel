@@ -1,4 +1,4 @@
-﻿import { createFileRoute, useParams } from "@tanstack/react-router";
+import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -37,6 +37,7 @@ function JoinPage() {
   const [files, setFiles] = useState<Partial<Record<FK, File | null>>>({});
   const [decl, setDecl] = useState({ accurate: false, terms: false, conduct: false, consent: false });
   const [busy, setBusy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<K, string>>>({});
   const [match, setMatch] = useState<{ id: string; regId: string; fullName: string; village: string | null; district: string | null } | null>(null);
   async function lookup() {
     if (match) return;
@@ -50,15 +51,50 @@ function JoinPage() {
     } catch { /* ignore */ }
   }
   const [done, setDone] = useState<string | null>(null);
-  const set = (k: K) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const set = (k: K) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setF((previous) => ({ ...previous, [k]: e.target.value }));
+    setFieldErrors((previous) => ({ ...previous, [k]: undefined }));
+  };
+  function validUgandanPhone(value: string): boolean {
+    const digits = value.replace(/\D/g, "");
+    return (digits.length === 10 && /^07\d{8}$/.test(digits)) || (digits.length === 12 && /^2567\d{8}$/.test(digits)) || (digits.length === 9 && /^7\d{8}$/.test(digits));
+  }
+  function passwordProblem(value: string): string | null {
+    if (value.length < 12) return "Use at least 12 characters.";
+    if (!/[A-Z]/.test(value)) return "Add at least one capital letter (A–Z).";
+    if (!/[a-z]/.test(value)) return "Add at least one small letter (a–z).";
+    if (!/[0-9]/.test(value)) return "Add at least one number (0–9).";
+    if (!/[^A-Za-z0-9]/.test(value)) return "Add at least one symbol, such as !, @ or #.";
+    if (value.length > 72) return "Your password must be 72 characters or fewer.";
+    return null;
+  }
+  function friendlyError(error: unknown): string {
+    const raw = error instanceof Error ? error.message : String(error ?? "");
+    if (/too_small|minimum: 12|at least 12 character/i.test(raw)) return "Your password is too short. Use at least 12 characters.";
+    if (/invalid_string|password.*(regex|uppercase|lowercase|number|symbol)/i.test(raw)) return "Choose a stronger password with capital and small letters, a number and a symbol.";
+    if (/invalid email|email.*valid/i.test(raw)) return "Enter a valid email address, for example name@example.com.";
+    if (/phone/i.test(raw) && /invalid|format|valid/i.test(raw)) return "Enter a valid Ugandan mobile number, for example 0771234567 or +256771234567.";
+    if (/already.*(registered|account)|already exists/i.test(raw)) return "These details are already registered. Check them or contact Kalexi Brokerage.";
+    if (/invalid input|validation|zod|expected/i.test(raw)) return "Some information is missing or incorrect. Check the form and try again.";
+    return raw && raw.length < 180 ? raw : "We could not submit your application. Check your details and try again.";
+  }
 
   function validStep(): string | null {
-    if (step === 0 && (!f.fullName || !f.phone || !f.email)) return "Full name, phone and email are required.";
-    if (step === 0 && (!f.password || f.password.length < 8)) return "Create a password of at least 8 characters.";
-    if (step === 0 && f.password !== f.password2) return "Passwords do not match.";
-    if (step === 1 && (!f.idNumber || !files.photo || !files.idFront)) return "ID number, passport photo and ID front are required.";
-    if (step === 2 && (!f.paymentAccountName || !f.paymentAccountNumber)) return "Payment account details are required.";
-    if (step === 3 && !Object.values(decl).every(Boolean)) return "Please accept all declarations.";
+    const errors: Partial<Record<K, string>> = {};
+    if (step === 0) {
+      if (!f.fullName?.trim()) errors.fullName = "Enter your full legal name.";
+      if (!f.phone?.trim()) errors.phone = "Enter your mobile phone number."; else if (!validUgandanPhone(f.phone)) errors.phone = "Enter a valid Ugandan mobile number, e.g. 0771234567 or +256771234567.";
+      if (!f.email?.trim()) errors.email = "Enter your email address."; else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) errors.email = "Enter a valid email address, e.g. name@example.com.";
+      const passwordError = passwordProblem(f.password || ""); if (passwordError) errors.password = passwordError;
+      if (!f.password2) errors.password2 = "Enter your password again to confirm it."; else if (f.password !== f.password2) errors.password2 = "The passwords do not match. Enter the same password in both boxes.";
+    }
+    if (step === 1) { if (!f.idNumber?.trim()) errors.idNumber = "Enter your identification number."; if (!files.photo) return setFieldErrors(errors), "Upload a clear passport photograph."; if (!files.idFront) return setFieldErrors(errors), "Upload the front of your identification document."; }
+    if (step === 2) {
+      if (!f.paymentAccountName?.trim()) errors.paymentAccountName = "Enter the name registered on this payment account.";
+      if (!f.paymentAccountNumber?.trim()) errors.paymentAccountNumber = "Enter the mobile money or bank account number."; else if (f.paymentMethod === "mobile_money" && !validUgandanPhone(f.paymentAccountNumber)) errors.paymentAccountNumber = "Enter a valid Ugandan mobile money number, e.g. 0771234567.";
+    }
+    setFieldErrors(errors); if (Object.keys(errors).length) return Object.values(errors)[0] || "Check the information entered.";
+    if (step === 3 && !Object.values(decl).every(Boolean)) return "Please tick all four declarations before continuing.";
     return null;
   }
 
@@ -105,7 +141,7 @@ function JoinPage() {
       });
       setDone(r.reference);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -140,7 +176,8 @@ function JoinPage() {
     );
 
   const inp = (k: K, label: string, type = "text") => (
-    <div className="space-y-1.5"><Label>{label}</Label><Input type={type} value={f[k] ?? ""} onChange={set(k)} onBlur={k === "regId" || k === "phone" ? lookup : undefined} /></div>
+    <div className="space-y-1.5"><Label>{label}</Label><Input type={type} value={f[k] ?? ""} onChange={set(k)} onBlur={k === "regId" ? lookup : undefined} aria-invalid={!!fieldErrors[k]} />
+      {fieldErrors[k] ? <p role="alert" className="text-xs font-medium text-red-600">{fieldErrors[k]}</p> : null}</div>
   );
   const fileInp = (k: FK, label: string) => (
     <div className="space-y-1.5"><Label>{label}</Label>
@@ -198,8 +235,8 @@ function JoinPage() {
           <div className="md:col-span-2">{inp("address", "Physical address")}</div>
           <div className="rounded-lg border bg-muted/40 p-3 md:col-span-2">
             <p className="mb-2 text-sm font-medium">Create your agent sign-in</p>
-            <p className="mb-3 text-xs text-muted-foreground">You'll sign in with your email and this password. You can open your dashboard straight away; your ID card unlocks after verification.</p>
-            <div className="grid gap-3 md:grid-cols-2">{inp("password", "Password *", "password")}{inp("password2", "Confirm password *", "password")}</div>
+            <p className="mb-3 text-xs text-muted-foreground">Use at least 12 characters, including a capital letter, a small letter, a number and a symbol. You will use this password to sign in.</p>
+            <div className="grid gap-3 md:grid-cols-2">{inp("password", "Password *", "password")}{inp("password2", "Confirm password *", "password")}</div><p className="text-xs text-muted-foreground">Password checklist: 12 or more characters, uppercase and lowercase letters, at least one number and one symbol.</p>
           </div>
         </div>
       )}
@@ -251,7 +288,7 @@ function JoinPage() {
       <div className="flex justify-between border-t pt-4">
         <Button variant="outline" disabled={step === 0 || busy} onClick={() => setStep(step - 1)}>Back</Button>
         {step < 4 ? (
-          <Button onClick={() => { const e = validStep(); if (e) toast.error(e); else setStep(step + 1); }}>Continue</Button>
+          <Button onClick={() => { const e = validStep(); if (e) toast.error(e); else { setFieldErrors({}); setStep(step + 1); } }}>Continue</Button>
         ) : (
           <Button disabled={busy} onClick={submit}>{busy ? "Submitting..." : "Submit application"}</Button>
         )}
