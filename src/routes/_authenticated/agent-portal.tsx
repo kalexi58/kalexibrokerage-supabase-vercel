@@ -665,7 +665,7 @@ function AgentPortal() {
                     `${titleCase(property.category)} · ${property.location}`,
                     `Asking price: ${price}`,
                     property.description?.trim()
-                      ? property.description.trim().replace(/\\s+/g, " ").slice(0, 180) +
+                      ? property.description.trim().replace(/\s+/g, " ").slice(0, 180) +
                         (property.description.trim().length > 180 ? "…" : "")
                       : "",
                     "Contact Kalexi Brokerage Ltd to arrange a viewing.",
@@ -683,7 +683,7 @@ function AgentPortal() {
                         const blob = await response.blob();
                         const extension = blob.type.includes("png") ? "png" : blob.type.includes("webp") ? "webp" : "jpg";
                         const safeName = (item.name || `property-photo-${index + 1}.${extension}`)
-                          .replace(/\\.[^.]+$/, `.${extension}`)
+                          .replace(/\.[^.]+$/, `.${extension}`)
                           .replace(/[^a-zA-Z0-9._-]/g, "-");
                         files.push(new File([blob], safeName, { type: blob.type || item.mimeType }));
                       }
