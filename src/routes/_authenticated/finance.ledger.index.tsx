@@ -344,7 +344,7 @@ function FinanceLedgerPage() {
         description={`The accounting record of approved and posted transactions in ${baseCurrency}.`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" asChild><Link to="/finance">Finance overview</Link></Button>
+            <Button variant="outline" asChild><Link to="/finance">Finance overview</Link></Button>\n            <Button variant="outline" asChild><Link to="/finance/credit">Receivables & loans</Link></Button>
             <Button variant="outline" asChild><Link to="/finance/approvals">Approvals</Link></Button>
             {canConfigure ? <Button variant="outline" onClick={() => { setEditingAccount(null); setAccountCode(""); setAccountName(""); setAccountType("asset"); setIsCashAccount(false); setAccountOpen(true); }}>Add account</Button> : null}
             {canCreate ? <Button variant="outline" onClick={() => setRevenueAllocationOpen(true)}>Allocate revenue</Button> : null}

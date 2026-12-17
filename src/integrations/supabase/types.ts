@@ -3340,6 +3340,36 @@ export type Database = {
         Update: { id?:string; liability_ref?:string; creditor_name?:string; liability_type?:string; description?:string|null; opened_on?:string; due_on?:string|null; original_amount?:number; amount_paid?:number; currency?:string; liability_account_id?:string; counter_account_id?:string; status?:string; journal_entry_id?:string|null; created_by?:string|null; created_at?:string };
         Relationships: [];
       };
+      finance_receivables: {
+        Row: { id:string; receivable_ref:string; debtor_name:string; receivable_type:string; description:string|null; opened_on:string; due_on:string|null; original_amount:number; amount_received:number; currency:string; receivable_account_id:string; income_account_id:string|null; status:string; journal_entry_id:string|null; created_by:string|null; created_at:string; updated_at:string };
+        Insert: { id?:string; receivable_ref?:string; debtor_name:string; receivable_type?:string; description?:string|null; opened_on?:string; due_on?:string|null; original_amount:number; amount_received?:number; currency?:string; receivable_account_id:string; income_account_id?:string|null; status?:string; journal_entry_id?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
+        Update: { id?:string; receivable_ref?:string; debtor_name?:string; receivable_type?:string; description?:string|null; opened_on?:string; due_on?:string|null; original_amount?:number; amount_received?:number; currency?:string; receivable_account_id?:string; income_account_id?:string|null; status?:string; journal_entry_id?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
+        Relationships: [];
+      };
+      finance_loans: {
+        Row: { id:string; loan_ref:string; borrower_name:string; borrower_type:string; description:string|null; issued_on:string; due_on:string|null; principal_amount:number; amount_repaid:number; currency:string; receivable_account_id:string; cash_account_id:string; status:string; journal_entry_id:string|null; created_by:string|null; created_at:string; updated_at:string };
+        Insert: { id?:string; loan_ref?:string; borrower_name:string; borrower_type?:string; description?:string|null; issued_on?:string; due_on?:string|null; principal_amount:number; amount_repaid?:number; currency?:string; receivable_account_id:string; cash_account_id:string; status?:string; journal_entry_id?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
+        Update: { id?:string; loan_ref?:string; borrower_name?:string; borrower_type?:string; description?:string|null; issued_on?:string; due_on?:string|null; principal_amount?:number; amount_repaid?:number; currency?:string; receivable_account_id?:string; cash_account_id?:string; status?:string; journal_entry_id?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
+        Relationships: [];
+      };
+      finance_receivable_payments: {
+        Row: { id:string; payment_ref:string; receivable_id:string; amount:number; currency:string; cash_account_id:string; paid_on:string; payment_method:string; payment_reference:string; journal_entry_id:string|null; status:string; created_by:string|null; created_at:string };
+        Insert: { id?:string; payment_ref?:string; receivable_id:string; amount:number; currency:string; cash_account_id:string; paid_on?:string; payment_method:string; payment_reference:string; journal_entry_id?:string|null; status?:string; created_by?:string|null; created_at?:string };
+        Update: { id?:string; payment_ref?:string; receivable_id?:string; amount?:number; currency?:string; cash_account_id?:string; paid_on?:string; payment_method?:string; payment_reference?:string; journal_entry_id?:string|null; status?:string; created_by?:string|null; created_at?:string };
+        Relationships: [];
+      };
+      finance_loan_repayments: {
+        Row: { id:string; repayment_ref:string; loan_id:string; amount:number; currency:string; cash_account_id:string; paid_on:string; payment_method:string; payment_reference:string; journal_entry_id:string|null; status:string; created_by:string|null; created_at:string };
+        Insert: { id?:string; repayment_ref?:string; loan_id:string; amount:number; currency:string; cash_account_id:string; paid_on?:string; payment_method:string; payment_reference:string; journal_entry_id?:string|null; status?:string; created_by?:string|null; created_at?:string };
+        Update: { id?:string; repayment_ref?:string; loan_id?:string; amount?:number; currency?:string; cash_account_id?:string; paid_on?:string; payment_method?:string; payment_reference?:string; journal_entry_id?:string|null; status?:string; created_by?:string|null; created_at?:string };
+        Relationships: [];
+      };
+      finance_cash_forecasts: {
+        Row: { id:string; forecast_ref:string; direction:string; confidence:string; description:string; counterparty:string|null; amount:number; currency:string; expected_on:string; status:string; linked_receivable_id:string|null; created_by:string|null; created_at:string; updated_at:string };
+        Insert: { id?:string; forecast_ref?:string; direction:string; confidence:string; description:string; counterparty?:string|null; amount:number; currency:string; expected_on:string; status?:string; linked_receivable_id?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
+        Update: { id?:string; forecast_ref?:string; direction?:string; confidence?:string; description?:string; counterparty?:string|null; amount?:number; currency?:string; expected_on?:string; status?:string; linked_receivable_id?:string|null; created_by?:string|null; created_at?:string; updated_at?:string };
+        Relationships: [];
+      };
       finance_accounts: {
         Row: {
           account_code: string;
@@ -3545,6 +3575,23 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      create_finance_receivable: {
+        Args: { _debtor_name:string; _receivable_type:string; _description:string; _opened_on:string; _due_on?:string|null; _amount:number; _currency:string; _receivable_account_id:string; _income_account_id:string };
+        Returns: Database["public"]["Tables"]["finance_receivables"]["Row"];
+      };
+      create_finance_loan: {
+        Args: { _borrower_name:string; _borrower_type:string; _description:string; _issued_on:string; _due_on?:string|null; _amount:number; _currency:string; _receivable_account_id:string; _cash_account_id:string };
+        Returns: Database["public"]["Tables"]["finance_loans"]["Row"];
+      };
+      record_finance_receivable_payment: {
+        Args: { _receivable_id:string; _amount:number; _paid_on:string; _cash_account_id:string; _payment_method:string; _payment_reference:string };
+        Returns: Database["public"]["Tables"]["finance_receivable_payments"]["Row"];
+      };
+      record_finance_loan_repayment: {
+        Args: { _loan_id:string; _amount:number; _paid_on:string; _cash_account_id:string; _payment_method:string; _payment_reference:string };
+        Returns: Database["public"]["Tables"]["finance_loan_repayments"]["Row"];
+      };
+
       get_intelligence_reports: {
         Args: { p_limit?: number };
         Returns: {
