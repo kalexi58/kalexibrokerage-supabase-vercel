@@ -216,3 +216,28 @@ export const getBrandSignature = createServerFn({ method: "POST" })
     if (signingError) throw new Error("Could not load signature.");
     return signed?.signedUrl ?? null;
   });
+
+/** Shared company authorisation signature used on official documents and receipts.
+ * The Agent ID Card Designer remains the single source of truth for this signature.
+ */
+export const getCompanyDocumentSignature = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: staff, error: staffError } = await context.supabase.rpc("is_active_staff", {
+      _user_id: context.userId,
+    });
+    if (staffError || !staff) throw new Error("Active staff access is required to load the company signature.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin
+      .from("brand_templates")
+      .select("signature_path")
+      .eq("id", "a11d1d00-0000-4000-8000-000000000001")
+      .maybeSingle();
+    if (error) throw new Error("The shared company signature could not be loaded.");
+    if (!row?.signature_path) return { signaturePath: null, signatureUrl: null };
+    const { data: signed, error: signingError } = await supabaseAdmin.storage
+      .from("kalexi-vault")
+      .createSignedUrl(row.signature_path, 60 * 60);
+    if (signingError || !signed) throw new Error("The shared company signature could not be opened.");
+    return { signaturePath: row.signature_path, signatureUrl: signed.signedUrl };
+  });
