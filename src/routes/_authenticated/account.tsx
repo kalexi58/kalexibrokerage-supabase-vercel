@@ -446,10 +446,7 @@ function AccountPage() {
               </div>
               <div className="employee-id-actions flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-muted-foreground">{companyBrandingQuery.data?.logoUrl ? "Download both sides as a two-page PDF using your browser’s Save as PDF option." : "The current Brand Center logo must finish loading before this ID can be downloaded."}</p>
-                <Button variant="outline" onClick={() => window.print()} disabled={companyBrandingQuery.isLoading || !companyBrandingQuery.data?.logoUrl}>
-                  <Download className="mr-2 h-4 w-4" />
-                  Download front and back
-                </Button>
+                <DocumentExportToolbar />
               </div>
             </CardContent>
           </Card>
