@@ -456,11 +456,6 @@ function RiskSearchPage() {
     }
   }
 
-  function generatePdf() {
-    setReportTitle(prev => prev || "Kalexi Due Diligence Report: " + query);
-    setTimeout(() => window.print(), 100);
-  }
-
   useEffect(() => {
     void loadActivities();
     const channel = db.channel("kalexi-intelligence-activity")
@@ -525,9 +520,7 @@ function RiskSearchPage() {
               <p className="text-xs text-muted-foreground">Internal records | Public web | Historical reports | Evidence review</p>
             </div>
           </div>
-          <button className="ri-button ri-primary" onClick={generatePdf} disabled={!query.trim()}>
-            Generate report / PDF
-          </button>
+          <div className="flex flex-wrap items-center gap-2"><button className="ri-button" onClick={() => setReportTitle(prev => prev || "Kalexi Due Diligence Report: " + query)} disabled={!query.trim()}>Prepare report</button><DocumentExportToolbar /></div>
         </div>
 
         <form onSubmit={runSearch} className="flex gap-2">
