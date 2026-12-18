@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
+import { SignatureInput } from "@/components/SignatureInput";
 import { getCompanyBranding, getCompanyDocumentSignature } from "@/lib/brand.functions";
 
 export const Route = createFileRoute("/_authenticated/reception/scheduling")({
@@ -117,6 +118,7 @@ function ReceptionSchedulingPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [clientSignature, setClientSignature] = useState("");
 
   const [formType, setFormType] = useState<"appointment" | "programme">("appointment");
   const [showForm, setShowForm] = useState(false);
@@ -519,6 +521,7 @@ function ReceptionSchedulingPage() {
 
       {receipt && (
         <section className="rounded-2xl border bg-card p-5 shadow-sm md:p-6">
+          <div className="no-print mb-4 rounded-lg border bg-muted/20 p-4"><h3 className="font-semibold">Client signature</h3><p className="mb-3 mt-1 text-sm text-muted-foreground">The client can sign using a finger, stylus or mouse. The signature will be included in the downloaded appointment receipt.</p><SignatureInput value={clientSignature} onChange={setClientSignature} label="Client appointment signature" /></div>
           <div className="receipt-no-print mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
               <CheckCircle2 className="h-5 w-5" />
@@ -601,7 +604,7 @@ function ReceptionSchedulingPage() {
               </div>
             </div>
 
-            <div className="mt-8 grid grid-cols-2 gap-8 border-t pt-5 text-left"><div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">For Kalexi Brokerage Ltd</p>{companySignature.data?.signatureUrl ? <img src={companySignature.data.signatureUrl} alt="Company authorised signature" className="my-1 h-12 max-w-44 object-contain object-left" /> : <div className="my-1 h-12 w-44 border-b border-slate-400" />}<p className="border-t pt-1 text-[10px] text-slate-500">Authorised signatory</p></div><div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Client acknowledgement</p><div className="my-1 h-12 w-44 border-b border-slate-400" /><p className="border-t pt-1 text-[10px] text-slate-500">Client signature</p></div></div>
+            <div className="mt-8 grid grid-cols-2 gap-8 border-t pt-5 text-left"><div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">For Kalexi Brokerage Ltd</p>{companySignature.data?.signatureUrl ? <img src={companySignature.data.signatureUrl} alt="Company authorised signature" className="my-1 h-12 max-w-44 object-contain object-left" /> : <div className="my-1 h-12 w-44 border-b border-slate-400" />}<p className="border-t pt-1 text-[10px] text-slate-500">Authorised signatory</p></div><div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Client acknowledgement</p>{clientSignature ? <img src={clientSignature} alt="Client signature" className="my-1 h-12 max-w-44 object-contain object-left" /> : <div className="my-1 h-12 w-44 border-b border-slate-400" />}<p className="border-t pt-1 text-[10px] text-slate-500">Client signature</p></div></div>
             <div className="mt-8 border-t pt-4 text-center text-xs text-slate-500">
               <p>Please keep this receipt and present the reference when attending.</p>
               <p className="mt-1 font-semibold">Making the transaction secure is our mission.</p>
