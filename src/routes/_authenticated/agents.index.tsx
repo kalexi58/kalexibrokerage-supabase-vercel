@@ -175,7 +175,7 @@ function ApplicationEditor({
         <h3 className="font-semibold">Edit application details</h3>
         <p className="mt-1 text-xs text-muted-foreground">
           Applicant declarations and uploaded identity files remain unchanged as application evidence.
-          Changing the contact email here does not change the agentâ€™s sign-in email.
+          Changing the contact email here does not change the agent's sign-in email.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -218,7 +218,7 @@ function ApplicationEditor({
             onSave(draft, parsedExpectedUpdatedAt.data);
           }}
         >
-          {saving ? "Savingâ€¦" : "Save application details"}
+          {saving ? "Saving..." : "Save application details"}
         </Button>
         <Button variant="outline" disabled={saving} onClick={onCancel}>
           Cancel
@@ -372,7 +372,7 @@ function Applications({ canManage }: { canManage: boolean }) {
             disabled={q.isFetching}
             onClick={() => void q.refetch()}
           >
-            {q.isFetching ? "Refreshingâ€¦" : "Refresh applications"}
+            {q.isFetching ? "Refreshing..." : "Refresh applications"}
           </Button>
         </div>
       </div>
@@ -424,7 +424,7 @@ function Applications({ canManage }: { canManage: boolean }) {
             disabled={q.isFetching}
             onClick={() => void q.refetch()}
           >
-            {q.isFetching ? "Refreshingâ€¦" : "Refresh"}
+            {q.isFetching ? "Refreshing..." : "Refresh"}
           </Button>
         </div>
         <div className="mb-3 flex flex-wrap gap-2 text-xs">
@@ -458,7 +458,7 @@ function Applications({ canManage }: { canManage: boolean }) {
                     {a.full_name}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {a.application_ref ?? "Application"} Â· {a.district ?? "District not provided"}
+                    {a.application_ref ?? "Application"} | {a.district ?? "District not provided"}
                   </span>
                   <span className="mt-1 block text-xs text-muted-foreground">
                     {a.created_at
@@ -1249,7 +1249,7 @@ function Links({ canManage }: { canManage: boolean }) {
         <div className="flex flex-wrap gap-2">
           <Input value={title} onChange={(e) => setTitle(e.target.value)} />
           <Button disabled={creating} onClick={() => void create()}>
-            {creating ? "Generatingâ€¦" : "Generate link"}
+            {creating ? "Generating..." : "Generate link"}
           </Button>
         </div>
         {newUrl ? (
