@@ -71,6 +71,10 @@ export function DocumentExportToolbar() {
     setBusy(true);
     const toastId = toast.loading("Preparing the actual document PDF...");
     try {
+      const ancestors: HTMLElement[] = [];
+      let parent = target.parentElement;
+      while (parent && parent !== document.body) { ancestors.unshift(parent); parent = parent.parentElement; }
+      ancestors.forEach(reveal);
       reveal(target);
       await document.fonts.ready;
       const images = Array.from(target.querySelectorAll("img"));
@@ -103,7 +107,7 @@ export function DocumentExportToolbar() {
         scrollX: 0,
         scrollY: 0,
         onclone: (clonedDocument) => {
-          const clonedTarget = clonedDocument.querySelector<HTMLElement>("[data-kalexi-pdf-target]");
+          const clonedTarget = clonedDocument.querySelector<HTMLElement>(".document-print-root");
           if (!clonedTarget) return;
           clonedTarget.removeAttribute("hidden");
           clonedTarget.classList.remove("hidden");
