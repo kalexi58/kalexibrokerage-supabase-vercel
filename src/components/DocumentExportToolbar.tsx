@@ -41,9 +41,9 @@ export function DocumentExportToolbar() {
       const oldClass = node.className;
       node.removeAttribute("hidden");
       node.classList.remove("hidden");
-      node.style.setProperty("display", "block", "important");
-      node.style.setProperty("visibility", "visible", "important");
       if (node === target) {
+        node.style.setProperty("display", "block", "important");
+        node.style.setProperty("visibility", "visible", "important");
         node.style.setProperty("position", "fixed", "important");
         node.style.setProperty("left", "-100000px", "important");
         node.style.setProperty("top", "0", "important");
