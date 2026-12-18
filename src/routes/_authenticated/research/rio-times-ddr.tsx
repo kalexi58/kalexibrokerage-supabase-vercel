@@ -3,6 +3,8 @@ import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
+import { useQuery } from "@tanstack/react-query";
+import { getCompanyBranding, getCompanyDocumentSignature } from "@/lib/brand.functions";
 
 type ResearchCase = {
   id: string;
@@ -30,6 +32,8 @@ export const Route = createFileRoute("/_authenticated/research/rio-times-ddr")({
 });
 
 function RioTimesDDRPage() {
+  const companyBranding = useQuery({ queryKey: ["company-branding"], queryFn: () => getCompanyBranding({ data: undefined }), staleTime: 60_000 });
+  const companySignature = useQuery({ queryKey: ["company-document-signature"], queryFn: () => getCompanyDocumentSignature({ data: undefined }), staleTime: 60_000 });
   const [cases, setCases] = React.useState<ResearchCase[]>([]);
   const [caseId, setCaseId] = React.useState("");
   const [memories, setMemories] = React.useState<MemoryRecord[]>([]);
@@ -287,6 +291,7 @@ function RioTimesDDRPage() {
         </section>
 
         <footer className="ddr-section border-t pt-4 text-xs text-slate-600">
+          <div className="mb-4 flex items-end justify-between gap-6"><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wide">Authorised by Kalexi Brokerage Ltd</p>{companySignature.data?.signatureUrl ? <img src={companySignature.data.signatureUrl} alt="Company authorised signature" className="h-12 max-w-48 object-contain object-left" /> : <div className="h-12 w-48 border-b border-slate-400" />}<p className="border-t pt-1 text-[10px]">Authorised signatory</p></div><img src={companyBranding.data?.logoUrl ?? "/favicon.png"} alt="Kalexi Brokerage logo" className="h-12 w-12 object-contain" /></div>
           KALEXI BROKERAGE LTD · Confidential research document.
           Verify source material independently before making transaction decisions.
           Unverified records and allegations are not proof of wrongdoing.
