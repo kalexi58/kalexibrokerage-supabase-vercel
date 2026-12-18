@@ -1,12 +1,15 @@
 import { AppShell } from "@/components/AppShell";
 import OfficerScheduleControls from "@/components/scheduling/OfficerScheduleControls";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft, CalendarDays, Clock3, Plus, RefreshCw, Search,
-  UserRound, Users, Printer, CheckCircle2, MapPin
+  UserRound, Users, CheckCircle2, MapPin
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
+import { getCompanyBranding, getCompanyDocumentSignature } from "@/lib/brand.functions";
 
 export const Route = createFileRoute("/_authenticated/reception/scheduling")({
   beforeLoad: async () => {
@@ -104,6 +107,8 @@ function formatClock(value: string) {
 }
 
 function ReceptionSchedulingPage() {
+  const companySignature = useQuery({ queryKey: ["company-document-signature"], queryFn: () => getCompanyDocumentSignature({ data: undefined }), staleTime: 60_000 });
+  const companyBranding = useQuery({ queryKey: ["company-branding"], queryFn: () => getCompanyBranding({ data: undefined }), staleTime: 60_000 });
   const navigate = useNavigate();
 
   const [officers, setOfficers] = useState<Officer[]>([]);
@@ -435,11 +440,6 @@ function ReceptionSchedulingPage() {
     }
   }
 
-  const printReceipt = () => {
-    if (!receipt) return;
-    window.print();
-  };
-
   return (
     <div className="mx-auto w-full max-w-7xl space-y-5 p-4 pb-10 md:p-7">
       <OfficerScheduleControls />
@@ -524,18 +524,12 @@ function ReceptionSchedulingPage() {
               <CheckCircle2 className="h-5 w-5" />
               <h2 className="font-semibold">Appointment created successfully</h2>
             </div>
-            <button
-              type="button"
-              onClick={printReceipt}
-              className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-            >
-              <Printer className="h-4 w-4" /> Print client receipt
-            </button>
+            <DocumentExportToolbar />
           </div>
 
           <div id="appointment-receipt" className="mx-auto max-w-2xl rounded-xl border bg-white p-6 text-slate-900 shadow-sm">
             <div className="border-b-2 border-slate-900 pb-4 text-center">
-              <h2 className="text-2xl font-bold tracking-wide">KALEXI BROKERAGE</h2>
+              <div className="mb-2 flex justify-center"><img src={companyBranding.data?.logoUrl ?? "/favicon.png"} alt="Kalexi Brokerage logo" className="h-14 w-14 object-contain" /></div><h2 className="text-2xl font-bold tracking-wide">KALEXI BROKERAGE LTD</h2>
               <p className="mt-1 text-sm font-semibold uppercase tracking-widest">
                 Client appointment receipt
               </p>
@@ -607,6 +601,7 @@ function ReceptionSchedulingPage() {
               </div>
             </div>
 
+            <div className="mt-8 grid grid-cols-2 gap-8 border-t pt-5 text-left"><div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">For Kalexi Brokerage Ltd</p>{companySignature.data?.signatureUrl ? <img src={companySignature.data.signatureUrl} alt="Company authorised signature" className="my-1 h-12 max-w-44 object-contain object-left" /> : <div className="my-1 h-12 w-44 border-b border-slate-400" />}<p className="border-t pt-1 text-[10px] text-slate-500">Authorised signatory</p></div><div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Client acknowledgement</p><div className="my-1 h-12 w-44 border-b border-slate-400" /><p className="border-t pt-1 text-[10px] text-slate-500">Client signature</p></div></div>
             <div className="mt-8 border-t pt-4 text-center text-xs text-slate-500">
               <p>Please keep this receipt and present the reference when attending.</p>
               <p className="mt-1 font-semibold">Making the transaction secure is our mission.</p>
