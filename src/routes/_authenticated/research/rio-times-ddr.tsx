@@ -165,7 +165,9 @@ function RioTimesDDRPage() {
         }
       `}</style>
 
-      <section className="no-print flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground">Download the completed case report as a PDF.</p><DocumentExportToolbar /></section>\n\n      <section className="no-print space-y-2">
+
+
+      <section className="no-print space-y-2">
         <p className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
           KALEXI BROKERAGE · RESEARCH INTELLIGENCE
         </p>
