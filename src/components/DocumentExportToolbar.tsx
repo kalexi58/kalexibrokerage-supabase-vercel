@@ -76,6 +76,7 @@ export function DocumentExportToolbar() {
       while (parent && parent !== document.body) { ancestors.unshift(parent); parent = parent.parentElement; }
       ancestors.forEach(reveal);
       reveal(target);
+      target.querySelectorAll<HTMLElement>(".hidden,[hidden]").forEach(reveal);
       await document.fonts.ready;
       const images = Array.from(target.querySelectorAll("img"));
       await Promise.all(images.map(async (img) => {
