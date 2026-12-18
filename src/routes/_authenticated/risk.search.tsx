@@ -3,6 +3,7 @@ import "./risk.search.css";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
 
 type Item = {
   id?: string;
