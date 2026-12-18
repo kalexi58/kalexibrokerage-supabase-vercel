@@ -12,7 +12,7 @@ import { ErrorState } from "@/components/LoadingStates";
 export const Route = createFileRoute("/_authenticated/clients/$clientId/acknowledgement")({
   head: () => ({
     meta: [
-      { title: "Registration Acknowledgement â€” Kalexi Brokerage" },
+      { title: "Registration Acknowledgement - Kalexi Brokerage" },
       {
         name: "description",
         content: "Printable, publicly verifiable client registration acknowledgement.",
@@ -41,11 +41,23 @@ function Acknowledgement() {
       if (error) throw error;
       if (!data) return null;
       if (!data.photo_path) return { ...data, photo_url: null };
-      const { data: photoData, error: photoError } = await supabase.storage
-        .from("client-photos")
-        .createSignedUrl(data.photo_path, 600);
-      if (photoError) throw photoError;
-      return { ...data, photo_url: photoData.signedUrl };
+
+      // Public registrations store their photograph in this bucket. Older staff-created
+      // records may still reference the legacy client-photos bucket.
+      const buckets = ["client-registration-attachments", "client-photos"] as const;
+      for (const bucket of buckets) {
+        const { data: photoData, error: photoError } = await supabase.storage
+          .from(bucket)
+          .createSignedUrl(data.photo_path, 600);
+        if (!photoError && photoData?.signedUrl) {
+          return { ...data, photo_url: photoData.signedUrl };
+        }
+        console.warn(`[clients] Could not load acknowledgement photo from ${bucket}.`, photoError);
+      }
+
+      // A missing or inaccessible photograph must not prevent the acknowledgement itself
+      // from loading. The document can still be printed with the photo placeholder.
+      return { ...data, photo_url: null };
     },
   });
 
@@ -86,18 +98,37 @@ function Acknowledgement() {
     }
   }, [client.data?.client_ref]);
 
+  if (client.isLoading) {
+    return (
+      <AppShell>
+        <p className="text-sm text-muted-foreground">Loading acknowledgement...</p>
+      </AppShell>
+    );
+  }
+
+  if (client.isError) {
+    return (
+      <AppShell>
+        <ErrorState
+          title="Acknowledgement could not be retrieved"
+          description={
+            client.error instanceof Error
+              ? client.error.message
+              : "The client record could not be loaded. Check that you are signed in with client-record access, then retry."
+          }
+          onRetry={() => void client.refetch()}
+        />
+      </AppShell>
+    );
+  }
+
   if (!client.data) {
     return (
       <AppShell>
-        {client.isError ? (
-          <ErrorState
-            title="Acknowledgement could not be retrieved"
-            description="Check your access and connection, then retry."
-            onRetry={() => void client.refetch()}
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">Loading documentâ€¦</p>
-        )}
+        <ErrorState
+          title="Client record not found"
+          description="This client record may have been removed or you may not have permission to view it."
+        />
       </AppShell>
     );
   }
@@ -161,7 +192,7 @@ function Acknowledgement() {
                     KALEXI BROKERAGE LTD
                   </p>
                   <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9A783D]">
-                    Brokerage Â· Facilitation Â· Advisory
+                    Brokerage | Facilitation | Advisory
                   </p>
                   <p className="mt-2 text-xs text-slate-500">Making the transaction secure is our mission.</p>
                 </div>
@@ -230,7 +261,7 @@ function Acknowledgement() {
                 <div>
                   <p className="text-sm font-bold text-[#102B50]">Verify this acknowledgement</p>
                   <p className="mt-2 text-xs leading-6 text-slate-600">
-                    Scan the QR code using a phone camera to open Kalexi Brokerageâ€™s public document verification page. The QR code does not link to an employee profile or the internal Kalexi system.
+                    Scan the QR code using a phone camera to open Kalexi Brokerage's public document verification page. The QR code does not link to an employee profile or the internal Kalexi system.
                   </p>
                   <p className="mt-3 break-all font-mono text-[10px] text-slate-500">
                     Verification reference: {c.verification_ref || "Not available"}
@@ -276,7 +307,7 @@ function Acknowledgement() {
                 This document confirms that the above party has been recorded in the client registration records of Kalexi Brokerage Ltd. Registration does not constitute a contract, offer, valuation, proof of funds, transaction approval or guarantee of a transaction. All transactions remain subject to applicable verification, due diligence, compliance checks and written agreements.
               </p>
               <div className="mt-4 flex flex-col justify-between gap-1 text-[9px] font-medium text-slate-500 sm:flex-row">
-                <span>info@kalexibrokerage.com Â· www.kalexibrokerage.com</span>
+                <span>info@kalexibrokerage.com | www.kalexibrokerage.com</span>
                 <span>KALEXI BROKERAGE LTD Â· CLIENT DOCUMENT</span>
               </div>
             </footer>
