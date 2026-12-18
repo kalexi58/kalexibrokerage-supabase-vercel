@@ -34,7 +34,7 @@ function Acknowledgement() {
       const { data, error } = await supabase
         .from("clients")
         .select(
-          "client_ref, verification_ref, full_name, phone, company_name, client_type, sector, requirement, created_at, photo_path",
+          "client_ref, verification_ref, full_name, phone, company_name, client_type, sector, requirement, created_at, photo_path, status, kyc_status",
         )
         .eq("id", clientId)
         .maybeSingle();
@@ -185,6 +185,8 @@ function Acknowledgement() {
               <Meta label="Registration date" value={dateText} />
               <Meta label="Time recorded" value={timeText || "Not available"} />
               <Meta label="Record reference" value={c.client_ref} mono />
+              <Meta label="Registration status" value={(c.status || "registered").replace(/_/g, " ")} />
+              <Meta label="KYC status" value={(c.kyc_status || "pending").replace(/_/g, " ")} />
             </section>
 
             <section className="mt-8">
