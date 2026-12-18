@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
-  AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, Bold, ChevronDown,
+  AlignCenter, AlignLeft, AlignRight, Bold, ChevronDown,
   FilePlus2, FileText, Heading1, Heading2, ImagePlus, Italic, List,
-  ListOrdered, MessageSquare, MoreHorizontal, Printer, Redo2, Save,
+  ListOrdered, MessageSquare, MoreHorizontal, Redo2, Save,
   Search, Share2, Sparkles, Underline, Undo2, WandSparkles,
 } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/AppShell";
@@ -15,6 +16,8 @@ import { useSession, logAudit } from "@/hooks/useSession";
 import { supabase } from "@/integrations/supabase/client";
 import { allows } from "@/lib/rbac";
 import { toast } from "sonner";
+import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
+import { getCompanyBranding, getCompanyDocumentSignature } from "@/lib/brand.functions";
 
 export const Route = createFileRoute("/_authenticated/document-studio")({
   head: () => ({ meta: [{ title: "Document Studio — Kalexi System" }, { name: "robots", content: "noindex" }] }),
@@ -159,7 +162,7 @@ function DocumentStudioPage() {
         <section className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm">
           <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b bg-muted/30 px-4 py-3">
             <div className="min-w-0 flex-1"><Input aria-label="Document title" value={title} onChange={e=>setTitle(e.target.value)} className="h-9 max-w-md border-transparent bg-transparent text-base font-semibold shadow-none focus-visible:bg-background"/><div className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground"><span className="h-1.5 w-1.5 rounded-full bg-amber-500"/>{saved ? `Saved · v${savedVersion}` : "Unsaved changes"} · {activeTemplate}</div></div>
-            <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>setShowComments(v=>!v)}><MessageSquare className="mr-1.5 h-4 w-4"/>Review</Button><Button size="sm" variant="outline" onClick={exportPdf}><ArrowDownToLine className="mr-1.5 h-4 w-4"/>Export PDF</Button><Button size="sm" onClick={()=>window.print()}><Printer className="mr-1.5 h-4 w-4"/>Print</Button></div>
+            <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>setShowComments(v=>!v)}><MessageSquare className="mr-1.5 h-4 w-4"/>Review</Button><DocumentExportToolbar /></div>
           </div>
           <div className="no-print flex flex-wrap items-center gap-1 border-b px-3 py-2">
             <ToolButton label="Undo" onClick={()=>command("undo")}><Undo2/></ToolButton><ToolButton label="Redo" onClick={()=>command("redo")}><Redo2/></ToolButton><Separator orientation="vertical" className="mx-1 h-7"/>
@@ -183,7 +186,7 @@ function DocumentStudioPage() {
             <div className="document-studio-page mx-auto min-h-[1056px] w-full max-w-[794px] bg-white px-8 py-10 text-slate-800 shadow-[0_8px_32px_rgba(15,23,42,.12)] md:px-[88px] md:py-[76px]" style={{fontFamily}}>
               <div className="mb-10 flex items-center justify-between border-b border-slate-200 pb-4 text-[10px] uppercase tracking-[.2em] text-slate-400"><span>KALEXI BROKERAGE LTD</span><span>Official document</span></div>
               <div ref={editor} contentEditable suppressContentEditableWarning onInput={()=>setSaved(false)} spellCheck className="min-h-[760px] text-[14px] leading-[1.85] outline-none empty:before:text-slate-300 empty:before:content-['Start_writing_your_document_here…'] [&_h1]:mb-5 [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:tracking-tight [&_h2]:mb-3 [&_h2]:mt-7 [&_h2]:text-lg [&_h2]:font-semibold [&_p]:mb-3 [&_table]:my-4 [&_table]:w-full [&_td]:border [&_td]:border-slate-300 [&_td]:p-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" />
-              <div className="mt-12 border-t border-slate-200 pt-4 text-center text-[9px] tracking-wider text-slate-400">CONFIDENTIAL · KALEXI BROKERAGE LTD · YOU GROW, WE GROW</div>
+              <div className="mt-12 grid grid-cols-2 gap-8 border-t border-slate-200 pt-4 text-[9px] tracking-wider text-slate-500"><div>{companySignature.data?.signatureUrl ? <img src={companySignature.data.signatureUrl} alt="Company authorised signature" className="mb-1 h-12 max-w-44 object-contain object-left"/> : <div className="mb-1 h-12 w-44 border-b border-slate-400"/>}<p className="border-t pt-1">AUTHORISED SIGNATORY · KALEXI BROKERAGE LTD</p></div><div><div className="mb-1 h-12 w-44 border-b border-slate-400"/><p className="border-t pt-1">CLIENT / COUNTERPARTY SIGNATURE</p></div></div><p className="mt-6 text-center text-[9px] tracking-wider text-slate-400">CONFIDENTIAL · KALEXI BROKERAGE LTD · YOU GROW, WE GROW</p>
             </div>
           </div>
           {showComments && <div className="no-print border-t bg-amber-50/70 p-4"><p className="text-sm font-semibold text-amber-900">Review workspace</p><p className="mt-1 text-xs text-amber-800">Comments and collaborative review will be connected to shared document workflows in the next backend release.</p></div>}
