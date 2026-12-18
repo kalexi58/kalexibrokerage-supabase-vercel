@@ -2,6 +2,8 @@ import { AppShell } from "@/components/AppShell";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useQuery } from "@tanstack/react-query";
+import { getCompanyBranding, getCompanyDocumentSignature } from "@/lib/brand.functions";
 import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
 import {
   Activity,
@@ -70,6 +72,8 @@ function asArray(value: any): any[] {
 }
 
 function IntelligenceDashboard() {
+  const companyBranding = useQuery({ queryKey: ["company-branding"], queryFn: () => getCompanyBranding({ data: undefined }), staleTime: 60_000 });
+  const companySignature = useQuery({ queryKey: ["company-document-signature"], queryFn: () => getCompanyDocumentSignature({ data: undefined }), staleTime: 60_000 });
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -1118,7 +1122,7 @@ function IntelligenceDashboard() {
       {selectedPrintReport ? <div className="no-print mb-4 flex justify-end"><DocumentExportToolbar /></div> : null}
       {selectedPrintReport ? (
         <section className="intelligence-print-root document-print-root hidden">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-800">Kalexi Brokerage Ltd · Intelligence Division</p>
+          <div className="mb-4 flex items-center justify-between border-b pb-4"><div className="flex items-center gap-3"><img src={companyBranding.data?.logoUrl ?? "/favicon.png"} alt="Kalexi Brokerage logo" className="h-12 w-12 object-contain"/><p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-800">Kalexi Brokerage Ltd · Intelligence Division</p></div></div>
           <h1 className="mt-3 text-3xl font-bold">{titleCase(selectedPrintReport.report_type || "Intelligence report")}</h1>
           <p className="mt-2 border-b pb-4 text-sm text-slate-500">
             Report date: {selectedPrintReport.report_date || "Not recorded"} · Generated: {selectedPrintReport.generated_at ? new Date(selectedPrintReport.generated_at).toLocaleString() : "Not recorded"} · Status: {selectedPrintReport.status || "Unknown"}
@@ -1127,7 +1131,7 @@ function IntelligenceDashboard() {
           <pre className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-4 text-xs">{JSON.stringify(selectedPrintReport.summary ?? {}, null, 2)}</pre>
           <h2 className="mt-6 text-lg font-bold">Findings and analysis</h2>
           <pre className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-4 text-xs">{JSON.stringify(selectedPrintReport.findings ?? [], null, 2)}</pre>
-          <p className="mt-8 border-t pt-3 text-xs text-slate-500">Internal business intelligence · Source: Kalexi Brokerage operating records</p>
+          <div className="mt-8 grid grid-cols-2 gap-8 border-t pt-5"><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">Authorised by Kalexi Brokerage Ltd</p>{companySignature.data?.signatureUrl ? <img src={companySignature.data.signatureUrl} alt="Company authorised signature" className="h-12 max-w-48 object-contain object-left"/> : <div className="h-12 w-48 border-b border-slate-400"/>}<p className="border-t pt-1 text-[10px] text-slate-500">Authorised signatory</p></div><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">Report prepared</p><div className="h-12 w-48 border-b border-slate-400"/><p className="border-t pt-1 text-[10px] text-slate-500">Prepared by</p></div></div><p className="mt-5 border-t pt-3 text-xs text-slate-500">Internal business intelligence · Source: Kalexi Brokerage operating records</p>
         </section>
       ) : null}
       <footer className="flex flex-col gap-2 border-t border-slate-200 pt-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
