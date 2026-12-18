@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { KalexiMark } from "@/components/KalexiMark";
+import { getCompanyBranding } from "@/lib/brand.functions";
 import { formatMoney } from "@/lib/records";
 import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
 import { SignatureInput } from "@/components/SignatureInput";
@@ -26,6 +26,7 @@ function ReceiptDocument() {
   const { receiptId } = useParams({ from: "/_authenticated/finance/receipts/$receiptId" });
   const [qr, setQr] = useState<string | null>(null);
   const [clientSignature, setClientSignature] = useState("");
+  const companyBranding = useQuery({ queryKey: ["company-branding"], queryFn: () => getCompanyBranding({ data: undefined }), staleTime: 60_000 });
   const companySignature = useQuery({
     queryKey: ["company-document-signature"],
     queryFn: () => getCompanyDocumentSignature({ data: undefined }),
@@ -98,7 +99,7 @@ function ReceiptDocument() {
       <article className="document-print-root mx-auto max-w-[820px] rounded-lg border bg-card p-10 shadow-[var(--shadow-panel)] print:border-0 print:shadow-none">
         <header className="flex items-start justify-between gap-6 border-b pb-6">
           <div className="flex items-center gap-3">
-            <KalexiMark className="h-11 w-11" />
+            <img src={companyBranding.data?.logoUrl ?? "/favicon.png"} alt="Kalexi Brokerage logo" className="h-11 w-11 object-contain" />
             <div>
               <p className="font-display text-lg font-semibold tracking-tight">KALEXI BROKERAGE LTD</p>
               <p className="text-xs text-muted-foreground">Brokerage · Facilitation · Advisory</p>
