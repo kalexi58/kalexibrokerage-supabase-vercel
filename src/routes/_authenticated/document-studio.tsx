@@ -35,6 +35,8 @@ const templates = [
 
 function DocumentStudioPage() {
   const { data: session } = useSession();
+  const companyBranding = useQuery({ queryKey: ["company-branding"], queryFn: () => getCompanyBranding({ data: undefined }), staleTime: 60_000 });
+  const companySignature = useQuery({ queryKey: ["company-document-signature"], queryFn: () => getCompanyDocumentSignature({ data: undefined }), staleTime: 60_000 });
   const editor = useRef<HTMLDivElement>(null);
   const [title, setTitle] = useState("Untitled document");
   const [activeTemplate, setActiveTemplate] = useState("Blank document");
@@ -72,11 +74,6 @@ function DocumentStudioPage() {
 
   function insertTable() {
     command("insertHTML", '<table style="width:100%;border-collapse:collapse;margin:16px 0" border="1"><tbody><tr><td style="padding:8px">Header 1</td><td style="padding:8px">Header 2</td><td style="padding:8px">Header 3</td></tr><tr><td style="padding:8px">Detail</td><td style="padding:8px">Detail</td><td style="padding:8px">Detail</td></tr><tr><td style="padding:8px">Detail</td><td style="padding:8px">Detail</td><td style="padding:8px">Detail</td></tr></tbody></table><p><br/></p>');
-  }
-
-  function exportPdf() {
-    if (!editor.current) return;
-    window.print();
   }
 
   async function saveDraft() {
@@ -183,8 +180,8 @@ function DocumentStudioPage() {
           </div>
 
           <div className="document-studio-stage overflow-auto bg-slate-100/80 p-4 md:p-8">
-            <div className="document-studio-page mx-auto min-h-[1056px] w-full max-w-[794px] bg-white px-8 py-10 text-slate-800 shadow-[0_8px_32px_rgba(15,23,42,.12)] md:px-[88px] md:py-[76px]" style={{fontFamily}}>
-              <div className="mb-10 flex items-center justify-between border-b border-slate-200 pb-4 text-[10px] uppercase tracking-[.2em] text-slate-400"><span>KALEXI BROKERAGE LTD</span><span>Official document</span></div>
+            <div className="document-print-root document-studio-page mx-auto min-h-[1056px] w-full max-w-[794px] bg-white px-8 py-10 text-slate-800 shadow-[0_8px_32px_rgba(15,23,42,.12)] md:px-[88px] md:py-[76px]" style={{fontFamily}}>
+              <div className="mb-10 flex items-center justify-between border-b border-slate-200 pb-4 text-[10px] uppercase tracking-[.2em] text-slate-400"><div className="flex items-center gap-3"><img src={companyBranding.data?.logoUrl ?? "/favicon.png"} alt="Kalexi logo" className="h-10 w-10 object-contain"/><span>KALEXI BROKERAGE LTD</span></div><span>Official document</span></div>
               <div ref={editor} contentEditable suppressContentEditableWarning onInput={()=>setSaved(false)} spellCheck className="min-h-[760px] text-[14px] leading-[1.85] outline-none empty:before:text-slate-300 empty:before:content-['Start_writing_your_document_here…'] [&_h1]:mb-5 [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:tracking-tight [&_h2]:mb-3 [&_h2]:mt-7 [&_h2]:text-lg [&_h2]:font-semibold [&_p]:mb-3 [&_table]:my-4 [&_table]:w-full [&_td]:border [&_td]:border-slate-300 [&_td]:p-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6" />
               <div className="mt-12 grid grid-cols-2 gap-8 border-t border-slate-200 pt-4 text-[9px] tracking-wider text-slate-500"><div>{companySignature.data?.signatureUrl ? <img src={companySignature.data.signatureUrl} alt="Company authorised signature" className="mb-1 h-12 max-w-44 object-contain object-left"/> : <div className="mb-1 h-12 w-44 border-b border-slate-400"/>}<p className="border-t pt-1">AUTHORISED SIGNATORY · KALEXI BROKERAGE LTD</p></div><div><div className="mb-1 h-12 w-44 border-b border-slate-400"/><p className="border-t pt-1">CLIENT / COUNTERPARTY SIGNATURE</p></div></div><p className="mt-6 text-center text-[9px] tracking-wider text-slate-400">CONFIDENTIAL · KALEXI BROKERAGE LTD · YOU GROW, WE GROW</p>
             </div>
