@@ -96,6 +96,7 @@ export function AgentIdCardDesigner({ canManage }: { canManage: boolean }) {
       setDraft(nextDraft);
       setSignatureFile(null);
       await qc.invalidateQueries({ queryKey: ["agent-id-theme"] });
+      await qc.invalidateQueries({ queryKey: ["company-document-signature"] });
       toast.success("Shared ID card and company document signature saved.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save the ID card design.");
