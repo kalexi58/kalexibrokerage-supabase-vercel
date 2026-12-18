@@ -132,6 +132,13 @@ export function DocumentExportToolbar() {
             maxWidth: "none",
             backgroundColor: "#ffffff",
           });
+          let wrapper = clonedTarget.parentElement;
+          while (wrapper && wrapper !== clonedDocument.body) {
+            wrapper.style.setProperty("overflow", "visible", "important");
+            wrapper.style.setProperty("max-height", "none", "important");
+            wrapper.style.setProperty("height", "auto", "important");
+            wrapper = wrapper.parentElement;
+          }
           clonedDocument.querySelectorAll<HTMLElement>(".no-print,[data-pdf-ignore]").forEach((el) => {
             el.style.setProperty("display", "none", "important");
           });
