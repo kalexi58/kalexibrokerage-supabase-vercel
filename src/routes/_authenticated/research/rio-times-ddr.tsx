@@ -2,6 +2,7 @@ import { AppShell } from "@/components/AppShell";
 import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
 
 type ResearchCase = {
   id: string;
@@ -169,7 +170,7 @@ function RioTimesDDRPage() {
         }
       `}</style>
 
-      <section className="no-print space-y-2">
+      <section className="no-print flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground">Download the completed case report as a PDF.</p><DocumentExportToolbar /></section>\n\n      <section className="no-print space-y-2">
         <p className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
           KALEXI BROKERAGE · RESEARCH INTELLIGENCE
         </p>
@@ -227,7 +228,7 @@ function RioTimesDDRPage() {
       {error && <p role="alert" className="rounded-md border border-red-500 p-3 text-red-700">{error}</p>}
       {notice && <p role="status" className="rounded-md border p-3">{notice}</p>}
 
-      <article className="ddr-paper mx-auto max-w-4xl space-y-6 rounded-xl border bg-white p-6 text-slate-900 shadow-sm md:p-10">
+      <article className="document-print-root ddr-paper mx-auto max-w-4xl space-y-6 rounded-xl border bg-white p-6 text-slate-900 shadow-sm md:p-10">
         <header className="ddr-section border-b-4 border-slate-800 pb-6">
           <p className="text-sm font-bold tracking-[0.2em]">KALEXI BROKERAGE LTD</p>
           <p className="mt-2 text-xs uppercase tracking-widest text-slate-500">Confidential · Due diligence</p>
