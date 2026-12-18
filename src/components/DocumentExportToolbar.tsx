@@ -111,6 +111,12 @@ export function DocumentExportToolbar() {
           if (!clonedTarget) return;
           clonedTarget.removeAttribute("hidden");
           clonedTarget.classList.remove("hidden");
+          clonedTarget.querySelectorAll<HTMLElement>(".hidden,[hidden]").forEach((el) => {
+            el.removeAttribute("hidden");
+            el.classList.remove("hidden");
+            el.style.setProperty("display", "block", "important");
+            el.style.setProperty("visibility", "visible", "important");
+          });
           Object.assign(clonedTarget.style, {
             display: "block",
             visibility: "visible",
