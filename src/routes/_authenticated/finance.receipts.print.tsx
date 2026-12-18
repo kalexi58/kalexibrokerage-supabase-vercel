@@ -6,7 +6,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { KalexiMark } from "@/components/KalexiMark";
 import { formatMoney } from "@/lib/records";
 import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
 import { getCompanyDocumentSignature, getCompanyBranding } from "@/lib/brand.functions";
