@@ -96,7 +96,7 @@ export function AgentIdCardDesigner({ canManage }: { canManage: boolean }) {
       setDraft(nextDraft);
       setSignatureFile(null);
       await qc.invalidateQueries({ queryKey: ["agent-id-theme"] });
-      toast.success("Shared ID card design saved.");
+      toast.success("Shared ID card and company document signature saved.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save the ID card design.");
     } finally {
@@ -120,7 +120,7 @@ export function AgentIdCardDesigner({ canManage }: { canManage: boolean }) {
       <div>
         <h2 className="text-lg font-semibold">Agent ID Card Designer</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Customize the shared card dimensions, colors and font.
+          Customize the shared card dimensions, colors, font and authorised signature. This signature is also used on official company documents and receipts.
         </p>
       </div>
 
@@ -274,7 +274,7 @@ export function AgentIdCardDesigner({ canManage }: { canManage: boolean }) {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="card-authorized-signature">Shared authorised signature</Label>
+              <Label htmlFor="card-authorized-signature">Shared authorised signature for IDs, documents and receipts</Label>
               <Input
                 id="card-authorized-signature"
                 type="file"
