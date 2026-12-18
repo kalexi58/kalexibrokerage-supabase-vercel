@@ -181,6 +181,7 @@ function ClientsPage() {
                       <th className="px-4 py-3 font-medium">Phone</th>
                       <th className="px-4 py-3 font-medium">Company</th>
                       <th className="px-4 py-3 font-medium">Sector</th>
+                      <th className="px-4 py-3 font-medium">Registration status</th>
                       <th className="px-4 py-3 font-medium">Registered</th>
                       {allows(access, "clients.archive") ? <th className="px-4 py-3 font-medium">Actions</th> : null}
                     </tr>
@@ -195,6 +196,11 @@ function ClientsPage() {
                         <td className="px-4 py-3">{c.phone}</td>
                         <td className="max-w-[180px] break-words px-4 py-3">{c.company_name ?? "—"}</td>
                         <td className="px-4 py-3">{c.sector}</td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium capitalize ${c.status === "pending_verification" ? "border-amber-300 bg-amber-50 text-amber-800" : c.status === "verified" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : c.status === "rejected" ? "border-red-300 bg-red-50 text-red-800" : "border-border bg-muted/40 text-foreground"}`}>
+                            {c.status.replace(/_/g, " ")}
+                          </span>
+                        </td>
                         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{new Date(c.created_at).toLocaleDateString()}</td>
                         {allows(access, "clients.archive") ? (
                           <td className="px-4 py-3">
