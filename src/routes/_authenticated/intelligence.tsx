@@ -122,14 +122,6 @@ function IntelligenceDashboard() {
     void loadReports();
   }, [loadReports]);
 
-  useEffect(() => {
-    if (!selectedPrintReport) return;
-    const timer = window.setTimeout(() => window.print(), 250);
-    const reset = () => setSelectedPrintReport(null);
-    window.addEventListener("afterprint", reset);
-    return () => { window.clearTimeout(timer); window.removeEventListener("afterprint", reset); };
-  }, [selectedPrintReport]);
-
   const latestReport = reports[0] ?? null;
   const operationalReport =
     reports.find((report) => report.report_type === "operational_intelligence") ??
@@ -1123,8 +1115,9 @@ function IntelligenceDashboard() {
         )}
       </section>
 
+      {selectedPrintReport ? <div className="no-print mb-4 flex justify-end"><DocumentExportToolbar /></div> : null}
       {selectedPrintReport ? (
-        <section className="intelligence-print-root hidden">
+        <section className="intelligence-print-root document-print-root hidden">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-800">Kalexi Brokerage Ltd · Intelligence Division</p>
           <h1 className="mt-3 text-3xl font-bold">{titleCase(selectedPrintReport.report_type || "Intelligence report")}</h1>
           <p className="mt-2 border-b pb-4 text-sm text-slate-500">
