@@ -6,54 +6,90 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 function safeFilename(value: string) {
-  return value
-    .replace(/[^a-zA-Z0-9-_]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 70) || "Kalexi-document";
+  return value.replace(/[^a-zA-Z0-9-_]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "Kalexi-document";
 }
 
-function rgbFromComputedColor(value: string) {
-  if (!value || !(value.includes("oklch") || value.includes("oklab") || value.includes("color("))) return value;
-  const probe = document.createElement("canvas").getContext("2d");
-  if (!probe) return value;
-  probe.fillStyle = "#000";
-  probe.fillStyle = value;
-  return probe.fillStyle || value;
+function resolveColor(value: string) {
+  if (!value || !/(oklch|oklab|color\()/.test(value)) return value;
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx) return value;
+  ctx.fillStyle = "#000";
+  ctx.fillStyle = value;
+  return ctx.fillStyle || value;
 }
 
 export function DocumentExportToolbar() {
   const [busy, setBusy] = useState(false);
 
-  async function downloadPdf(mode: "download" | "print" = "download") {
+  async function exportPdf(mode: "download" | "print" = "download") {
     if (busy) return;
-    const printRoots = Array.from(
-      document.querySelectorAll<HTMLElement>(".document-print-root"),
-    );
-    const target =
-      printRoots.find((root) => {
-        const style = window.getComputedStyle(root);
-        return style.display !== "none" && style.visibility !== "hidden" && root.getClientRects().length > 0;
-      }) ??
-      document.querySelector<HTMLElement>("main.workspace-main");
+    const roots = Array.from(document.querySelectorAll<HTMLElement>(".document-print-root"));
+    const target = roots.find((node) => {
+      const style = window.getComputedStyle(node);
+      return style.display !== "none" && style.visibility !== "hidden" && node.getClientRects().length > 0;
+    }) ?? roots[0];
 
     if (!target) {
-      toast.error("No printable document or page content was found.");
+      toast.error("This screen has no document content marked for PDF export.");
       return;
     }
 
+    const restore: Array<() => void> = [];
+    const reveal = (node: HTMLElement) => {
+      const oldStyle = node.getAttribute("style");
+      const oldHidden = node.hasAttribute("hidden");
+      const oldClass = node.className;
+      node.removeAttribute("hidden");
+      node.classList.remove("hidden");
+      node.style.setProperty("display", "block", "important");
+      node.style.setProperty("visibility", "visible", "important");
+      if (node === target) {
+        node.style.setProperty("position", "fixed", "important");
+        node.style.setProperty("left", "-100000px", "important");
+        node.style.setProperty("top", "0", "important");
+        node.style.setProperty("z-index", "-1", "important");
+        node.style.setProperty("opacity", "1", "important");
+        node.style.setProperty("overflow", "visible", "important");
+        node.style.setProperty("height", "auto", "important");
+        node.style.setProperty("max-height", "none", "important");
+        node.style.setProperty("width", "794px", "important");
+      }
+      restore.push(() => {
+        if (oldStyle === null) node.removeAttribute("style");
+        else node.setAttribute("style", oldStyle);
+        if (oldHidden) node.setAttribute("hidden", "");
+        node.className = oldClass;
+      });
+    };
+
     const printWindow = mode === "print" ? window.open("about:blank", "_blank") : null;
     if (mode === "print" && !printWindow) {
-      toast.error("Your browser blocked the print window. Allow pop-ups for Kalexi and try again.");
+      toast.error("Allow pop-ups for Kalexi to open the print-ready PDF.");
       return;
     }
 
     setBusy(true);
-    const toastId = toast.loading("Preparing your PDF...");
+    const toastId = toast.loading("Preparing the actual document PDF...");
     try {
+      reveal(target);
       await document.fonts.ready;
+      const images = Array.from(target.querySelectorAll("img"));
+      await Promise.all(images.map(async (img) => {
+        if (img.complete && img.naturalWidth > 0) return;
+        if (typeof img.decode === "function") {
+          try { await img.decode(); } catch { /* Keep the document even if an optional image is unavailable. */ }
+        } else {
+          await new Promise<void>((resolve) => {
+            img.addEventListener("load", () => resolve(), { once: true });
+            img.addEventListener("error", () => resolve(), { once: true });
+          });
+        }
+      }));
 
-      const width = Math.max(target.scrollWidth, target.clientWidth, 320);
+      const width = Math.max(target.scrollWidth, target.clientWidth, 794);
       const height = Math.max(target.scrollHeight, target.clientHeight);
+      if (height < 20) throw new Error("The document content is empty. Wait for it to finish loading and retry.");
+
       const canvas = await html2canvas(target, {
         scale: Math.min(2, Math.max(1, 1800 / width)),
         useCORS: true,
@@ -66,113 +102,95 @@ export function DocumentExportToolbar() {
         windowWidth: width,
         scrollX: 0,
         scrollY: 0,
-        ignoreElements: (element) =>
-          element.classList?.contains("no-print") ||
-          element.hasAttribute("data-pdf-ignore") ||
-          element.getAttribute("aria-hidden") === "true",
         onclone: (clonedDocument) => {
-          const clonedTarget =
-            clonedDocument.querySelector<HTMLElement>(".document-print-root") ??
-            clonedDocument.querySelector<HTMLElement>("main.workspace-main");
-          if (clonedTarget) {
-            clonedTarget.style.setProperty("height", height + "px", "important");
-            clonedTarget.style.setProperty("min-height", height + "px", "important");
-            clonedTarget.style.setProperty("max-height", "none", "important");
-            clonedTarget.style.setProperty("overflow", "visible", "important");
-            clonedTarget.style.setProperty("position", "static", "important");
-            clonedTarget.style.setProperty("flex", "none", "important");
-            clonedTarget.style.setProperty("width", width + "px", "important");
-          }
-
-          clonedDocument.querySelectorAll<HTMLElement>("*").forEach((element) => {
-            const computed = clonedDocument.defaultView?.getComputedStyle(element);
+          const clonedTarget = clonedDocument.querySelector<HTMLElement>("[data-kalexi-pdf-target]");
+          if (!clonedTarget) return;
+          clonedTarget.removeAttribute("hidden");
+          clonedTarget.classList.remove("hidden");
+          Object.assign(clonedTarget.style, {
+            display: "block",
+            visibility: "visible",
+            position: "static",
+            left: "auto",
+            top: "auto",
+            opacity: "1",
+            overflow: "visible",
+            height: "auto",
+            maxHeight: "none",
+            width: width + "px",
+            maxWidth: "none",
+            backgroundColor: "#ffffff",
+          });
+          clonedDocument.querySelectorAll<HTMLElement>(".no-print,[data-pdf-ignore]").forEach((el) => {
+            el.style.setProperty("display", "none", "important");
+          });
+          clonedDocument.querySelectorAll<HTMLElement>("*").forEach((el) => {
+            const computed = clonedDocument.defaultView?.getComputedStyle(el);
             if (!computed) return;
             for (const property of ["color", "background-color", "border-color", "outline-color", "text-decoration-color"]) {
               const value = computed.getPropertyValue(property);
-              if (value.includes("oklch") || value.includes("oklab") || value.includes("color(")) {
-                const resolved = rgbFromComputedColor(value);
-                if (resolved) element.style.setProperty(property, resolved, "important");
+              if (/(oklch|oklab|color\()/.test(value)) {
+                const resolved = resolveColor(value);
+                if (resolved) el.style.setProperty(property, resolved, "important");
               }
             }
             if (computed.overflowY === "auto" || computed.overflowY === "scroll") {
-              element.style.setProperty("height", "auto", "important");
-              element.style.setProperty("max-height", "none", "important");
-              element.style.setProperty("overflow", "visible", "important");
-            }
-            if (element.classList.contains("no-print") || element.hasAttribute("data-pdf-ignore")) {
-              element.style.setProperty("display", "none", "important");
+              el.style.setProperty("height", "auto", "important");
+              el.style.setProperty("max-height", "none", "important");
+              el.style.setProperty("overflow", "visible", "important");
             }
           });
         },
       });
-
-      if (!canvas.width || !canvas.height) {
-        throw new Error("The page could not be captured. Refresh it and try again.");
-      }
+      if (!canvas.width || !canvas.height) throw new Error("The document could not be rendered. Refresh the page and retry.");
 
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
-      const pageWidthMm = 210;
-      const pageHeightMm = 297;
-      const pageHeightPx = Math.floor(canvas.width * (pageHeightMm / pageWidthMm));
+      const pageWidth = 210;
+      const pageHeightPx = Math.floor(canvas.width * (297 / pageWidth));
       const pageCanvas = document.createElement("canvas");
-      const pageContext = pageCanvas.getContext("2d");
-      if (!pageContext) throw new Error("Your browser could not prepare the PDF pages.");
-
+      const context = pageCanvas.getContext("2d");
+      if (!context) throw new Error("Your browser could not prepare the PDF pages.");
       pageCanvas.width = canvas.width;
       const pageCount = Math.ceil(canvas.height / pageHeightPx);
-
       for (let page = 0; page < pageCount; page++) {
         const sourceY = page * pageHeightPx;
         const sliceHeight = Math.min(pageHeightPx, canvas.height - sourceY);
         pageCanvas.height = sliceHeight;
-        pageContext.fillStyle = "#ffffff";
-        pageContext.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
-        pageContext.drawImage(canvas, 0, sourceY, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
-
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+        context.drawImage(canvas, 0, sourceY, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
         if (page > 0) pdf.addPage("a4", "portrait");
-        const image = pageCanvas.toDataURL("image/jpeg", 0.94);
-        const renderedHeightMm = (sliceHeight / canvas.width) * pageWidthMm;
-        pdf.addImage(image, "JPEG", 0, 0, pageWidthMm, renderedHeightMm, undefined, "FAST");
+        pdf.addImage(pageCanvas.toDataURL("image/jpeg", 0.94), "JPEG", 0, 0, pageWidth, (sliceHeight / canvas.width) * pageWidth, undefined, "FAST");
       }
 
-      const heading =
-        target.querySelector("h1")?.textContent?.trim() ||
-        target.querySelector("h2")?.textContent?.trim() ||
-        document.title ||
-        "Kalexi-document";
+      const heading = target.querySelector("h1")?.textContent?.trim() || target.querySelector("h2")?.textContent?.trim() || document.title || "Kalexi-document";
+      const filename = safeFilename(heading) + "-" + new Date().toISOString().slice(0, 10) + ".pdf";
       if (mode === "print" && printWindow) {
         printWindow.location.href = String(pdf.output("bloburl"));
-        toast.success("Your print-ready document has opened in a new tab. Use the PDF viewer's print control.", { id: toastId });
+        toast.success("The document PDF is open in a new tab. You can print or save it there.", { id: toastId });
       } else {
-        pdf.save(`${safeFilename(heading)}-${new Date().toISOString().slice(0, 10)}.pdf`);
-        toast.success(`PDF saved successfully (${pageCount} page${pageCount === 1 ? "" : "s"}).`, { id: toastId });
+        pdf.save(filename);
+        toast.success("PDF downloaded successfully (" + pageCount + " page" + (pageCount === 1 ? "" : "s") + ").", { id: toastId });
       }
       canvas.width = 0;
-      canvas.height = 0;
       pageCanvas.width = 0;
-      pageCanvas.height = 0;
     } catch (error) {
       console.error("[Kalexi PDF export]", error);
       printWindow?.close();
-      toast.error(error instanceof Error ? error.message : "PDF export failed. Try downloading the document.", { id: toastId });
+      toast.error(error instanceof Error ? error.message : "PDF export failed. Retry the document.", { id: toastId });
     } finally {
+      restore.reverse().forEach((fn) => fn());
       setBusy(false);
     }
   }
 
-  function printDocument() {
-    void downloadPdf("print");
-  }
-
   return (
-    <div className="no-print mb-4 flex flex-wrap items-center justify-end gap-2" data-pdf-ignore>
-      <Button type="button" variant="outline" size="sm" onClick={printDocument} disabled={busy}>
-        <Printer className="mr-2 h-4 w-4" />
-        Print
+    <div className="no-print flex flex-wrap items-center gap-2" data-pdf-ignore>
+      <Button type="button" variant="outline" size="sm" onClick={() => void exportPdf("print")} disabled={busy}>
+        <Printer className="mr-2 h-4 w-4" />Print
       </Button>
-      <Button type="button" size="sm" onClick={downloadPdf} disabled={busy}>
-        <Download className="mr-2 h-4 w-4" />
-        {busy ? "Preparing PDF..." : "Download PDF"}
+      <Button type="button" size="sm" onClick={() => void exportPdf("download")} disabled={busy}>
+        <Download className="mr-2 h-4 w-4" />{busy ? "Preparing PDF..." : "Download PDF"}
       </Button>
     </div>
   );
