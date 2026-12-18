@@ -152,15 +152,6 @@ function RioTimesDDRPage() {
     setSaving(false);
   }
 
-  function printReport() {
-    if (!selectedCase) {
-      setError("Select a research case before generating the DDR.");
-      return;
-    }
-    setError("");
-    window.print();
-  }
-
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-8">
       <style>{`
@@ -223,10 +214,7 @@ function RioTimesDDRPage() {
               value={limitations} onChange={(e) => setLimitations(e.target.value)} />
           </label>
         </div>
-        <button type="button" onClick={printReport}
-          className="rounded-md bg-primary px-4 py-3 font-semibold text-primary-foreground">
-          Generate / Save DDR as PDF
-        </button>
+        <DocumentExportToolbar />
       </section>
 
       {error && <p role="alert" className="rounded-md border border-red-500 p-3 text-red-700">{error}</p>}
