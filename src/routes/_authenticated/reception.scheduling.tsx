@@ -527,7 +527,7 @@ function ReceptionSchedulingPage() {
             <DocumentExportToolbar />
           </div>
 
-          <div id="appointment-receipt" className="mx-auto max-w-2xl rounded-xl border bg-white p-6 text-slate-900 shadow-sm">
+          <div id="appointment-receipt" className="document-print-root mx-auto max-w-2xl rounded-xl border bg-white p-6 text-slate-900 shadow-sm">
             <div className="border-b-2 border-slate-900 pb-4 text-center">
               <div className="mb-2 flex justify-center"><img src={companyBranding.data?.logoUrl ?? "/favicon.png"} alt="Kalexi Brokerage logo" className="h-14 w-14 object-contain" /></div><h2 className="text-2xl font-bold tracking-wide">KALEXI BROKERAGE LTD</h2>
               <p className="mt-1 text-sm font-semibold uppercase tracking-widest">
