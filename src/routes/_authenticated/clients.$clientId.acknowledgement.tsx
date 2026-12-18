@@ -6,7 +6,8 @@ import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { KalexiMark } from "@/components/KalexiMark";
+import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
+import { getCompanyBranding, getCompanyDocumentSignature } from "@/lib/brand.functions";
 import { ErrorState } from "@/components/LoadingStates";
 
 export const Route = createFileRoute("/_authenticated/clients/$clientId/acknowledgement")({
@@ -26,6 +27,8 @@ export const Route = createFileRoute("/_authenticated/clients/$clientId/acknowle
 function Acknowledgement() {
   const { clientId } = useParams({ from: "/_authenticated/clients/$clientId/acknowledgement" });
   const [qr, setQr] = useState<string | null>(null);
+  const companyBranding = useQuery({ queryKey: ["company-branding"], queryFn: () => getCompanyBranding({ data: undefined }), staleTime: 60_000 });
+  const companySignature = useQuery({ queryKey: ["company-document-signature"], queryFn: () => getCompanyDocumentSignature({ data: undefined }), staleTime: 60_000 });
   const barcodeRef = useRef<SVGSVGElement>(null);
 
   const client = useQuery({
@@ -170,7 +173,7 @@ function Acknowledgement() {
                   Client record
                 </Link>
               </Button>
-              <Button onClick={() => window.print()}>Print / save PDF</Button>
+              <DocumentExportToolbar />
             </div>
           }
         />
@@ -185,7 +188,7 @@ function Acknowledgement() {
             <header className="flex flex-col justify-between gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:items-start">
               <div className="flex items-center gap-3">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-1">
-                  <KalexiMark className="h-11 w-11" />
+                  <img src={companyBranding.data?.logoUrl ?? "/favicon.png"} alt="Kalexi Brokerage logo" className="h-11 w-11 object-contain" />
                 </div>
                 <div>
                   <p className="text-lg font-extrabold tracking-[0.12em] text-[#102B50]">
@@ -292,8 +295,8 @@ function Acknowledgement() {
             <section className="mt-7 grid gap-8 sm:grid-cols-2 ack-no-break">
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-500">For Kalexi Brokerage Ltd</p>
-                <div className="mt-10 border-b border-slate-400" />
-                <p className="mt-2 text-xs font-semibold text-slate-700">Authorised officer</p>
+                {companySignature.data?.signatureUrl ? <img src={companySignature.data.signatureUrl} alt="Company authorised signature" className="mt-2 h-12 max-w-48 object-contain object-left" /> : <div className="mt-10 border-b border-slate-400" />}
+                <p className="mt-2 text-xs font-semibold text-slate-700">Authorised officer, Kalexi Brokerage Ltd</p>
               </div>
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-500">Client acknowledgement</p>
