@@ -5,11 +5,10 @@ import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
-import { getCompanyBranding } from "@/lib/brand.functions";
 import { formatMoney } from "@/lib/records";
 import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
 import { SignatureInput } from "@/components/SignatureInput";
-import { getCompanyDocumentSignature } from "@/lib/brand.functions";
+import { getCompanyBranding, getCompanyDocumentSignature } from "@/lib/brand.functions";
 
 export const Route = createFileRoute("/_authenticated/finance/receipts/$receiptId")({
   head: () => ({
