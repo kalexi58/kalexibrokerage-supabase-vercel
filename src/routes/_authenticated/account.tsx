@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { MediaGallery } from "@/components/MediaGallery";
 import { AvatarUploader } from "@/components/StaffAvatar";
 import { AppShell, PageHeader } from "@/components/AppShell";
+import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
 import { useRefreshSession, useSession } from "@/hooks/useSession";
 import { completePasswordChange, recordPasswordChange } from "@/lib/auth.functions";
 import { getCompanyBranding } from "@/lib/brand.functions";
@@ -394,7 +395,7 @@ function AccountPage() {
         {session && p ? (
           <Card className="shadow-[var(--shadow-panel)]">
             <CardContent className="space-y-4 p-6">
-              <div className="employee-id-print-root grid gap-4 md:grid-cols-2">
+              <div className="document-print-root employee-id-print-root grid gap-4 md:grid-cols-2">
                 <div className="employee-id-print-page">
                   <div className="employee-id-card employee-id-card-front mx-auto flex min-h-[210px] w-full max-w-md flex-col overflow-hidden rounded-xl border border-slate-300 bg-white text-slate-900 shadow-sm">
                     <div className="flex items-center justify-between gap-3 bg-slate-950 px-4 py-3 text-white">
