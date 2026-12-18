@@ -69,10 +69,76 @@ function VerificationDetailPage() {
 
   const setStatus = useMutation({
     mutationFn: async (status: string) => {
+      const linkedCase = record.data;
+      const syncsClientKyc =
+        Boolean(linkedCase?.client_id) &&
+        ["kyc", "identity"].includes(String(linkedCase?.case_kind ?? "").toLowerCase());
+
+      let previousClient: { status: string; kyc_status: string } | null = null;
+      let nextClientStatus: string | null = null;
+
+      if (syncsClientKyc && linkedCase?.client_id) {
+        if (!allows(session?.access, "clients.edit")) {
+          throw new Error("You can update this KYC decision only when your account also has client-edit permission.");
+        }
+
+        const { data: currentClient, error: currentClientError } = await supabase
+          .from("clients")
+          .select("status, kyc_status")
+          .eq("id", linkedCase.client_id)
+          .maybeSingle();
+        if (currentClientError) throw currentClientError;
+        if (!currentClient) throw new Error("The linked client record could not be found.");
+
+        previousClient = {
+          status: currentClient.status,
+          kyc_status: currentClient.kyc_status,
+        };
+        nextClientStatus =
+          status === "verified" || status === "cleared"
+            ? "verified"
+            : status === "rejected"
+              ? "rejected"
+              : status === "in_review"
+                ? "in_review"
+                : "pending_verification";
+
+        const { error: clientUpdateError } = await supabase
+          .from("clients")
+          .update({
+            status: nextClientStatus,
+            kyc_status:
+              status === "cleared" ? "verified" : nextClientStatus,
+          } as never)
+          .eq("id", linkedCase.client_id);
+        if (clientUpdateError) throw clientUpdateError;
+      }
+
       const patch: Record<string, unknown> = { status };
-      if (["verified", "rejected", "cleared"].includes(status)) patch['decided_at'] = new Date().toISOString();
-      const { error } = await supabase.from("verifications").update(patch as never).eq("id", verificationId);
-      if (error) throw error;
+      if (["verified", "rejected", "cleared"].includes(status)) {
+        patch["decided_at"] = new Date().toISOString();
+      } else {
+        patch["decided_at"] = null;
+      }
+
+      const { error } = await supabase
+        .from("verifications")
+        .update(patch as never)
+        .eq("id", verificationId);
+
+      if (error) {
+        if (syncsClientKyc && linkedCase?.client_id && previousClient) {
+          const { error: rollbackError } = await supabase
+            .from("clients")
+            .update(previousClient as never)
+            .eq("id", linkedCase.client_id);
+          if (rollbackError) {
+            console.error("[verification] Client status rollback failed.", rollbackError);
+          }
+        }
+        throw error;
+      }
+
       if (session) {
         await logAudit({
           actorId: session.userId,
@@ -82,11 +148,30 @@ function VerificationDetailPage() {
           entityId: verificationId,
           newValue: { status },
         });
+        if (syncsClientKyc && linkedCase?.client_id && nextClientStatus) {
+          await logAudit({
+            actorId: session.userId,
+            actorEmail: session.email,
+            action: "client.kyc_status_changed",
+            entityType: "client",
+            entityId: linkedCase.client_id,
+            previousValue: previousClient,
+            newValue: {
+              status: nextClientStatus,
+              kyc_status: status === "cleared" ? "verified" : nextClientStatus,
+              verification_ref: linkedCase.case_ref,
+            },
+          });
+        }
       }
     },
     onSuccess: () => {
-      toast.success("Status updated.");
+      toast.success("Verification status updated. The linked client's KYC status has also been synchronised where applicable.");
       qc.invalidateQueries({ queryKey: ["verification", verificationId] });
+      qc.invalidateQueries({ queryKey: ["client"] });
+      qc.invalidateQueries({ queryKey: ["clients"] });
+      qc.invalidateQueries({ queryKey: ["client-verifications"] });
+      qc.invalidateQueries({ queryKey: ["client-ack"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
