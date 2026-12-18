@@ -7,6 +7,9 @@ import { AppShell, PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { KalexiMark } from "@/components/KalexiMark";
 import { formatMoney } from "@/lib/records";
+import { DocumentExportToolbar } from "@/components/DocumentExportToolbar";
+import { SignatureInput } from "@/components/SignatureInput";
+import { getCompanyDocumentSignature } from "@/lib/brand.functions";
 
 export const Route = createFileRoute("/_authenticated/finance/receipts/$receiptId")({
   head: () => ({
@@ -22,6 +25,12 @@ export const Route = createFileRoute("/_authenticated/finance/receipts/$receiptI
 function ReceiptDocument() {
   const { receiptId } = useParams({ from: "/_authenticated/finance/receipts/$receiptId" });
   const [qr, setQr] = useState<string | null>(null);
+  const [clientSignature, setClientSignature] = useState("");
+  const companySignature = useQuery({
+    queryKey: ["company-document-signature"],
+    queryFn: () => getCompanyDocumentSignature({ data: undefined }),
+    staleTime: 60_000,
+  });
 
   const receipt = useQuery({
     queryKey: ["receipt-doc", receiptId],
@@ -79,12 +88,13 @@ function ReceiptDocument() {
               <Button variant="outline" asChild>
                 <Link to="/finance/receipts" search={{ transactionId: undefined }}>Receipts</Link>
               </Button>
-              <Button onClick={() => window.print()}>Print / save PDF</Button>
+              <DocumentExportToolbar />
             </div>
           }
         />
       </div>
 
+      <section className="no-print mx-auto mb-4 max-w-[820px] rounded-lg border bg-card p-5"><h2 className="font-semibold">Client signature</h2><p className="mb-3 mt-1 text-sm text-muted-foreground">The client can sign below using a finger, stylus or mouse. Their signature will appear on the PDF receipt.</p><SignatureInput value={clientSignature} onChange={setClientSignature} label="Client signature pad" /></section>
       <article className="document-print-root mx-auto max-w-[820px] rounded-lg border bg-card p-10 shadow-[var(--shadow-panel)] print:border-0 print:shadow-none">
         <header className="flex items-start justify-between gap-6 border-b pb-6">
           <div className="flex items-center gap-3">
@@ -127,7 +137,11 @@ function ReceiptDocument() {
           </div>
         </section>
 
-        <footer className="border-t pt-6 text-xs leading-relaxed text-muted-foreground">
+        <section className="mt-8 grid gap-8 border-t pt-6 sm:grid-cols-2">
+          <div><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">For Kalexi Brokerage Ltd</p>{companySignature.data?.signatureUrl ? <img src={companySignature.data.signatureUrl} alt="Company authorised signature" className="mb-1 h-14 max-w-52 object-contain object-left" /> : <div className="mb-1 h-14 w-52 border-b border-slate-400" />}<p className="border-t pt-1 text-xs text-muted-foreground">Authorised signatory</p></div>
+          <div><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Client acknowledgement</p>{clientSignature ? <img src={clientSignature} alt="Client signature" className="mb-1 h-14 max-w-52 object-contain object-left" /> : <div className="mb-1 h-14 w-52 border-b border-slate-400" />}<p className="border-t pt-1 text-xs text-muted-foreground">Signature of payer / client</p></div>
+        </section>
+        <footer className="mt-6 border-t pt-6 text-xs leading-relaxed text-muted-foreground">
           This receipt confirms the above payment was received by Kalexi Brokerage Ltd. It is not a
           contract, offer, valuation or guarantee of any transaction. Verification of this document is
           available only through the QR reference above.
