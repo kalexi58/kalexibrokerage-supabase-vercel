@@ -30,8 +30,8 @@ const modules = [
 ];
 
 const providers = [
-  { name: "ChatGPT / OpenAI", role: "Primary creative intelligence: writes scripts, plans ads, directs scenes and voices, reviews drafts and recommends improvements. OpenAI API connection required for in-app generation.", icon: WandSparkles },
-  { name: "ElevenLabs", role: "Primary voice engine: natural multi-voice narration, accents, expressive delivery and voice catalogue. ElevenLabs API connection required.", icon: AudioLines },
+  { name: "ChatGPT / OpenAI", role: "Primary creative intelligence: writes scripts, plans ads, directs scenes and voices, reviews drafts and recommends improvements. Use OpenAI models through Vercel AI Gateway for in-app script generation and creative review.", icon: WandSparkles },
+  { name: "ElevenLabs", role: "Primary voice engine: natural multi-voice narration, accents, expressive delivery and voice catalogue. Use ElevenLabs models through Vercel AI Gateway or the secure Vercel Marketplace integration.", icon: AudioLines },
   { name: "Music generation provider", role: "Original music, jingles and licensed sound beds", icon: Music2 },
   { name: "Video generation provider", role: "Video scenes, motion and visual production", icon: Clapperboard },
 ];
@@ -120,7 +120,7 @@ function CreativeStudioPage() {
         <section className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
           <div className="rounded-xl border bg-card p-5">
             <div className="flex items-center gap-2"><Cloud className="h-5 w-5 text-primary" /><h2 className="font-semibold">AI provider hub</h2></div>
-            <p className="mt-1 text-sm text-muted-foreground">ChatGPT is the creative director and scriptwriter. ElevenLabs is the dedicated voice engine. Provider API credentials must be stored server-side, never in browser code.</p>
+            <p className="mt-1 text-sm text-muted-foreground">ChatGPT is the creative director and scriptwriter. ElevenLabs is the dedicated voice engine. Use Vercel AI Gateway with deployment OIDC where supported; otherwise use secure server-side provider credentials. Never expose keys in browser code.</p>
             <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0"><p className="text-sm font-semibold">Connect ElevenLabs to this Vercel project</p><p className="mt-1 text-xs leading-5 text-muted-foreground">The marketplace connection securely provisions ELEVENLABS_API_KEY. Choose the Kalexi System project during setup, then redeploy. Never paste the key into chat or source code.</p></div>
