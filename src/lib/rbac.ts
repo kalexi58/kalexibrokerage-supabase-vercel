@@ -240,10 +240,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Properties",
     items: [
       { to: "/properties", label: "Property Register", permission: "properties.view" },
-      { to: "/website-enquiries", label: "Website Enquiries", permission: "website_enquiries.view" },
       { to: "/properties/new", label: "Register Property", permission: "properties.create" },
-      { to: "/land-watch", label: "Kalexi Land Watch", permission: "land_watch.view" },
-      { to: "/partnerships", label: "Partners & Partnerships", permission: "partnerships.view" },
     ],
   },
   {
@@ -275,14 +272,12 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/research/rio-times", label: "Rio Times Research", permission: "research.view" },
       { to: "/research/rio-times-ddr", label: "Rio Times Due Diligence", permission: "research.view" },
       { to: "/intelligence-monitor", label: "Intelligence Monitor", permission: "research.view" },
-      { to: "/knowledge-graph", label: "Knowledge Graph", permission: "research.view" },
       { to: "/intelligence", label: "Intelligence & Analytics", permission: "research.view" },
     ],
   },
   {
     label: "Documents",
     items: [
-      { to: "/document-studio", label: "Document Studio", permission: "documents.create" },
       { to: "/document/templates", label: "Document Templates", permission: "documents.view" },
       { to: "/documents", label: "Document Vault", permission: "documents.view" },
       { to: "/media", label: "Media Archive", permission: "documents.view" },
@@ -295,7 +290,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/finance/approvals", label: "Approvals", permission: "finance.view" },
       { to: "/finance/ledger", label: "General Ledger", permission: "finance.view" },
       { to: "/finance/receipts", label: "Receipts", permission: "finance.view" },
-      { to: "/finance/operations", label: "Finance Operations", permission: "finance.view" },
     ],
   },
   {
@@ -309,8 +303,6 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Objectives",
     items: [
       { to: "/objectives", label: "Company Objectives", permission: "objectives.view" },
-      { to: "/company-strategy", label: "Strategic Command Centre", permission: "objectives.view" },
-      { to: "/investments", label: "Company Investments", permission: "finance.view" },
     ],
   },
   {
