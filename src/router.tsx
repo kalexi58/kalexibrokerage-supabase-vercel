@@ -43,9 +43,11 @@ if (typeof window !== "undefined") {
       // Storage can be unavailable in private browsing; the error boundary still has a manual repair action.
     }
 
-    if (previousAttempt && Date.now() - previousAttempt < 60_000) return;
-
+    // Always suppress Vite's raw preload rejection. If an automatic repair
+    // was already attempted recently, leave the recovery screen visible so
+    // the user can trigger a deliberate repair instead of looping reloads.
     event.preventDefault();
+    if (previousAttempt && Date.now() - previousAttempt < 60_000) return;
     try {
       window.sessionStorage.setItem(ASSET_RECOVERY_KEY, String(Date.now()));
     } catch {
@@ -84,7 +86,7 @@ function PageErrorFallback({ error, reset }: { error: unknown; reset: () => void
             onClick={() => void repairStaleAppAssets()}
             className="rounded-md border border-primary/40 px-4 py-2 text-sm font-medium text-primary"
           >
-            Repair app and reload
+            Clear cached app files and reload
           </button>
           <a href="/" className="rounded-md border px-4 py-2 text-sm font-medium">Return to sign in</a>
         </div>
