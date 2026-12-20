@@ -206,7 +206,10 @@ export interface NavGroup {
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Company",
-    items: [{ to: "/calendar", label: "Company Calendar", permission: "clients.view" }],
+    items: [
+      { to: "/calendar", label: "Company Calendar", permission: "clients.view" },
+      { to: "/holidays", label: "Company Holidays", permission: "clients.view" },
+    ],
   },
   {
     label: "Reception",
@@ -226,8 +229,10 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Clients",
     items: [
       { to: "/clients", label: "All Clients", permission: "clients.view" },
+      { to: "/client-invitations", label: "Client Invitations", permission: "clients.view" },
       { to: "/clients/new", label: "New Client", permission: "clients.create" },
       { to: "/requirements", label: "Requirements", permission: "requirements.view" },
+      { to: "/requirements/new", label: "New Requirement", permission: "requirements.create" },
       { to: "/forms", label: "Forms", permission: "forms.view" },
     ],
   },
@@ -266,6 +271,10 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/risk", label: "Risk & Investigations", permission: "risk.view" },
       { to: "/risk/search", label: "Internal Search", permission: "risk.view" },
       { to: "/research", label: "Research", permission: "research.view" },
+      { to: "/research/ubc", label: "UBC Research", permission: "research.view" },
+      { to: "/research/rio-times", label: "Rio Times Research", permission: "research.view" },
+      { to: "/research/rio-times-ddr", label: "Rio Times Due Diligence", permission: "research.view" },
+      { to: "/intelligence-monitor", label: "Intelligence Monitor", permission: "research.view" },
       { to: "/knowledge-graph", label: "Knowledge Graph", permission: "research.view" },
       { to: "/intelligence", label: "Intelligence & Analytics", permission: "research.view" },
     ],
@@ -274,6 +283,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Documents",
     items: [
       { to: "/document-studio", label: "Document Studio", permission: "documents.create" },
+      { to: "/document/templates", label: "Document Templates", permission: "documents.view" },
       { to: "/documents", label: "Document Vault", permission: "documents.view" },
       { to: "/media", label: "Media Archive", permission: "documents.view" },
     ],
@@ -311,6 +321,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Administration",
     items: [
       { to: "/admin", label: "Control Centre", permission: "admin.users" },
+      { to: "/website-management", label: "Website Management", permission: "website_properties.manage" },
+      { to: "/page-directory", label: "All Module Directory", permission: "admin.users" },
       { to: "/employee-intelligence", label: "Employee Intelligence", permission: "admin.users" },
       { to: "/brand", label: "Brand Centre", permission: "admin.users" },
       { to: "/admin/maintenance", label: "System Maintenance", permission: "admin.settings" },
