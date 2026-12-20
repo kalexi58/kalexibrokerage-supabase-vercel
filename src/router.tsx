@@ -4,6 +4,57 @@ import { createRouter } from "@tanstack/react-router";
 import { reportSystemPageError } from "@/lib/maintenance.functions";
 import { routeTree } from "./routeTree.gen";
 
+const ASSET_RECOVERY_KEY = "kalexi:asset-import-recovery";
+
+async function repairStaleAppAssets() {
+  const cleanup: Promise<unknown>[] = [];
+
+  if ("serviceWorker" in navigator) {
+    cleanup.push(
+      navigator.serviceWorker.getRegistrations().then((registrations) =>
+        Promise.all(registrations.map((registration) => registration.unregister()))
+      )
+    );
+  }
+
+  if ("caches" in window) {
+    cleanup.push(
+      caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+    );
+  }
+
+  // A cache cleanup failure should never prevent the user from trying a fresh page load.
+  await Promise.allSettled(cleanup);
+
+  const refreshedUrl = new URL(window.location.href);
+  refreshedUrl.searchParams.set("__kalexi_asset_refresh", String(Date.now()));
+  window.location.replace(refreshedUrl.toString());
+}
+
+// Vite emits this event when a lazy-loaded route chunk cannot be imported.
+// Recover once automatically; if the same chunk still fails, leave the error
+// visible instead of creating an endless reload loop.
+if (typeof window !== "undefined") {
+  window.addEventListener("vite:preloadError", (event) => {
+    let previousAttempt = 0;
+    try {
+      previousAttempt = Number(window.sessionStorage.getItem(ASSET_RECOVERY_KEY) ?? 0);
+    } catch {
+      // Storage can be unavailable in private browsing; the error boundary still has a manual repair action.
+    }
+
+    if (previousAttempt && Date.now() - previousAttempt < 60_000) return;
+
+    event.preventDefault();
+    try {
+      window.sessionStorage.setItem(ASSET_RECOVERY_KEY, String(Date.now()));
+    } catch {
+      // Ignore unavailable session storage.
+    }
+    void repairStaleAppAssets().catch(() => window.location.reload());
+  });
+}
+
 function PageErrorFallback({ error, reset }: { error: unknown; reset: () => void }) {
   useEffect(() => {
     const routePath = typeof window !== "undefined" ? window.location.pathname : "unknown";
@@ -28,6 +79,13 @@ function PageErrorFallback({ error, reset }: { error: unknown; reset: () => void
         <p className="mt-3 break-words rounded-md bg-muted p-3 text-left text-xs text-muted-foreground">{error instanceof Error ? error.message : "An unexpected page error occurred."}</p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={reset} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Retry page</button>
+          <button
+            type="button"
+            onClick={() => void repairStaleAppAssets()}
+            className="rounded-md border border-primary/40 px-4 py-2 text-sm font-medium text-primary"
+          >
+            Repair app and reload
+          </button>
           <a href="/" className="rounded-md border px-4 py-2 text-sm font-medium">Return to sign in</a>
         </div>
       </section>
