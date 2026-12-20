@@ -54,6 +54,16 @@ import { getMaintenanceStatus } from "@/lib/maintenance.functions";
 
 const NAV_ICONS: Record<string, LucideIcon> = {
   "/my-availability": CalendarDays,
+  "/holidays": CalendarDays,
+  "/client-invitations": UserPlus,
+  "/requirements/new": ClipboardList,
+  "/document/templates": FileText,
+  "/research/ubc": FlaskConical,
+  "/research/rio-times": FlaskConical,
+  "/research/rio-times-ddr": FlaskConical,
+  "/intelligence-monitor": Activity,
+  "/website-management": Building2,
+  "/page-directory": Compass,
   "/calendar": CalendarDays,
   "/reception/scheduling": CalendarDays,
   "/dashboard": LayoutDashboard,
