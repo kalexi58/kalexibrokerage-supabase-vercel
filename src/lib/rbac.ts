@@ -304,6 +304,10 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    label: "Creative Intelligence",
+    items: [{ to: "/creative-studio", label: "Creative Studio", permission: "admin.users" }],
+  },
+  {
     label: "Archive",
     items: [{ to: "/archive", label: "Kalexi Archive", permission: "archive.view" }],
   },
