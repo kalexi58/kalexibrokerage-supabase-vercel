@@ -30,9 +30,8 @@ const modules = [
 ];
 
 const providers = [
-  { name: "Claude", role: "Creative strategy, script development, critique and campaign planning", icon: Sparkles },
-  { name: "OpenAI", role: "Prompt understanding, structured workflows and creative assistance", icon: WandSparkles },
-  { name: "ElevenLabs", role: "Natural speech, voice catalogue and permitted voice design", icon: AudioLines },
+  { name: "ChatGPT / OpenAI", role: "Primary creative intelligence: writes scripts, plans ads, directs scenes and voices, reviews drafts and recommends improvements. OpenAI API connection required for in-app generation.", icon: WandSparkles },
+  { name: "ElevenLabs", role: "Primary voice engine: natural multi-voice narration, accents, expressive delivery and voice catalogue. ElevenLabs API connection required.", icon: AudioLines },
   { name: "Music generation provider", role: "Original music, jingles and licensed sound beds", icon: Music2 },
   { name: "Video generation provider", role: "Video scenes, motion and visual production", icon: Clapperboard },
 ];
@@ -121,14 +120,14 @@ function CreativeStudioPage() {
         <section className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
           <div className="rounded-xl border bg-card p-5">
             <div className="flex items-center gap-2"><Cloud className="h-5 w-5 text-primary" /><h2 className="font-semibold">AI provider hub</h2></div>
-            <p className="mt-1 text-sm text-muted-foreground">Provider adapters are planned behind one Kalexi interface. API credentials must be stored server-side, never in browser code.</p>
+            <p className="mt-1 text-sm text-muted-foreground">ChatGPT is the creative director and scriptwriter. ElevenLabs is the dedicated voice engine. Provider API credentials must be stored server-side, never in browser code.</p>
             <div className="mt-4 divide-y">
               {providers.map((provider) => {
                 const Icon = provider.icon;
                 return <div key={provider.name} className="flex items-center gap-3 py-3">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-muted"><Icon className="h-4 w-4" /></span>
                   <div className="min-w-0 flex-1"><p className="text-sm font-medium">{provider.name}</p><p className="text-xs text-muted-foreground">{provider.role}</p></div>
-                  <span className="shrink-0 rounded-full border px-2 py-1 text-[10px] font-medium text-muted-foreground">Not connected</span>
+                  <span className="shrink-0 rounded-full border px-2 py-1 text-[10px] font-medium text-muted-foreground">Awaiting secure API key</span>
                 </div>;
               })}
             </div>
