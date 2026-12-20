@@ -1,4 +1,4 @@
-const CACHE_NAME = "kalexi-offline-v2";
+const CACHE_NAME = "kalexi-offline-v3";
 const OFFLINE_PAGE = "/offline.html";
 
 self.addEventListener("install", (event) => {
