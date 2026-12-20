@@ -19,21 +19,21 @@ export const Route = createFileRoute("/_authenticated/creative-studio")({
 });
 
 const modules = [
-  { title: "Voice Studio", detail: "A large voice catalogue, natural narration, accents, delivery styles, voice previews and approved voice presets.", icon: AudioLines, phase: "Phase 1" },
-  { title: "Audio Advertisement Studio", detail: "Prompt-to-ad production: timed scripts, multiple speakers, music beds, sound effects, mixing and MP3/WAV export.", icon: RadioTower, phase: "Phase 1" },
-  { title: "Music & Sound Lab", detail: "Original jingles, corporate themes, background music, transitions, sound effects and Kalexi audio logos.", icon: Music2, phase: "Phase 2" },
-  { title: "Video Studio", detail: "Storyboards, property videos, voice synchronisation, captions, scenes, transitions and branded exports.", icon: Film, phase: "Phase 3" },
-  { title: "Design Studio", detail: "Branded posters, property flyers, social graphics, banners, campaign artwork and reusable templates.", icon: Palette, phase: "Phase 3" },
-  { title: "Campaign Studio", detail: "Build a campaign from one brief: scripts, audio, video, graphics and channel-specific versions.", icon: Rocket, phase: "Phase 4" },
-  { title: "Creative Library", detail: "Securely organise drafts, approved assets, generated files, versions, reusable scripts and campaign packs.", icon: Layers3, phase: "Foundation" },
-  { title: "Learning & Quality Lab", detail: "Review past adverts, compare versions, learn from approved feedback and campaign results, and recommend measurable improvements.", icon: BrainCircuit, phase: "Phase 4" },
+  { title: "Voice Studio", detail: "Search and preview approved voices, compare accents and delivery styles, save reusable voice presets, and generate narration with consent controls.", output: "Approved voice presets and narration files", requires: "ElevenLabs connection, voice catalogue access, consent records and audio storage", icon: AudioLines, phase: "Phase 1" },
+  { title: "Audio Advertisement Studio", detail: "Turn one campaign brief into a timed script, speaker directions, voice tracks, licensed music and sound effects, then mix and export MP3/WAV.", output: "Ready-to-review radio, WhatsApp and social audio adverts", requires: "ChatGPT script workflow, Voice Studio, licensed audio assets and audio mixing/export", icon: RadioTower, phase: "Phase 1" },
+  { title: "Music & Sound Lab", detail: "Create original jingles, corporate themes, background beds, transitions and sound effects with clear commercial-use rights.", output: "Licensed music beds, jingles and sound-effect library", requires: "Selected music provider and documented commercial licence", icon: Music2, phase: "Phase 2" },
+  { title: "Video Studio", detail: "Plan storyboards, create property and company videos, synchronise narration, add captions and apply approved branding.", output: "Branded vertical and landscape video exports", requires: "Video provider, asset library, voice tracks and rendering pipeline", icon: Film, phase: "Phase 3" },
+  { title: "Design Studio", detail: "Produce property flyers, listing cards, posters, social graphics and reusable templates from the Brand Centre.", output: "Editable campaign artwork and publish-ready image files", requires: "Brand Centre integration, image generation/editing and template controls", icon: Palette, phase: "Phase 3" },
+  { title: "Campaign Studio", detail: "Build a campaign from one brief, coordinate scripts, audio, video and graphics, and create versions for each channel.", output: "A tracked multi-channel campaign pack", requires: "Working production modules, approval workflow and campaign analytics", icon: Rocket, phase: "Phase 4" },
+  { title: "Creative Library", detail: "Securely organise briefs, drafts, approved assets, generated files, versions, reusable scripts and campaign packs.", output: "Searchable, versioned creative asset library", requires: "Private storage, role permissions, retention rules and version history", icon: Layers3, phase: "Foundation" },
+  { title: "Learning & Quality Lab", detail: "Compare approved advert versions, record human feedback, measure available campaign results and recommend improvements.", output: "Evidence-based creative performance reports", requires: "Approved feedback, campaign metrics and auditable evaluation history", icon: BrainCircuit, phase: "Phase 4" },
 ];
 
 const providers = [
-  { name: "ChatGPT / OpenAI", role: "Primary creative intelligence: writes scripts, plans ads, directs scenes and voices, reviews drafts and recommends improvements. Use OpenAI models through Vercel AI Gateway for in-app script generation and creative review.", icon: WandSparkles },
-  { name: "ElevenLabs", role: "Primary voice engine: natural multi-voice narration, accents, expressive delivery and voice catalogue. Use ElevenLabs models through Vercel AI Gateway or the secure Vercel Marketplace integration.", icon: AudioLines },
-  { name: "Music generation provider", role: "Original music, jingles and licensed sound beds", icon: Music2 },
-  { name: "Video generation provider", role: "Video scenes, motion and visual production", icon: Clapperboard },
+  { name: "ChatGPT / OpenAI", role: "Primary creative director and scriptwriter. Produces campaign concepts, scripts, timing, hooks, calls to action, scene direction and quality reviews. In-app API execution is not yet connected.", status: "Primary role assigned", icon: WandSparkles },
+  { name: "ElevenLabs", role: "Dedicated voice engine for natural narration, multi-speaker dialogue, accents and approved voice presets.", status: "Connection pending", icon: AudioLines },
+  { name: "Music provider", role: "Original music, jingles and sound effects. Provider selection and commercial licensing review remain open.", status: "Provider selection pending", icon: Music2 },
+  { name: "Video provider", role: "Video scenes, motion and visual production. Provider selection and rendering workflow remain open.", status: "Provider selection pending", icon: Clapperboard },
 ];
 
 function CreativeStudioPage() {
@@ -80,7 +80,7 @@ function CreativeStudioPage() {
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[
             { label: "Production modules", value: "08", note: "All planned modules registered", icon: Layers3 },
-            { label: "AI provider connections", value: "05", note: "Connection setup pending", icon: Cloud },
+            { label: "Provider roles", value: "04", note: "Two providers still to be selected or connected", icon: Cloud },
             { label: "Activation model", value: "Controlled", note: "Release feature by feature", icon: CheckCircle2 },
             { label: "Learning approach", value: "Feedback-led", note: "Approved assets and real results", icon: BrainCircuit },
           ].map((item) => {
@@ -107,13 +107,49 @@ function CreativeStudioPage() {
                   <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">Under development</span>
                 </div>
                 <h3 className="mt-4 font-semibold">{item.title}</h3>
-                <p className="mt-1 flex-1 text-xs leading-5 text-muted-foreground">{item.detail}</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.detail}</p>
+                <div className="mt-3 rounded-lg bg-muted/60 p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Output</p>
+                  <p className="mt-1 text-xs leading-5">{item.output}</p>
+                  <p className="mt-3 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Activation requirements</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.requires}</p>
+                </div>
                 <div className="mt-4 flex items-center justify-between border-t pt-3">
                   <span className="text-[11px] text-muted-foreground">{item.phase}</span>
                   <span className="text-[11px] font-medium text-muted-foreground">Not activated</span>
                 </div>
               </article>;
             })}
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-primary/20 bg-primary/5 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div><p className="text-xs font-semibold uppercase tracking-widest text-primary">First release</p><h2 className="mt-1 text-xl font-semibold">Phase 1 · Voice and audio advertisements</h2></div>
+            <span className="rounded-full border bg-background px-3 py-1 text-xs font-medium">Under development</span>
+          </div>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">The first release will focus on producing complete, reviewable audio adverts. ChatGPT/OpenAI remains responsible for the creative thinking and scriptwriting; ElevenLabs handles voice production. The system must not advertise a working generator until the secure integrations are connected and tested.</p>
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <div className="rounded-lg border bg-card p-4">
+              <h3 className="text-sm font-semibold">Voice Studio acceptance checks</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-muted-foreground">
+                <li>Connect ElevenLabs to the Kalexi System Vercel project.</li>
+                <li>Load voice catalogue and preview voices before selection.</li>
+                <li>Save approved presets with voice ID, accent and delivery notes.</li>
+                <li>Require documented permission before cloning or imitating a real person's voice.</li>
+                <li>Store generated audio privately with owner, date and usage history.</li>
+              </ul>
+            </div>
+            <div className="rounded-lg border bg-card p-4">
+              <h3 className="text-sm font-semibold">Audio Advertisement acceptance checks</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-muted-foreground">
+                <li>Generate a structured brief and timed script with ChatGPT/OpenAI.</li>
+                <li>Support multiple speakers, language, tone and duration targets.</li>
+                <li>Generate voice tracks, then mix only approved/licensed music and effects.</li>
+                <li>Preview, regenerate a selected track and export MP3/WAV.</li>
+                <li>Require human approval before downloading a final campaign master or publishing.</li>
+              </ul>
+            </div>
           </div>
         </section>
 
@@ -133,7 +169,7 @@ function CreativeStudioPage() {
                 return <div key={provider.name} className="flex items-center gap-3 py-3">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-muted"><Icon className="h-4 w-4" /></span>
                   <div className="min-w-0 flex-1"><p className="text-sm font-medium">{provider.name}</p><p className="text-xs text-muted-foreground">{provider.role}</p></div>
-                  <span className="shrink-0 rounded-full border px-2 py-1 text-[10px] font-medium text-muted-foreground">Awaiting secure API key</span>
+                  <span className="shrink-0 rounded-full border px-2 py-1 text-[10px] font-medium text-muted-foreground">{provider.status}</span>
                 </div>;
               })}
             </div>
