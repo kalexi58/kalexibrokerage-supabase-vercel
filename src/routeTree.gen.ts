@@ -523,7 +523,6 @@ export interface FileRoutesByFullPath {
   '/my-availability': typeof AuthenticatedMyAvailabilityRoute
   '/page-directory': typeof AuthenticatedPageDirectoryRoute
   '/creative-studio': typeof AuthenticatedCreativeStudioRoute
-  '/creative-studio': typeof AuthenticatedCreativeStudioRoute
   '/website-management': typeof AuthenticatedWebsiteManagementRoute
   '/api/contact': typeof ApiContactRoute
   '/api/website': typeof ApiWebsiteRoute
@@ -1092,6 +1091,13 @@ declare module '@tanstack/react-router' {
       path: '/page-directory'
       fullPath: '/page-directory'
       preLoaderRoute: typeof AuthenticatedPageDirectoryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/creative-studio': {
+      id: '/_authenticated/creative-studio'
+      path: '/creative-studio'
+      fullPath: '/creative-studio'
+      preLoaderRoute: typeof AuthenticatedCreativeStudioRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/website-management': {
