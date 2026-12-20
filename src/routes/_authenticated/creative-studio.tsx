@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   AudioLines, BrainCircuit, CheckCircle2, Clapperboard, Cloud,
-  FileAudio, Film, Image as ImageIcon, Layers3, LockKeyhole,
+  FileAudio, Film, Layers3, LockKeyhole,
   Music2, Palette, RadioTower, Rocket, Sparkles, WandSparkles,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
