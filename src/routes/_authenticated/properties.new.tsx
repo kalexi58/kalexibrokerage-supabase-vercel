@@ -22,7 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { logAudit, useSession } from "@/hooks/useSession";
 import { allows } from "@/lib/rbac";
-import { CURRENCIES, titleCase } from "@/lib/records";
+import { CURRENCIES, formatMoney, titleCase } from "@/lib/records";
 
 export const Route = createFileRoute("/_authenticated/properties/new")({
   head: () => ({
