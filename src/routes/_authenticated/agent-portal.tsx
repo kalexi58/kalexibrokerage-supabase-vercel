@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CalendarDays, Clock, MapPin, ClipboardList, Building2, Share2 } from "lucide-react";
+import { CalendarDays, Clock, MapPin, ClipboardList, Building2, Share2, Download } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { getAgentDashboard, getUpcomingAgentEvents, getAgentAvailableProperties, redeemAgentTokens } from "@/lib/agents.functions";
@@ -19,6 +19,8 @@ import { AgentIdCard } from "@/components/AgentIdCard";
 import { AgentMessages } from "@/components/AgentMessages";
 import { AgentPhotoSettings } from "@/components/AgentPhotoSettings";
 import { AgentAccountSettings } from "@/components/AgentAccountSettings";
+import { PropertyMediaCarousel } from "@/components/PropertyMediaCarousel";
+import { brandPropertyPhoto } from "@/lib/media-branding";
 import { validAgent } from "@/lib/agent-rules";
 import { DEAL_STAGES, DEAL_STAGE_LABEL, formatMoney, titleCase } from "@/lib/records";
 
@@ -657,85 +659,55 @@ function AgentPortal() {
             ) : propertiesQuery.data?.length ? (
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {propertiesQuery.data.map((property) => {
-                  const photo = property.media.find((item) => item.mimeType.startsWith("image/"));
+                  const mediaItems = property.media.map((item) => ({
+                    id: item.id, display_name: item.name, mime_type: item.mimeType, url: item.url,
+                  }));
                   const price = property.asking_price === null ? "Price on request" : formatMoney(Number(property.asking_price), property.currency);
-                  const shareMessage = [
-                    "KALEXI BROKERAGE LTD | VERIFIED PROPERTY",
-                    `${property.name} (${property.property_ref})`,
-                    `${titleCase(property.category)} · ${property.location}`,
-                    `Asking price: ${price}`,
-                    property.description?.trim()
-                      ? property.description.trim().replace(/\s+/g, " ").slice(0, 180) +
-                        (property.description.trim().length > 180 ? "…" : "")
-                      : "",
-                    "Contact Kalexi Brokerage Ltd to arrange a viewing.",
-                  ].filter(Boolean).join("\n");
-                  const share = async () => {
-                    const photos = property.media
-                      .filter((item) => item.mimeType.startsWith("image/"))
-                      .slice(0, 2);
-                    const files: File[] = [];
+                  const downloadPhotos = async () => {
+                    const photos = property.media.filter((item) => item.mimeType.startsWith("image/"));
+                    if (!photos.length) { toast.info("No photos are available for this property."); return; }
                     try {
-                      for (let index = 0; index < photos.length; index += 1) {
-                        const item = photos[index];
+                      for (const [index, item] of photos.entries()) {
                         const response = await fetch(item.url);
                         if (!response.ok) throw new Error("A property photo could not be prepared.");
                         const blob = await response.blob();
-                        const extension = blob.type.includes("png") ? "png" : blob.type.includes("webp") ? "webp" : "jpg";
-                        const safeName = (item.name || `property-photo-${index + 1}.${extension}`)
-                          .replace(/\.[^.]+$/, `.${extension}`)
-                          .replace(/[^a-zA-Z0-9._-]/g, "-");
-                        files.push(new File([blob], safeName, { type: blob.type || item.mimeType }));
+                        const source = new File([blob], item.name || `property-photo-${index + 1}.jpg`, { type: blob.type || item.mimeType });
+                        const branded = await brandPropertyPhoto(source);
+                        const objectUrl = URL.createObjectURL(branded);
+                        const link = document.createElement("a");
+                        link.href = objectUrl; link.download = branded.name;
+                        document.body.appendChild(link); link.click(); link.remove();
+                        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
                       }
-
-                      if (files.length && typeof navigator.share === "function" &&
-                          (!navigator.canShare || navigator.canShare({ files }))) {
-                        await navigator.share({
-                          title: `${property.name} | Kalexi Brokerage Ltd`,
-                          text: shareMessage,
-                          files,
-                        });
-                        toast.success("Property listing and photos shared.");
-                        return;
-                      }
-
-                      if (files.length) {
-                        files.forEach((file) => {
-                          const objectUrl = URL.createObjectURL(file);
-                          const link = document.createElement("a");
-                          link.href = objectUrl;
-                          link.download = file.name;
-                          document.body.appendChild(link);
-                          link.click();
-                          link.remove();
-                          window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
-                        });
-                        try {
-                          await navigator.clipboard.writeText(shareMessage);
-                        } catch {
-                          // The photos are still downloaded for manual attachment.
-                        }
-                        toast.info("The first two property photos were downloaded. Attach them to your message; the listing caption was copied where supported.");
-                        return;
-                      }
-
-                      if (typeof navigator.share === "function") {
-                        await navigator.share({
-                          title: `${property.name} | Kalexi Brokerage Ltd`,
-                          text: shareMessage,
-                        });
-                        return;
-                      }
-                      await navigator.clipboard.writeText(shareMessage);
-                      toast.info("Listing caption copied. This device cannot attach files through its share menu.");
+                      toast.success("Branded property photos downloaded.");
+                    } catch (error) {
+                      toast.error(error instanceof Error ? error.message : "Photos could not be downloaded.");
+                    }
+                  };
+                  const share = async () => {
+                    try {
+                      const { data: authData } = await supabase.auth.getSession();
+                      const accessToken = authData.session?.access_token;
+                      if (!accessToken) throw new Error("Your session has expired. Sign in again.");
+                      const response = await fetch("/api/property-share", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+                        body: JSON.stringify({ propertyId: property.id }),
+                      });
+                      const result = await response.json();
+                      if (!response.ok) throw new Error(result.error || "A viewing link could not be created.");
+                      const url = `${window.location.origin}/share/${result.token}`;
+                      const shareMessage = `KALEXI BROKERAGE LIMITED | VERIFIED PROPERTY\n${property.name} (${property.property_ref})\n${titleCase(property.category)} · ${property.location}\nAsking price: ${price}\nView photos and details: ${url}`;
+                      if (navigator.share) await navigator.share({ title: property.name, text: shareMessage, url });
+                      else { await navigator.clipboard.writeText(shareMessage); toast.success("Read-only property link copied."); }
                     } catch (error) {
                       if (error instanceof DOMException && error.name === "AbortError") return;
-                      toast.error(error instanceof Error ? error.message : "The property listing could not be shared.");
+                      toast.error(error instanceof Error ? error.message : "The property link could not be shared.");
                     }
                   };
                   return (
                     <article key={property.id} className="overflow-hidden rounded-xl border bg-card">
-                      {photo ? <img src={photo.url} alt={property.name} className="h-44 w-full object-cover" loading="lazy" /> : <div className="flex h-44 items-center justify-center bg-muted"><Building2 className="h-10 w-10 text-muted-foreground" /></div>}
+                      <PropertyMediaCarousel items={mediaItems} compact label={property.name} />
                       <div className="space-y-3 p-4">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0"><p className="text-[10px] font-semibold text-muted-foreground">{property.property_ref}</p><h3 className="font-semibold">{property.name}</h3></div>
@@ -744,9 +716,11 @@ function AgentPortal() {
                         <p className="flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{property.location}</p>
                         <div className="flex items-center justify-between gap-2 border-t pt-3"><span className="text-xs text-muted-foreground">{titleCase(property.category)}</span><span className="text-sm font-semibold">{price}</span></div>
                         {property.description ? <p className="line-clamp-3 text-xs text-muted-foreground">{property.description}</p> : null}
-                        <Button size="sm" className="w-full" onClick={() => void share()}>
-                          <Share2 className="mr-2 h-4 w-4" />Share listing
-                        </Button>
+                        <div className="grid grid-cols-2 gap-2"><Button size="sm" className="w-full" onClick={() => void share()}>
+                          <Share2 className="mr-2 h-4 w-4" />Share viewing link
+                        </Button><Button size="sm" variant="outline" className="w-full" disabled={!property.media.some((item) => item.mimeType.startsWith("image/"))} onClick={() => void downloadPhotos()}>
+                          <Download className="mr-2 h-4 w-4" />Download photos
+                        </Button></div>
                       </div>
                     </article>
                   );
