@@ -45,6 +45,7 @@ interface PropertyRow {
   category: string;
   location: string;
   district: string | null;
+  owner_price: number | null;
   asking_price: number | null;
   currency: string;
   status: string;
@@ -71,7 +72,7 @@ function PropertiesPage() {
       let query = supabase
         .from("properties")
         .select(
-          "id, property_ref, name, category, location, district, asking_price, currency, status, verification_status, created_at, clients(id, full_name, client_ref)",
+          "id, property_ref, name, category, location, district, owner_price, asking_price, currency, status, verification_status, created_at, clients(id, full_name, client_ref)",
         )
         .is("archived_at", null)
         .order("created_at", { ascending: false })
@@ -286,13 +287,14 @@ function PropertiesPage() {
                       <div className="flex items-center justify-between gap-2 border-t pt-3">
                         <div>
                           <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                            Asking price
+                            Kalexi asking price
                           </p>
                           <p className="mt-1 text-sm font-bold">
                             {property.asking_price === null
                               ? "Price not provided"
                               : formatMoney(property.asking_price, property.currency)}
                           </p>
+                          <p className="mt-1 text-[10px] text-muted-foreground">Owner’s private price: {property.owner_price === null ? "Not recorded" : formatMoney(property.owner_price, property.currency)}</p>
                         </div>
 
                         <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
