@@ -248,7 +248,6 @@ function AgentPortal() {
           </div>
           <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Your referrals, verified property opportunities, reward balance and direct company messages are organised here.</p>
         </div>
-
         <div className="no-print flex gap-2 overflow-x-auto pb-2">
           {([["overview", "Overview"], ["clients", "My clients"], ["properties", "Available properties"], ["events", `Upcoming events (${eventsQuery.data?.length ?? 0})`], ["card", "ID card"], ["messages", `Messages (${d.notices.length})`], ["account", "My account"]] as const).map(([k, l]) => (
             <Button key={k} size="sm" className="shrink-0 rounded-full px-4" variant={tab === k ? "default" : "outline"} onClick={() => setTab(k)}>{l}</Button>
@@ -497,8 +496,7 @@ function AgentPortal() {
                   const tracking = client.tracking;
                   const deal = tracking?.latestDeal;
                   const stageIndex = deal
-                    ? TRACKED_DEAL_STAGES.indexOf(
-                        deal.stage as (typeof TRACKED_DEAL_STAGES)[number],
+                    ? TRACKED_DEAL_STAGES.indexOf(                        deal.stage as (typeof TRACKED_DEAL_STAGES)[number],
                       )
                     : -1;
                   const stageCount = TRACKED_DEAL_STAGES.length;
@@ -686,23 +684,56 @@ function AgentPortal() {
                   };
                   const share = async () => {
                     try {
-                      const { data: authData } = await supabase.auth.getSession();
-                      const accessToken = authData.session?.access_token;
-                      if (!accessToken) throw new Error("Your session has expired. Sign in again.");
-                      const response = await fetch("/api/property-share", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
-                        body: JSON.stringify({ propertyId: property.id }),
-                      });
-                      const result = await response.json();
-                      if (!response.ok) throw new Error(result.error || "A viewing link could not be created.");
-                      const url = `${window.location.origin}/share/${result.token}`;
-                      const shareMessage = `KALEXI BROKERAGE LIMITED | VERIFIED PROPERTY\n${property.name} (${property.property_ref})\n${titleCase(property.category)} · ${property.location}\nAsking price: ${price}\nView photos and details: ${url}`;
-                      if (navigator.share) await navigator.share({ title: property.name, text: shareMessage, url });
-                      else { await navigator.clipboard.writeText(shareMessage); toast.success("Read-only property link copied."); }
+                      const shareMessage = [
+                        "KALEXI BROKERAGE LIMITED",
+                        "VERIFIED PROPERTY LISTING",
+                        `${property.name} (${property.property_ref})`,
+                        `${titleCase(property.category)} · ${property.location}`,
+                        `Asking price: ${price}`,
+                        property.description?.trim() ? `Description: ${property.description.trim()}` : "",
+                        me.phone ? `Agent contact: ${me.phone}` : "Contact Kalexi Brokerage for viewing arrangements.",
+                        "You grow, we grow.",
+                      ].filter(Boolean).join("\n\n");
+                      const photos = property.media.filter((item) => item.mimeType.startsWith("image/")).slice(0, 2);
+                      const attachments: File[] = [];
+                      for (const [index, item] of photos.entries()) {
+                        const response = await fetch(item.url);
+                        if (!response.ok) throw new Error("A property photo could not be prepared for sharing.");
+                        const blob = await response.blob();
+                        const source = new File([blob], item.name || `property-photo-${index + 1}.jpg`, {
+                          type: blob.type || item.mimeType,
+                        });
+                        attachments.push(await brandPropertyPhoto(source));
+                      }
+
+                      if (attachments.length && navigator.share &&
+                          (!navigator.canShare || navigator.canShare({ files: attachments }))) {
+                        await navigator.share({ title: property.name, text: shareMessage, files: attachments });
+                        return;
+                      }
+
+                      if (navigator.share) {
+                        await navigator.share({ title: property.name, text: shareMessage });
+                      } else {
+                        await navigator.clipboard.writeText(shareMessage);
+                      }
+
+                      for (const [index, file] of attachments.entries()) {
+                        const objectUrl = URL.createObjectURL(file);
+                        const link = document.createElement("a");
+                        link.href = objectUrl;
+                        link.download = file.name || `${property.property_ref}-photo-${index + 1}.jpg`;
+                        document.body.appendChild(link);
+                        link.click();
+                        link.remove();
+                        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
+                      }
+                      toast.success(attachments.length
+                        ? "Property details shared or copied. Branded photos downloaded for attachment."
+                        : "Property details shared or copied. No property or media links were included.");
                     } catch (error) {
                       if (error instanceof DOMException && error.name === "AbortError") return;
-                      toast.error(error instanceof Error ? error.message : "The property link could not be shared.");
+                      toast.error(error instanceof Error ? error.message : "The property details could not be shared.");
                     }
                   };
                   return (
@@ -717,7 +748,7 @@ function AgentPortal() {
                         <div className="flex items-center justify-between gap-2 border-t pt-3"><span className="text-xs text-muted-foreground">{titleCase(property.category)}</span><span className="text-sm font-semibold">{price}</span></div>
                         {property.description ? <p className="line-clamp-3 text-xs text-muted-foreground">{property.description}</p> : null}
                         <div className="grid grid-cols-2 gap-2"><Button size="sm" className="w-full" onClick={() => void share()}>
-                          <Share2 className="mr-2 h-4 w-4" />Share viewing link
+                          <Share2 className="mr-2 h-4 w-4" />Share property
                         </Button><Button size="sm" variant="outline" className="w-full" disabled={!property.media.some((item) => item.mimeType.startsWith("image/"))} onClick={() => void downloadPhotos()}>
                           <Download className="mr-2 h-4 w-4" />Download photos
                         </Button></div>
@@ -747,8 +778,7 @@ function AgentPortal() {
               <div role="alert" className="space-y-3">
                 <p className="text-sm text-destructive">
                   {eventsQuery.error instanceof Error
-                    ? eventsQuery.error.message
-                    : "Upcoming events could not be loaded."}
+                    ? eventsQuery.error.message                    : "Upcoming events could not be loaded."}
                 </p>
                 <Button variant="outline" size="sm" onClick={() => void eventsQuery.refetch()}>
                   Retry
