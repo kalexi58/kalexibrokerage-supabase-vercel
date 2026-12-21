@@ -15,8 +15,14 @@ export const Route = createFileRoute("/api/property-share")({
 
           const { data: agent, error: agentError } = await supabaseAdmin
             .from("agents").select("id,status,expires_at").eq("user_id", userId).maybeSingle();
-          if (agentError || !agent || !validAgent(agent.status, agent.expires_at)) {
-            return Response.json({ error: "An active Kalexi agent account is required." }, { status: 403 });
+          const { data: roles, error: rolesError } = await supabaseAdmin
+            .from("user_roles").select("role").eq("user_id", userId);
+          const activeAgent = !agentError && !!agent && validAgent(agent.status, agent.expires_at);
+          const canManageProperties = !rolesError && (roles ?? []).some((entry) =>
+            ["super_admin", "management", "deals_manager"].includes(entry.role),
+          );
+          if (!activeAgent && !canManageProperties) {
+            return Response.json({ error: "An active agent or authorised property manager account is required." }, { status: 403 });
           }
 
           const body = await request.json() as { propertyId?: string };
