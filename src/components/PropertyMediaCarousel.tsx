@@ -61,7 +61,20 @@ export function PropertyMediaCarousel({
   }
 
   return (
-    <div className={`group relative ${heightClass} overflow-hidden bg-slate-950`}>
+    <div
+      className={`group relative ${heightClass} overflow-hidden bg-slate-950`}
+      onTouchStart={(event) => {
+        (event.currentTarget as HTMLDivElement).dataset.touchX = String(event.touches[0]?.clientX ?? 0);
+      }}
+      onTouchEnd={(event) => {
+        const start = Number((event.currentTarget as HTMLDivElement).dataset.touchX || 0);
+        const end = event.changedTouches[0]?.clientX ?? start;
+        const delta = end - start;
+        if (Math.abs(delta) > 45 && items.length > 1) {
+          setActiveIndex((current) => (current + (delta < 0 ? 1 : -1) + items.length) % items.length);
+        }
+      }}
+    >
       {active?.mime_type?.startsWith("video/") ? (
         <video
           key={active.id}
