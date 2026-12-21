@@ -1,7 +1,7 @@
 ﻿import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Download, ExternalLink, FileText, MapPin, Trash2, Upload } from "lucide-react";
+import { Download, ExternalLink, FileText, MapPin, Trash2, Upload, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { ErrorState, OperationProgress } from "@/components/LoadingStates";
@@ -329,6 +329,28 @@ function PropertyDetailPage() {
     await queryClient.invalidateQueries({ queryKey: ["property-files", propertyId] });
   }
 
+  async function sharePropertyViewingLink() {
+    try {
+      const { data: authData } = await supabase.auth.getSession();
+      const accessToken = authData.session?.access_token;
+      if (!accessToken) throw new Error("Your session has expired. Sign in again.");
+      const response = await fetch("/api/property-share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ propertyId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "A viewing link could not be created.");
+      const url = `${window.location.origin}/share/${result.token}`;
+      const message = `KALEXI BROKERAGE LIMITED | VERIFIED PROPERTY\n${property.data?.name ?? "Property"}\n${url}`;
+      if (navigator.share) await navigator.share({ title: property.data?.name ?? "Kalexi property", text: message, url });
+      else { await navigator.clipboard.writeText(message); toast.success("Read-only property link copied."); }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      toast.error(error instanceof Error ? error.message : "The property link could not be shared.");
+    }
+  }
+
   if (!allows(access, "properties.view")) {
     return (
       <AppShell>
@@ -380,9 +402,14 @@ function PropertyDetailPage() {
         title={asset.name}
         description={`${asset.property_ref} Â· ${titleCase(asset.category)} Â· ${asset.location}`}
         actions={
-          <Button variant="outline" asChild>
-            <Link to="/properties">Property register</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => void sharePropertyViewingLink()}>
+              <Share2 className="mr-2 h-4 w-4" />Share viewing link
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/properties">Property register</Link>
+            </Button>
+          </div>
         }
       />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
