@@ -24,6 +24,7 @@ import { allows } from "@/lib/rbac";
 import { formatMoney, formatDateTime, titleCase } from "@/lib/records";
 import { PropertyMediaCarousel, type PropertyMediaItem } from "@/components/PropertyMediaCarousel";
 import { WebsitePropertyPanel } from "@/components/WebsitePropertyPanel";
+import { brandPropertyPhoto } from "@/lib/media-branding";
 
 export const Route = createFileRoute("/_authenticated/properties/$propertyId/")({
   head: () => ({
@@ -231,10 +232,14 @@ function PropertyDetailPage() {
     if (!selected?.length || !session) return;
     setBusy(true);
     try {
-      for (const file of Array.from(selected)) {
-        if (!MIME_TYPES.has(file.type) || file.size <= 0 || file.size > MAX_FILE_SIZE) {
-          throw new Error(`${file.name}: select a supported file no larger than 50 MB.`);
+      for (const originalFile of Array.from(selected)) {
+        if (!MIME_TYPES.has(originalFile.type) || originalFile.size <= 0 || originalFile.size > MAX_FILE_SIZE) {
+          throw new Error(`${originalFile.name}: select a supported file no larger than 50 MB.`);
         }
+        const file = fileCategory === "photo" && originalFile.type.startsWith("image/")
+          ? await brandPropertyPhoto(originalFile)
+          : originalFile;
+        if (file.size > MAX_FILE_SIZE) throw new Error(`${originalFile.name}: branded photo exceeds the 50 MB upload limit.`);
         const safeName = file.name.replace(/[^\w.-]+/g, "_").slice(-120);
         const path = `${session.userId}/${propertyId}/${crypto.randomUUID()}-${safeName}`;
         const { error: storageError } = await supabase.storage
