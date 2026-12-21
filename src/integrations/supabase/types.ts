@@ -914,6 +914,7 @@ export type Database = {
           archived_at: string | null;
           archived_by: string | null;
           asking_price: number | null;
+          owner_price: number | null;
           assigned_to: string | null;
           category: string;
           client_id: string;
@@ -935,6 +936,7 @@ export type Database = {
           archived_at?: string | null;
           archived_by?: string | null;
           asking_price?: number | null;
+          owner_price?: number | null;
           assigned_to?: string | null;
           category: string;
           client_id: string;
@@ -956,6 +958,7 @@ export type Database = {
           archived_at?: string | null;
           archived_by?: string | null;
           asking_price?: number | null;
+          owner_price?: number | null;
           assigned_to?: string | null;
           category?: string;
           client_id?: string;
