@@ -53,6 +53,17 @@ const schema = z.object({
     ),
   currency: z.string().min(3).max(3),
   assigned_to: z.string(),
+  bedrooms: z.string().refine((v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 99), "Enter a number from 0 to 99."),
+  bathrooms: z.string().refine((v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 99), "Enter a number from 0 to 99."),
+  rooms: z.string().refine((v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 999), "Enter a number from 0 to 999."),
+  toilets: z.string().refine((v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 99), "Enter a number from 0 to 99."),
+  floors: z.string().refine((v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 99), "Enter a number from 0 to 99."),
+  parking_spaces: z.string().refine((v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 999), "Enter a number from 0 to 999."),
+  land_size: z.string().refine((v) => !v || (Number.isFinite(Number(v)) && Number(v) >= 0), "Enter a valid land size."),
+  building_size: z.string().refine((v) => !v || (Number.isFinite(Number(v)) && Number(v) >= 0), "Enter a valid building size."),
+  size_unit: z.enum(["decimal", "acre", "hectare", "sqm", "sqft"]),
+  property_condition: z.string(),
+  furnishing: z.string(),
 });
 
 function NewPropertyPage() {
@@ -69,6 +80,8 @@ function NewPropertyPage() {
     asking_price: "",
     currency: "UGX",
     assigned_to: "",
+    bedrooms: "", bathrooms: "", rooms: "", toilets: "", floors: "", parking_spaces: "",
+    land_size: "", building_size: "", size_unit: "decimal", property_condition: "", furnishing: "",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
@@ -137,6 +150,17 @@ function NewPropertyPage() {
           asking_price: value.asking_price ? Number(value.asking_price) : null,
           currency: value.currency,
           assigned_to: value.assigned_to || null,
+          bedrooms: value.bedrooms === "" ? null : Number(value.bedrooms),
+          bathrooms: value.bathrooms === "" ? null : Number(value.bathrooms),
+          rooms: value.rooms === "" ? null : Number(value.rooms),
+          toilets: value.toilets === "" ? null : Number(value.toilets),
+          floors: value.floors === "" ? null : Number(value.floors),
+          parking_spaces: value.parking_spaces === "" ? null : Number(value.parking_spaces),
+          land_size: value.land_size === "" ? null : Number(value.land_size),
+          building_size: value.building_size === "" ? null : Number(value.building_size),
+          size_unit: value.land_size || value.building_size ? value.size_unit : null,
+          property_condition: value.property_condition || null,
+          furnishing: value.furnishing || null,
           created_by: session.userId,
         })
         .select("id, property_ref")
@@ -301,6 +325,17 @@ function NewPropertyPage() {
               <Label htmlFor="property-district">District</Label>
               <Input id="property-district" value={values.district} maxLength={120} onChange={(event) => update("district")(event.target.value)} placeholder="e.g. Wakiso" />
               <p className="text-xs text-muted-foreground">Used for district-level property market analysis.</p>
+            </div>
+            <div className="space-y-3 sm:col-span-2 rounded-lg border p-4">
+              <div><h3 className="text-sm font-semibold">Property specifications</h3><p className="text-xs text-muted-foreground">Enter details where applicable. Leave unknown or irrelevant fields blank.</p></div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {([["bedrooms","Bedrooms",99],["bathrooms","Bathrooms",99],["rooms","Total rooms",999],["toilets","Toilets",99],["floors","Floors / levels",99],["parking_spaces","Parking spaces",999]] as const).map(([key,label,max]) => <div className="space-y-2" key={key}><Label htmlFor={`property-${key}`}>{label}</Label><Input id={`property-${key}`} type="number" min="0" max={max} step="1" value={values[key]} onChange={(event) => update(key)(event.target.value)} placeholder="Not specified" />{fieldError(key)}</div>)}
+                <div className="space-y-2"><Label htmlFor="property-land-size">Land size</Label><Input id="property-land-size" type="number" min="0" step="0.01" value={values.land_size} onChange={(event) => update("land_size")(event.target.value)} placeholder="e.g. 25" />{fieldError("land_size")}</div>
+                <div className="space-y-2"><Label htmlFor="property-building-size">Building size</Label><Input id="property-building-size" type="number" min="0" step="0.01" value={values.building_size} onChange={(event) => update("building_size")(event.target.value)} placeholder="e.g. 180" />{fieldError("building_size")}</div>
+                <div className="space-y-2"><Label>Size unit</Label><Select value={values.size_unit} onValueChange={update("size_unit")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="decimal">Decimals</SelectItem><SelectItem value="acre">Acres</SelectItem><SelectItem value="hectare">Hectares</SelectItem><SelectItem value="sqm">Square metres</SelectItem><SelectItem value="sqft">Square feet</SelectItem></SelectContent></Select></div>
+                <div className="space-y-2"><Label>Property condition</Label><Select value={values.property_condition || "not_set"} onValueChange={(v) => update("property_condition")(v === "not_set" ? "" : v)}><SelectTrigger><SelectValue placeholder="Select condition" /></SelectTrigger><SelectContent><SelectItem value="not_set">Not specified</SelectItem><SelectItem value="new">New</SelectItem><SelectItem value="excellent">Excellent</SelectItem><SelectItem value="good">Good</SelectItem><SelectItem value="fair">Fair</SelectItem><SelectItem value="needs_renovation">Needs renovation</SelectItem></SelectContent></Select></div>
+                <div className="space-y-2"><Label>Furnishing</Label><Select value={values.furnishing || "not_set"} onValueChange={(v) => update("furnishing")(v === "not_set" ? "" : v)}><SelectTrigger><SelectValue placeholder="Select furnishing" /></SelectTrigger><SelectContent><SelectItem value="not_set">Not specified</SelectItem><SelectItem value="furnished">Furnished</SelectItem><SelectItem value="semi_furnished">Semi-furnished</SelectItem><SelectItem value="unfurnished">Unfurnished</SelectItem></SelectContent></Select></div>
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="property-price">Asking price (optional)</Label>
