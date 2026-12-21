@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ErrorState, OperationProgress } from "@/components/LoadingStates";
+import { brandPropertyPhoto } from "@/lib/media-branding";
 
 export const MEDIA_BUCKET = "kalexi-vault";
 
@@ -94,7 +95,10 @@ export function MediaGallery({
     if (!files?.length || !session) return;
     setBusy(true);
     try {
-      for (const file of Array.from(files)) {
+      for (const originalFile of Array.from(files)) {
+        const file = parentType === "property" && originalFile.type.startsWith("image/")
+          ? await brandPropertyPhoto(originalFile)
+          : originalFile;
         const safe = file.name.replace(/[^\w.-]+/g, "_");
         const path = `media/${parentType}/${parentId}/${crypto.randomUUID()}-${safe}`;
         const { error: upErr } = await supabase.storage
