@@ -200,6 +200,22 @@ function PropertyDetailPage() {
     onError: (error: Error) => toast.error("District could not be updated: " + error.message),
   });
 
+  const updatePrices = useMutation({
+    mutationFn: async (prices: { owner_price: number | null; asking_price: number | null }) => {
+      const { data, error } = await supabase.from("properties")
+        .update(prices).eq("id", propertyId)
+        .select("id, property_ref, owner_price, asking_price").single();
+      if (error) throw error;
+      if (session) await logAudit({ actorId: session.userId, actorEmail: session.email, action: "property.prices_updated", entityType: "property", entityId: propertyId, newValue: prices });
+      return data;
+    },
+    onSuccess: async () => {
+      toast.success("Property prices updated.");
+      await queryClient.invalidateQueries({ queryKey: ["property", propertyId] });
+      await queryClient.invalidateQueries({ queryKey: ["properties"] });
+    },
+    onError: (error: Error) => toast.error("Prices could not be updated: " + error.message),
+  });
   const transition = useMutation({
     mutationFn: async (nextStatus: string) => {
       const { data, error } = await supabase.rpc("transition_property_status", {
@@ -407,14 +423,24 @@ function PropertyDetailPage() {
               <PropertyValue label="Location" value={asset.location}>
                 <MapPin color="#DC2626" strokeWidth={2.2} className="mr-1 inline h-3.5 w-3.5 shrink-0" />
               </PropertyValue>
-              <PropertyValue
-                label="Asking price"
-                value={
-                  asset.asking_price === null
-                    ? "Not provided"
-                    : formatMoney(asset.asking_price, asset.currency)
-                }
-              />
+              <div className="space-y-3 rounded-md border p-3 sm:col-span-2">
+                <div><p className="text-sm font-semibold">Property pricing</p><p className="text-xs text-muted-foreground">The owner’s amount is confidential. Only the Kalexi asking price is for clients and public listings.</p></div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <PropertyValue label="Owner’s actual price (private)" value={asset.owner_price == null ? "Not recorded" : formatMoney(asset.owner_price, asset.currency)} />
+                  <PropertyValue label="Kalexi asking price" value={asset.asking_price == null ? "Not provided" : formatMoney(asset.asking_price, asset.currency)} />
+                </div>
+                {asset.owner_price != null && asset.asking_price != null ? <p className="text-sm">Price difference: <strong>{formatMoney(asset.asking_price - asset.owner_price, asset.currency)}</strong> <span className="text-xs text-muted-foreground">before negotiation and costs</span></p> : null}
+                {allows(access, "properties.edit") ? <Button size="sm" variant="outline" disabled={updatePrices.isPending} onClick={() => {
+                  const ownerInput = window.prompt("Enter the owner’s actual price (leave blank to clear).", asset.owner_price == null ? "" : String(asset.owner_price));
+                  if (ownerInput === null) return;
+                  const askingInput = window.prompt("Enter the Kalexi asking price (leave blank to clear).", asset.asking_price == null ? "" : String(asset.asking_price));
+                  if (askingInput === null) return;
+                  const parse = (value: string) => value.trim() === "" ? null : Number(value);
+                  const owner = parse(ownerInput), asking = parse(askingInput);
+                  if ((owner !== null && (!Number.isFinite(owner) || owner < 0)) || (asking !== null && (!Number.isFinite(asking) || asking < 0))) { toast.error("Enter valid non-negative prices."); return; }
+                  updatePrices.mutate({ owner_price: owner, asking_price: asking });
+                }}>{updatePrices.isPending ? "Saving prices…" : "Edit prices"}</Button> : null}
+              </div>
               <PropertyValue label="Status" value="">
                 <StatusPill value={asset.status} />
               </PropertyValue>
