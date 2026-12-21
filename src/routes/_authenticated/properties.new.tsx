@@ -45,6 +45,7 @@ const schema = z.object({
   location: z.string().trim().min(2, "Enter the property location.").max(240),
   district: z.string().trim().max(120).optional().or(z.literal("")),
   description: z.string().trim().max(4000),
+  owner_price: z.string().refine((value) => !value || (Number.isFinite(Number(value)) && Number(value) >= 0), "Enter a non-negative owner price."),
   asking_price: z
     .string()
     .refine(
@@ -77,6 +78,7 @@ function NewPropertyPage() {
     location: "",
     district: "",
     description: "",
+    owner_price: "",
     asking_price: "",
     currency: "UGX",
     assigned_to: "",
@@ -147,6 +149,7 @@ function NewPropertyPage() {
           location: value.location,
           district: value.district || null,
           description: value.description,
+          owner_price: value.owner_price ? Number(value.owner_price) : null,
           asking_price: value.asking_price ? Number(value.asking_price) : null,
           currency: value.currency,
           assigned_to: value.assigned_to || null,
@@ -338,7 +341,13 @@ function NewPropertyPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="property-price">Asking price (optional)</Label>
+              <Label htmlFor="property-owner-price">Owner’s actual price (private)</Label>
+              <Input id="property-owner-price" type="number" min="0" step="0.01" value={values.owner_price} onChange={(event) => update("owner_price")(event.target.value)} placeholder="Amount the owner wants" />
+              {fieldError("owner_price")}
+              <p className="text-xs text-muted-foreground">Internal only. Never shown to public viewers or clients.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="property-price">Kalexi asking price (client-facing)</Label>
               <Input
                 id="property-price"
                 type="number"
@@ -348,6 +357,7 @@ function NewPropertyPage() {
                 onChange={(event) => update("asking_price")(event.target.value)}
               />
               {fieldError("asking_price")}
+              {values.owner_price && values.asking_price && Number(values.asking_price) >= Number(values.owner_price) ? <p className="text-xs text-muted-foreground">Price difference: {formatMoney(Number(values.asking_price) - Number(values.owner_price), values.currency)} before negotiation and costs.</p> : null}
             </div>
             <div className="space-y-2">
               <Label>Currency</Label>
