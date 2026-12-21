@@ -53,6 +53,7 @@ export const Route = createFileRoute("/api/property-share")({
           const token = new URL(request.url).searchParams.get("token") ?? "";
           if (!/^[a-f0-9]{64}$/i.test(token)) return Response.json({ error: "This property link is invalid." }, { status: 404 });
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const db = supabaseAdmin as any;
           const { data: link, error: linkError } = await db
             .from("property_share_links").select("property_id,expires_at,revoked_at")
             .eq("token", token).is("revoked_at", null).maybeSingle();
