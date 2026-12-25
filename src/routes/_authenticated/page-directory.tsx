@@ -40,6 +40,7 @@ const pages = [
   { title: "Research", path: "/research", group: "Risk & Compliance", description: "Research cases and intelligence", icon: FlaskConical },
   { title: "Objectives", path: "/objectives", group: "Management", description: "Objectives and progress tracking", icon: Target },
   { title: "Media", path: "/media", group: "Management", description: "Company media records", icon: Image },
+  { title: "Creative Intelligence Studio", path: "/creative-studio", group: "Management", description: "AI-powered audio, voice, music, video, design and campaign production workspace", icon: Image },
   { title: "Brand Settings", path: "/brand", group: "Administration", description: "Company brand settings", icon: Settings },
   { title: "Account", path: "/account", group: "Administration", description: "Account settings", icon: UserRound },
   { title: "Admin Centre", path: "/admin", group: "Administration", description: "Administration tools", icon: Settings },

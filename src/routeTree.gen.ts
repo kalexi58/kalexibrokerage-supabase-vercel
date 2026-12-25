@@ -25,6 +25,7 @@ import { Route as AuthenticatedIntelligenceRouteImport } from './routes/_authent
 import { Route as AuthenticatedIntelligenceMonitorRouteImport } from './routes/_authenticated/intelligence-monitor'
 import { Route as AuthenticatedMyAvailabilityRouteImport } from './routes/_authenticated/my-availability'
 import { Route as AuthenticatedPageDirectoryRouteImport } from './routes/_authenticated/page-directory'
+import { Route as AuthenticatedCreativeStudioRouteImport } from './routes/_authenticated/creative-studio'
 import { Route as AuthenticatedWebsiteManagementRouteImport } from './routes/_authenticated/website-management'
 import { Route as ApiContactRouteImport } from './routes/api.contact'
 import { Route as ApiWebsiteRouteImport } from './routes/api.website'
@@ -170,6 +171,11 @@ const AuthenticatedPageDirectoryRoute =
     path: '/page-directory',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCreativeStudioRoute = AuthenticatedCreativeStudioRouteImport.update({
+  id: '/creative-studio',
+  path: '/creative-studio',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedWebsiteManagementRoute =
   AuthenticatedWebsiteManagementRouteImport.update({
     id: '/website-management',
@@ -516,6 +522,7 @@ export interface FileRoutesByFullPath {
   '/intelligence-monitor': typeof AuthenticatedIntelligenceMonitorRoute
   '/my-availability': typeof AuthenticatedMyAvailabilityRoute
   '/page-directory': typeof AuthenticatedPageDirectoryRoute
+  '/creative-studio': typeof AuthenticatedCreativeStudioRoute
   '/website-management': typeof AuthenticatedWebsiteManagementRoute
   '/api/contact': typeof ApiContactRoute
   '/api/website': typeof ApiWebsiteRoute
@@ -668,6 +675,7 @@ export interface FileRoutesById {
   '/_authenticated/intelligence-monitor': typeof AuthenticatedIntelligenceMonitorRoute
   '/_authenticated/my-availability': typeof AuthenticatedMyAvailabilityRoute
   '/_authenticated/page-directory': typeof AuthenticatedPageDirectoryRoute
+  '/_authenticated/creative-studio': typeof AuthenticatedCreativeStudioRoute
   '/_authenticated/website-management': typeof AuthenticatedWebsiteManagementRoute
   '/api/contact': typeof ApiContactRoute
   '/api/website': typeof ApiWebsiteRoute
@@ -1083,6 +1091,13 @@ declare module '@tanstack/react-router' {
       path: '/page-directory'
       fullPath: '/page-directory'
       preLoaderRoute: typeof AuthenticatedPageDirectoryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/creative-studio': {
+      id: '/_authenticated/creative-studio'
+      path: '/creative-studio'
+      fullPath: '/creative-studio'
+      preLoaderRoute: typeof AuthenticatedCreativeStudioRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/website-management': {
@@ -1507,6 +1522,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIntelligenceMonitorRoute: typeof AuthenticatedIntelligenceMonitorRoute
   AuthenticatedMyAvailabilityRoute: typeof AuthenticatedMyAvailabilityRoute
   AuthenticatedPageDirectoryRoute: typeof AuthenticatedPageDirectoryRoute
+  AuthenticatedCreativeStudioRoute: typeof AuthenticatedCreativeStudioRoute
   AuthenticatedWebsiteManagementRoute: typeof AuthenticatedWebsiteManagementRoute
   AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminMaintenanceRoute: typeof AuthenticatedAdminMaintenanceRoute
@@ -1573,6 +1589,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIntelligenceMonitorRoute: AuthenticatedIntelligenceMonitorRoute,
   AuthenticatedMyAvailabilityRoute: AuthenticatedMyAvailabilityRoute,
   AuthenticatedPageDirectoryRoute: AuthenticatedPageDirectoryRoute,
+  AuthenticatedCreativeStudioRoute: AuthenticatedCreativeStudioRoute,
   AuthenticatedWebsiteManagementRoute: AuthenticatedWebsiteManagementRoute,
   AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
   AuthenticatedAdminMaintenanceRoute: AuthenticatedAdminMaintenanceRoute,
