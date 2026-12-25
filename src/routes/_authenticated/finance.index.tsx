@@ -401,6 +401,9 @@ function FinancePage() {
             <Button variant="outline" asChild>
               <Link to="/finance/ledger">General ledger</Link>
             </Button>
+            <Button variant="outline" asChild>
+              <Link to="/finance/credit">Receivables & loans</Link>
+            </Button>
           </div>
         }
       />
