@@ -27,6 +27,21 @@ import { beginPasskeySignIn, finishPasskeySignIn } from "@/lib/passkey.functions
 
 const BOOTSTRAP_EMAIL = "kalemireabdul09@gmail.com";
 
+function isValidEmail(value: string): boolean {
+  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value.trim());
+}
+
+function friendlySignInError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (/email|invalid.*(format|input)|validation|zod|too_small|too_big/i.test(message)) {
+    return "Please check the email address. Enter it in this format: name@example.com.";
+  }
+  if (/not found|unauthorized|not authorized/i.test(message)) {
+    return "We could not find an authorised Kalexi account with those details. Check the email or contact the office.";
+  }
+  return "We could not verify your details right now. Please check them and try again.";
+}
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
