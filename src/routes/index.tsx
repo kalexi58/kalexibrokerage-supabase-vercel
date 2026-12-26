@@ -28,7 +28,7 @@ import { beginPasskeySignIn, finishPasskeySignIn } from "@/lib/passkey.functions
 const BOOTSTRAP_EMAIL = "kalemireabdul09@gmail.com";
 
 function isValidEmail(value: string): boolean {
-  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value.trim());
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
 function friendlySignInError(error: unknown): string {
