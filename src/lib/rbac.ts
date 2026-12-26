@@ -160,7 +160,6 @@ export const ACTION_LABEL: Record<string, string> = {
   "tax.view": "View tax obligations",
   "tax.manage": "Manage tax obligations and payments",
   "reports.view": "View financial performance reports",
-  configure: "Configure",
   launch: "Launch approved automation",
 };
 
