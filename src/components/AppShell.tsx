@@ -10,6 +10,7 @@ import {
   BadgeCheck,
   BrainCircuit,
   BriefcaseBusiness,
+  Bot,
   Building2,
   CalendarDays,
   ClipboardList,
@@ -53,6 +54,7 @@ import { APP_VERSION_DISPLAY } from "@/lib/app-version";
 import { getMaintenanceStatus } from "@/lib/maintenance.functions";
 
 const NAV_ICONS: Record<string, LucideIcon> = {
+  "/autopilot": Bot,
   "/my-availability": CalendarDays,
   "/holidays": CalendarDays,
   "/client-invitations": UserPlus,
@@ -106,6 +108,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
 };
 
 const GROUP_ICONS: Record<string, LucideIcon> = {
+  "AI & Automation": Bot,
   "My Workspace": CalendarDays,
   Company: CalendarDays,
   Reception: CalendarDays,
@@ -125,6 +128,7 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
 };
 
 const PAGE_TITLE_ICONS: [string, LucideIcon][] = [
+  ["autopilot", Bot],
   ["employee", Activity],
   ["performance", LayoutDashboard],
   ["dashboard", LayoutDashboard],
