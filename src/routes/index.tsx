@@ -109,7 +109,7 @@ function SignInPage() {
       return;
     }
 
-    setBusy(true);
+    if (loginMethod === "email" && !isValidEmail(identifier)) {\n      setError("Enter a complete email address, for example name@example.com.");\n      return;\n    }\n\n    setBusy(true);
     try {
       await resetPassword({
         data: {
@@ -131,24 +131,28 @@ function SignInPage() {
   async function submitEmail(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (loginMethod === "email" && !isValidEmail(identifier)) {
+      setError("That email address does not look complete. Check it and enter an address like name@example.com.");
+      return;
+    }
+    if (loginMethod === "phone" && identifier.trim().replace(/\D/g, "").length < 7) {
+      setError("Enter a complete phone number, including the area or country code.");
+      return;
+    }
     setBusy(true);
     try {
-      const result = await lookup({ data: { identifier } });
+      const result = await lookup({ data: { identifier: identifier.trim() } });
       if (result) {
         setIdentity(result);
         setStep("password");
       } else if (identifier.trim().toLowerCase() === BOOTSTRAP_EMAIL) {
         setStep("activate");
       } else {
-        setError("Account not found or not authorized.");
+        setError("We could not find an authorised Kalexi account with those details. Check the email or contact the office.");
       }
     } catch (err) {
       console.error("[Kalexi login identity lookup failed]", err);
-      setError(
-        err instanceof Error && err.message !== "Unable to verify this account right now."
-          ? err.message
-          : "Unable to verify this account right now. Please try again.",
-      );
+      setError(friendlySignInError(err));
     } finally {
       setBusy(false);
     }
@@ -276,7 +280,7 @@ function SignInPage() {
   async function activate(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (password.length < 12) {
+    if (!isValidEmail(identifier)) {\n      setError("Enter a complete email address, for example name@example.com.");\n      return;\n    }\n    if (password.length < 12) {
       setError("Use at least 12 characters for the Super Admin password.");
       return;
     }
