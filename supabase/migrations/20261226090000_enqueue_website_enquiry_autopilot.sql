@@ -1,23 +1,5 @@
--- Queue website enquiries for the first Kalexi Autopilot workflow.
--- This only records an internal event. It does not message customers or spend money.
-
-create table if not exists public.autopilot_runs (
-  id uuid primary key default gen_random_uuid(),
-  workflow_key text not null,
-  trigger_source text not null default 'system',
-  status text not null default 'queued',
-  idempotency_key text unique,
-  external_execution_id text,
-  input_summary jsonb not null default '{}'::jsonb,
-  output_summary jsonb not null default '{}'::jsonb,
-  error_summary text,
-  initiated_by uuid,
-  started_at timestamptz,
-  completed_at timestamptz,
-  created_at timestamptz not null default now()
-);
-
-alter table public.autopilot_runs enable row level security;
+-- Enqueue every new website enquiry for the free Kalexi Autopilot worker.
+-- This trigger records only an internal queue item; it sends no messages and spends no money.
 
 create or replace function public.enqueue_website_enquiry_autopilot()
 returns trigger
