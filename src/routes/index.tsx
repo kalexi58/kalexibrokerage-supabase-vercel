@@ -285,7 +285,11 @@ function SignInPage() {
   async function activate(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!isValidEmail(identifier)) {\n      setError("Enter a complete email address, for example name@example.com.");\n      return;\n    }\n    if (password.length < 12) {
+    if (!isValidEmail(identifier)) {
+      setError("Enter a complete email address, for example name@example.com.");
+      return;
+    }
+    if (password.length < 12) {
       setError("Use at least 12 characters for the Super Admin password.");
       return;
     }
