@@ -631,7 +631,7 @@ function FinanceOperationsPage() {
       <PageHeader
         title="Finance operations"
         description="Controlled payments, payroll, tax obligations, service pricing and balance-sheet registers."
-        actions={<div className="flex gap-2"><Button variant="outline" asChild><Link to="/finance">Finance overview</Link></Button><Button variant="outline" asChild><Link to="/finance/approvals">Approval queue</Link></Button><Button variant="outline" asChild><Link to="/finance/ledger">General ledger</Link></Button></div>}
+        actions={<div className="flex flex-wrap gap-2"><Button onClick={() => setTab("services")}>Set up services & prices</Button><Button variant="outline" asChild><Link to="/finance">Finance overview</Link></Button><Button variant="outline" asChild><Link to="/finance/approvals">Approval queue</Link></Button><Button variant="outline" asChild><Link to="/finance/ledger">General ledger</Link></Button></div>}
       />
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric label="Ledger assets" value={formatMoney(totals.assets, "UGX")} />
@@ -755,7 +755,7 @@ function FinanceOperationsPage() {
             <Field label="Service code"><Input value={editingService.code} onChange={(e) => setEditingService((p) => p ? {...p,code:e.target.value} : p)} /></Field>
             <Field label="Service name"><Input value={editingService.name} onChange={(e) => setEditingService((p) => p ? {...p,name:e.target.value} : p)} /></Field>
             <Field label="Category"><Input value={editingService.category} onChange={(e) => setEditingService((p) => p ? {...p,category:e.target.value} : p)} /></Field>
-            <Field label="Default price"><Input type="number" min="0" step="0.01" value={editingService.price} onChange={(e) => setEditingService((p) => p ? {...p,price:e.target.value} : p)} /></Field>
+            <Field label="Default price / rate"><Input type="number" min="0" step="0.01" value={editingService.price} onChange={(e) => setEditingService((p) => p ? {...p,price:e.target.value} : p)} /></Field>
             <Field label="Currency"><Select value={editingService.currency} onValueChange={(v) => setEditingService((p) => p ? {...p,currency:v} : p)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="UGX">UGX</SelectItem><SelectItem value="USD">USD</SelectItem><SelectItem value="KES">KES</SelectItem><SelectItem value="EUR">EUR</SelectItem></SelectContent></Select></Field>
             <Field label="Billing unit"><Select value={editingService.billingUnit} onValueChange={(v) => setEditingService((p) => p ? {...p,billingUnit:v} : p)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="per_service">Per service</SelectItem><SelectItem value="per_day">Per day</SelectItem><SelectItem value="per_month">Per month</SelectItem><SelectItem value="per_transaction">Per transaction</SelectItem><SelectItem value="percentage">Percentage</SelectItem></SelectContent></Select></Field>
             <Field label="Description"><Input value={editingService.description} onChange={(e) => setEditingService((p) => p ? {...p,description:e.target.value} : p)} /></Field>
@@ -767,7 +767,7 @@ function FinanceOperationsPage() {
             <label className="md:col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={editingService.allowCustomPrice} onChange={(e) => setEditingService((p) => p ? {...p,allowCustomPrice:e.target.checked} : p)} /> Allow authorised staff to enter a different agreed quotation</label>
             <div className="md:col-span-2 flex gap-2"><Button disabled={updateServiceDetails.isPending} onClick={() => updateServiceDetails.mutate()}>{updateServiceDetails.isPending ? "Saving…" : "Save service changes"}</Button><Button type="button" variant="outline" onClick={() => setEditingService(null)}>Cancel</Button></div>
           </CardContent></Card> : null}
-          {canConfigure ? <Card><CardContent className="grid gap-3 p-5 md:grid-cols-2"><div className="md:col-span-2"><h2 className="font-semibold">Add a billable service</h2><p className="text-xs text-muted-foreground">Prices are suggested quotations. Final charges can be adjusted only when custom pricing is enabled.</p></div>
+          {canConfigure ? <Card><CardContent className="grid gap-3 p-5 md:grid-cols-2"><div className="md:col-span-2"><h2 className="font-semibold">Add a billable service</h2><p className="text-xs text-muted-foreground">Create as many service entries as the company needs. Give each service or rate its own code, amount, currency, billing unit, category, payment terms and accepted payment methods. Enable custom pricing only when authorised staff may agree a different quotation.</p></div>
             <Field label="Service code"><Input value={service.code} onChange={(e) => setService((p) => ({...p,code:e.target.value}))} /></Field>
             <Field label="Service name"><Input value={service.name} onChange={(e) => setService((p) => ({...p,name:e.target.value}))} /></Field>
             <Field label="Category"><Input value={service.category} onChange={(e) => setService((p) => ({...p,category:e.target.value}))} /></Field>
