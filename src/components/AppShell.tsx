@@ -10,6 +10,7 @@ import {
   BadgeCheck,
   BrainCircuit,
   BriefcaseBusiness,
+  Bot,
   Building2,
   CalendarDays,
   ClipboardList,
@@ -53,6 +54,7 @@ import { APP_VERSION_DISPLAY } from "@/lib/app-version";
 import { getMaintenanceStatus } from "@/lib/maintenance.functions";
 
 const NAV_ICONS: Record<string, LucideIcon> = {
+  "/autopilot": Bot,
   "/my-availability": CalendarDays,
   "/holidays": CalendarDays,
   "/client-invitations": UserPlus,
@@ -106,6 +108,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
 };
 
 const GROUP_ICONS: Record<string, LucideIcon> = {
+  "AI & Automation": Bot,
   "My Workspace": CalendarDays,
   Company: CalendarDays,
   Reception: CalendarDays,
@@ -125,6 +128,7 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
 };
 
 const PAGE_TITLE_ICONS: [string, LucideIcon][] = [
+  ["autopilot", Bot],
   ["employee", Activity],
   ["performance", LayoutDashboard],
   ["dashboard", LayoutDashboard],
@@ -202,7 +206,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className={`relative flex h-svh min-h-0 overflow-hidden bg-background ${seasonalClass}`}>
       {seasonalClass === 'kalexi-seasonal-christmas' ? null : <HolidayLoginAnnouncement />}
-      {seasonalClass === 'kalexi-seasonal-christmas' ? <ChristmasExperience name={session?.profile?.full_name} /> : null}
+      {seasonalClass === 'kalexi-seasonal-christmas' ? <ChristmasExperience name={session?.profile?.full_name ?? ""} /> : null}
       <DailyOperationsBriefing />
       <aside className="no-print hidden w-[17rem] shrink-0 flex-col border-r border-sidebar-border bg-gradient-to-b from-sidebar via-sidebar to-navy text-sidebar-foreground md:flex md:h-svh">
         <div className="relative flex items-center gap-3 border-b border-sidebar-border px-5 py-5 after:absolute after:bottom-0 after:left-5 after:h-px after:w-12 after:bg-sidebar-primary/80">

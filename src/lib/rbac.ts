@@ -126,6 +126,7 @@ export const PERMISSION_GROUPS: { module: string; label: string; actions: string
   { module: "archive", label: "Archive", actions: ["view", "restore"] },
   { module: "audit", label: "Audit", actions: ["view"] },
   { module: "admin", label: "Administration", actions: ["users", "roles", "settings"] },
+  { module: "autopilot", label: "AI & Automation", actions: ["view", "configure", "approve", "launch"] },
 ];
 
 export const ALL_PERMISSIONS: string[] = PERMISSION_GROUPS.flatMap((g) =>
@@ -159,6 +160,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "tax.view": "View tax obligations",
   "tax.manage": "Manage tax obligations and payments",
   "reports.view": "View financial performance reports",
+  launch: "Launch approved automation",
 };
 
 export interface AccessState {
@@ -304,6 +306,10 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/objectives", label: "Company Objectives", permission: "objectives.view" },
     ],
+  },
+  {
+    label: "AI & Automation",
+    items: [{ to: "/autopilot", label: "Kalexi Autopilot", permission: "autopilot.view" }],
   },
   {
     label: "Archive",

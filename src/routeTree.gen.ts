@@ -23,6 +23,7 @@ import { Route as AuthenticatedEmployeeIntelligenceRouteImport } from './routes/
 import { Route as AuthenticatedHolidaysRouteImport } from './routes/_authenticated/holidays'
 import { Route as AuthenticatedIntelligenceRouteImport } from './routes/_authenticated/intelligence'
 import { Route as AuthenticatedIntelligenceMonitorRouteImport } from './routes/_authenticated/intelligence-monitor'
+import { Route as AuthenticatedAutopilotRouteImport } from './routes/_authenticated/autopilot'
 import { Route as AuthenticatedMyAvailabilityRouteImport } from './routes/_authenticated/my-availability'
 import { Route as AuthenticatedPageDirectoryRouteImport } from './routes/_authenticated/page-directory'
 import { Route as AuthenticatedWebsiteManagementRouteImport } from './routes/_authenticated/website-management'
@@ -158,6 +159,11 @@ const AuthenticatedIntelligenceMonitorRoute =
     path: '/intelligence-monitor',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAutopilotRoute = AuthenticatedAutopilotRouteImport.update({
+  id: '/autopilot',
+  path: '/autopilot',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedMyAvailabilityRoute =
   AuthenticatedMyAvailabilityRouteImport.update({
     id: '/my-availability',
@@ -514,6 +520,7 @@ export interface FileRoutesByFullPath {
   '/holidays': typeof AuthenticatedHolidaysRoute
   '/intelligence': typeof AuthenticatedIntelligenceRoute
   '/intelligence-monitor': typeof AuthenticatedIntelligenceMonitorRoute
+  '/autopilot': typeof AuthenticatedAutopilotRoute
   '/my-availability': typeof AuthenticatedMyAvailabilityRoute
   '/page-directory': typeof AuthenticatedPageDirectoryRoute
   '/website-management': typeof AuthenticatedWebsiteManagementRoute
@@ -589,6 +596,7 @@ export interface FileRoutesByTo {
   '/holidays': typeof AuthenticatedHolidaysRoute
   '/intelligence': typeof AuthenticatedIntelligenceRoute
   '/intelligence-monitor': typeof AuthenticatedIntelligenceMonitorRoute
+  '/autopilot': typeof AuthenticatedAutopilotRoute
   '/my-availability': typeof AuthenticatedMyAvailabilityRoute
   '/page-directory': typeof AuthenticatedPageDirectoryRoute
   '/website-management': typeof AuthenticatedWebsiteManagementRoute
@@ -666,6 +674,7 @@ export interface FileRoutesById {
   '/_authenticated/holidays': typeof AuthenticatedHolidaysRoute
   '/_authenticated/intelligence': typeof AuthenticatedIntelligenceRoute
   '/_authenticated/intelligence-monitor': typeof AuthenticatedIntelligenceMonitorRoute
+  '/_authenticated/autopilot': typeof AuthenticatedAutopilotRoute
   '/_authenticated/my-availability': typeof AuthenticatedMyAvailabilityRoute
   '/_authenticated/page-directory': typeof AuthenticatedPageDirectoryRoute
   '/_authenticated/website-management': typeof AuthenticatedWebsiteManagementRoute
@@ -743,6 +752,7 @@ export interface FileRouteTypes {
     | '/holidays'
     | '/intelligence'
     | '/intelligence-monitor'
+    | '/autopilot'
     | '/my-availability'
     | '/page-directory'
     | '/website-management'
@@ -818,6 +828,7 @@ export interface FileRouteTypes {
     | '/holidays'
     | '/intelligence'
     | '/intelligence-monitor'
+    | '/autopilot'
     | '/my-availability'
     | '/page-directory'
     | '/website-management'
@@ -894,6 +905,7 @@ export interface FileRouteTypes {
     | '/_authenticated/holidays'
     | '/_authenticated/intelligence'
     | '/_authenticated/intelligence-monitor'
+    | '/_authenticated/autopilot'
     | '/_authenticated/my-availability'
     | '/_authenticated/page-directory'
     | '/_authenticated/website-management'
@@ -1069,6 +1081,13 @@ declare module '@tanstack/react-router' {
       path: '/intelligence-monitor'
       fullPath: '/intelligence-monitor'
       preLoaderRoute: typeof AuthenticatedIntelligenceMonitorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/autopilot': {
+      id: '/_authenticated/autopilot'
+      path: '/autopilot'
+      fullPath: '/autopilot'
+      preLoaderRoute: typeof AuthenticatedAutopilotRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/my-availability': {
@@ -1505,6 +1524,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHolidaysRoute: typeof AuthenticatedHolidaysRoute
   AuthenticatedIntelligenceRoute: typeof AuthenticatedIntelligenceRoute
   AuthenticatedIntelligenceMonitorRoute: typeof AuthenticatedIntelligenceMonitorRoute
+  AuthenticatedAutopilotRoute: typeof AuthenticatedAutopilotRoute
   AuthenticatedMyAvailabilityRoute: typeof AuthenticatedMyAvailabilityRoute
   AuthenticatedPageDirectoryRoute: typeof AuthenticatedPageDirectoryRoute
   AuthenticatedWebsiteManagementRoute: typeof AuthenticatedWebsiteManagementRoute
@@ -1571,6 +1591,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHolidaysRoute: AuthenticatedHolidaysRoute,
   AuthenticatedIntelligenceRoute: AuthenticatedIntelligenceRoute,
   AuthenticatedIntelligenceMonitorRoute: AuthenticatedIntelligenceMonitorRoute,
+  AuthenticatedAutopilotRoute: AuthenticatedAutopilotRoute,
   AuthenticatedMyAvailabilityRoute: AuthenticatedMyAvailabilityRoute,
   AuthenticatedPageDirectoryRoute: AuthenticatedPageDirectoryRoute,
   AuthenticatedWebsiteManagementRoute: AuthenticatedWebsiteManagementRoute,
