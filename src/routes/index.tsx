@@ -109,7 +109,12 @@ function SignInPage() {
       return;
     }
 
-    if (loginMethod === "email" && !isValidEmail(identifier)) {\n      setError("Enter a complete email address, for example name@example.com.");\n      return;\n    }\n\n    setBusy(true);
+    if (loginMethod === "email" && !isValidEmail(identifier)) {
+      setError("Enter a complete email address, for example name@example.com.");
+      return;
+    }
+
+    setBusy(true);
     try {
       await resetPassword({
         data: {
