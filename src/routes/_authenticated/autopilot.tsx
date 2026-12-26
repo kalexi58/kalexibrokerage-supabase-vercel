@@ -50,8 +50,8 @@ const metricDefinitions: {
 
 const departments = [
   { title: "Marketing & Advertising", description: "Prepare property campaigns, creative variations and performance reports.", icon: Megaphone, phase: "Phase 2", href: "/media" },
-  { title: "Sales & Lead Management", description: "Capture enquiries, qualify demand, assign agents and track follow-ups.", icon: TrendingUp, phase: "Phase 1", href: "/website-enquiries" },
-  { title: "Customer Reception", description: "Connect website and WhatsApp enquiries to one controlled intake process.", icon: MessageCircle, phase: "Phase 1", href: "/website-enquiries" },
+  { title: "Sales & Lead Management", description: "Capture enquiries, qualify demand, assign agents and track follow-ups.", icon: TrendingUp, phase: "Phase 1", href: "/deals" },
+  { title: "Customer Reception", description: "Connect website and WhatsApp enquiries to one controlled intake process.", icon: MessageCircle, phase: "Phase 1", href: "/clients" },
   { title: "Property Intelligence", description: "Use existing listings and requirements for matching and content drafts.", icon: Building2, phase: "Phase 2", href: "/properties" },
   { title: "Agent Operations", description: "Coordinate assignments, reminders, activity and performance.", icon: Users, phase: "Phase 2", href: "/agents" },
   { title: "Finance Monitoring", description: "Summarise cash flow, receivables and commissions without approving payments.", icon: Wallet, phase: "Phase 3", href: "/finance" },
@@ -60,7 +60,7 @@ const departments = [
 ];
 
 async function getVisibleMetric(table: "properties" | "website_enquiries" | "deals" | "agents" | "transactions") {
-  const { count, error } = await supabase.from(table).select("id", { count: "exact", head: true });
+  const { count, error } = await supabase.from(table as any).select("id", { count: "exact", head: true });
   return error ? null : count ?? 0;
 }
 
@@ -118,7 +118,7 @@ function AutopilotControlCentre() {
           </p>
           <div className="flex flex-wrap gap-3 pt-1">
             <Button asChild className="bg-white text-[#12395e] hover:bg-blue-50">
-              <Link to="/website-enquiries">Open sales enquiries <ArrowRight className="ml-2 h-4 w-4" /></Link>
+              <Link to="/deals">Open sales pipeline <ArrowRight className="ml-2 h-4 w-4" /></Link>
             </Button>
             <Button asChild variant="outline" className="border-white/40 bg-white/5 text-white hover:bg-white/15 hover:text-white">
               <Link to="/properties">Review property inventory</Link>
