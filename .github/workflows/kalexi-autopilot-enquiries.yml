@@ -1,0 +1,30 @@
+name: Kalexi Autopilot - Website Enquiry Intake
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kalexi-autopilot-website-enquiry-intake
+  cancel-in-progress: false
+
+jobs:
+  process-enquiries:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Process queued website enquiries
+        run: node scripts/autopilot/process-website-enquiries.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.KALEXI_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.KALEXI_SUPABASE_SERVICE_ROLE_KEY }}
