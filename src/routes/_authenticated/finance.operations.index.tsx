@@ -94,7 +94,17 @@ function FinanceOperationsPage() {
     notes: "", liabilityAccountId: "", counterAccountId: "",
   });
   const [taxPayment, setTaxPayment] = useState({ id: "", amount: "", paidOn: today, reference: "" });
+  const [received, setReceived] = useState({ cashAccountId: "", sourceAccountId: "", amount: "", date: today, description: "" });
 
+  const financeSettings = useQuery({
+    queryKey: ["finance-settings"],
+    enabled: canView,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("finance_settings").select("base_currency").eq("singleton", true).single();
+      if (error) throw error;
+      return data;
+    },
+  });
   const accounts = useQuery({
     queryKey: ["finance-operations-accounts"],
     enabled: canView,
@@ -319,6 +329,55 @@ function FinanceOperationsPage() {
       ["payroll-employee-settings"], ["tax-obligations"], ["finance-payment-batches"], ["finance-payment-batch-items"], ["tax-obligation-payments"], ["payroll-journal-statuses"], ["finance-posted-month-journals"], ["finance-posted-month-lines"],
     ]) void qc.invalidateQueries({ queryKey: key });
   };
+
+  const recordMoneyReceived = useMutation({
+    mutationFn: async () => {
+      const baseCurrency = financeSettings.data?.base_currency;
+      if (!baseCurrency) throw new Error("Finance base currency is unavailable.");
+      const amount = Number(received.amount);
+      if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) throw new Error("Enter a valid amount.");
+      if (received.description.trim().length < 3) throw new Error("Describe where the money came from.");
+      const cashAccount = (accounts.data ?? []).find((a) => a.id === received.cashAccountId && a.is_active && a.is_cash_account && a.account_type === "asset");
+      const sourceAccount = (accounts.data ?? []).find((a) => a.id === received.sourceAccountId && a.is_active && ["income","equity","liability"].includes(a.account_type));
+      if (!cashAccount) throw new Error("Choose an active company cash or bank account.");
+      if (!sourceAccount) throw new Error("Choose the source: revenue, owner capital or loan.");
+      const { error } = await supabase.rpc("create_finance_journal", {
+        _entry_date: received.date,
+        _description: received.description.trim(),
+        _lines: [
+          { account_id: cashAccount.id, currency: baseCurrency, debit: amount, credit: 0, exchange_rate: 1 },
+          { account_id: sourceAccount.id, currency: baseCurrency, debit: 0, credit: amount, exchange_rate: 1 },
+        ],
+        _source_key: `cash-receipt:${crypto.randomUUID()}`,
+        _source_type: "manual",
+        _source_id: null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Money received recorded and sent for approval. Account balances update after posting.");
+      setReceived({ cashAccountId: "", sourceAccountId: "", amount: "", date: today, description: "" });
+      invalidateFinance();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const setCashAccount = useMutation({
+    mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) => {
+      if (!canConfigure || !canManageBalanceSheet) throw new Error("Only authorised Finance administrators can configure company cash accounts.");
+      const account = (accounts.data ?? []).find((a) => a.id === id && a.account_type === "asset");
+      if (!account) throw new Error("Only asset accounts can be used as cash or bank accounts.");
+      const { error } = await supabase.from("finance_accounts").update({ is_cash_account: enabled }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Company account configuration updated.");
+      void qc.invalidateQueries({ queryKey: ["finance-operations-accounts"] });
+      void qc.invalidateQueries({ queryKey: ["finance-cash-available-balances"] });
+      void qc.invalidateQueries({ queryKey: ["finance-account-balances"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
 
   const createPayment = useMutation({
     mutationFn: async () => {
@@ -631,7 +690,7 @@ function FinanceOperationsPage() {
       <PageHeader
         title="Finance operations"
         description="Controlled payments, payroll, tax obligations, service pricing and balance-sheet registers."
-        actions={<div className="flex flex-wrap gap-2"><Button onClick={() => setTab("services")}>Set up services & prices</Button><Button variant="outline" asChild><Link to="/finance">Finance overview</Link></Button><Button variant="outline" asChild><Link to="/finance/approvals">Approval queue</Link></Button><Button variant="outline" asChild><Link to="/finance/ledger">General ledger</Link></Button></div>}
+        actions={<div className="flex flex-wrap gap-2"><Button onClick={() => setTab("accounts")}>Company accounts</Button><Button onClick={() => setTab("services")}>Set up services & prices</Button><Button variant="outline" asChild><Link to="/finance">Finance overview</Link></Button><Button variant="outline" asChild><Link to="/finance/approvals">Approval queue</Link></Button></div>}
       />
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Metric label="Ledger assets" value={formatMoney(totals.assets, "UGX")} />
@@ -641,6 +700,7 @@ function FinanceOperationsPage() {
       </div>
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <TabsList className="h-auto flex-wrap">
+          <TabsTrigger value="accounts">Company accounts</TabsTrigger>
           <TabsTrigger value="payments">Outgoing payments</TabsTrigger>
           <TabsTrigger value="payroll">Payroll</TabsTrigger>
           <TabsTrigger value="tax">Taxes</TabsTrigger>
@@ -648,6 +708,21 @@ function FinanceOperationsPage() {
           <TabsTrigger value="assets">Assets & liabilities</TabsTrigger>
           <TabsTrigger value="performance">Performance</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="accounts" className="space-y-4">
+          <Card><CardContent className="grid gap-4 p-5 md:grid-cols-2">
+            <div className="md:col-span-2"><h2 className="font-semibold">Record money received</h2><p className="text-xs text-muted-foreground">Choose the company account that received the money and identify whether it is service income, owner capital or a loan. The entry goes through the normal approval process.</p></div>
+            <Field label="Money received into"><Select value={received.cashAccountId} onValueChange={(v) => setReceived((p) => ({...p,cashAccountId:v}))}><SelectTrigger><SelectValue placeholder="Choose bank, mobile money or cash account" /></SelectTrigger><SelectContent>{(accounts.data ?? []).filter((a) => a.is_active && a.is_cash_account && a.account_type === "asset").map((a) => <SelectItem key={a.id} value={a.id}>{a.account_code} · {a.name}</SelectItem>)}</SelectContent></Select></Field>
+            <Field label="Source of money"><Select value={received.sourceAccountId} onValueChange={(v) => setReceived((p) => ({...p,sourceAccountId:v}))}><SelectTrigger><SelectValue placeholder="Choose income, capital or loan" /></SelectTrigger><SelectContent>{(accounts.data ?? []).filter((a) => a.is_active && ["income","equity","liability"].includes(a.account_type)).map((a) => <SelectItem key={a.id} value={a.id}>{a.name} · {a.account_type}</SelectItem>)}</SelectContent></Select></Field>
+            <Field label={`Amount (${financeSettings.data?.base_currency ?? "UGX"})`}><Input type="number" min="0.01" step="0.01" value={received.amount} onChange={(e) => setReceived((p) => ({...p,amount:e.target.value}))} /></Field>
+            <Field label="Date received"><Input type="date" value={received.date} onChange={(e) => setReceived((p) => ({...p,date:e.target.value}))} /></Field>
+            <div className="md:col-span-2"><Field label="Reference / explanation"><Input value={received.description} onChange={(e) => setReceived((p) => ({...p,description:e.target.value}))} /></Field></div>
+            <div className="md:col-span-2"><Button disabled={recordMoneyReceived.isPending || !received.cashAccountId || !received.sourceAccountId || !received.amount || !received.description.trim()} onClick={() => recordMoneyReceived.mutate()}>{recordMoneyReceived.isPending ? "Saving…" : "Record money received"}</Button></div>
+          </CardContent></Card>
+          <Card><CardContent className="p-5"><h2 className="mb-2 font-semibold">Company money accounts</h2><p className="mb-4 text-xs text-muted-foreground">These are the real places company funds are held. Only active asset accounts marked as cash or bank accounts appear in payment allocation lists. Configure account types with Finance administrator access.</p>
+            {(accounts.data ?? []).filter((a) => a.account_type === "asset").length === 0 ? <Notice text="No asset accounts have been configured." /> : <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="p-2">Account</th><th className="p-2">Purpose</th><th className="p-2 text-right">Available balance</th>{canManageBalanceSheet ? <th className="p-2">Use for money</th> : null}</tr></thead><tbody>{(accounts.data ?? []).filter((a) => a.account_type === "asset").map((a) => { const b = (cashBalances.data ?? []).find((x) => x.account_id === a.id); const ledgerBalance = (balances.data ?? []).find((x) => x.account_id === a.id); return <tr key={a.id} className="border-b"><td className="p-2"><p className="font-medium">{a.name}</p><p className="text-xs text-muted-foreground">{a.account_code}</p></td><td className="p-2">{a.is_cash_account ? "Cash / bank account" : "Other company asset"}</td><td className="p-2 text-right tabular-nums">{a.is_cash_account ? formatMoney(Number(b?.available_balance ?? 0), b?.base_currency ?? financeSettings.data?.base_currency ?? "UGX") : formatMoney(Number(ledgerBalance?.balance ?? 0), ledgerBalance?.base_currency ?? financeSettings.data?.base_currency ?? "UGX")}</td>{canManageBalanceSheet ? <td className="p-2"><Button size="sm" variant={a.is_cash_account ? "outline" : "default"} disabled={setCashAccount.isPending || !a.is_active} onClick={() => setCashAccount.mutate({id:a.id,enabled:!a.is_cash_account})}>{a.is_cash_account ? "Remove cash role" : "Set as money account"}</Button></td> : null}</tr>; })}</tbody></table></div>}
+          </CardContent></Card>
+        </TabsContent>
 
         <TabsContent value="payments" className="space-y-4">
           {canManagePayments ? (
