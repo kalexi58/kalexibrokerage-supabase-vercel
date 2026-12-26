@@ -209,6 +209,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/calendar", label: "Company Calendar", permission: "clients.view" },
       { to: "/holidays", label: "Company Holidays", permission: "clients.view" },
+      { to: "/website-enquiries", label: "Company Website Enquiries", permission: "website_enquiries.view" },
     ],
   },
   {
@@ -290,6 +291,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/finance/approvals", label: "Approvals", permission: "finance.view" },
       { to: "/finance/ledger", label: "General Ledger", permission: "finance.view" },
       { to: "/finance/receipts", label: "Receipts", permission: "finance.view" },
+      { to: "/finance/operations", label: "Finance Operations", permission: "finance.view" },
     ],
   },
   {
