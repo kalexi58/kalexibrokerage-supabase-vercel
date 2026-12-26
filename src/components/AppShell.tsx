@@ -1,5 +1,3 @@
-import HolidayLoginAnnouncement from './HolidayLoginAnnouncement';
-import { ChristmasExperience } from '@/components/ChristmasExperience';
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
@@ -172,10 +170,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const seasonalDate = new Date();
-  const seasonalMonth = seasonalDate.getMonth();
-  const seasonalDay = seasonalDate.getDate();
-  const seasonalClass = seasonalMonth === 11 && seasonalDay >= 1 && seasonalDay <= 26 ? "kalexi-seasonal-christmas" : seasonalMonth === 0 && seasonalDay === 1 ? "kalexi-seasonal-new-year" : "";
+
 
   useEffect(() => {
     if (
@@ -200,9 +195,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className={`relative flex h-svh min-h-0 overflow-hidden bg-background ${seasonalClass}`}>
-      {seasonalClass === 'kalexi-seasonal-christmas' ? null : <HolidayLoginAnnouncement />}
-      {seasonalClass === 'kalexi-seasonal-christmas' ? <ChristmasExperience name={session?.profile?.full_name} /> : null}
+    <div className="relative flex h-svh min-h-0 overflow-hidden bg-background">
       <DailyOperationsBriefing />
       <aside className="no-print hidden w-[17rem] shrink-0 flex-col border-r border-sidebar-border bg-gradient-to-b from-sidebar via-sidebar to-navy text-sidebar-foreground md:flex md:h-svh">
         <div className="relative flex items-center gap-3 border-b border-sidebar-border px-5 py-5 after:absolute after:bottom-0 after:left-5 after:h-px after:w-12 after:bg-sidebar-primary/80">
