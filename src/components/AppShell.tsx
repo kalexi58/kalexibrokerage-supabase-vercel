@@ -180,6 +180,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     let mounted = true;
     let interval: ReturnType<typeof setInterval> | undefined;
     let sessionId: string | null = null;
+    let lastVisibility = document.visibilityState === "visible";
 
     const recordInteraction = () => {
       lastActivityAt.current = Date.now();
@@ -187,11 +188,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
     const heartbeat = async () => {
       if (!sessionId) return;
-      const visible = document.visibilityState === "visible";
-      const active = Date.now() - lastActivityAt.current < 5 * 60 * 1000;
+      const visibleForInterval = lastVisibility;
+      lastVisibility = document.visibilityState === "visible";
+      const active = visibleForInterval && Date.now() - lastActivityAt.current < 5 * 60 * 1000;
       const { error } = await supabase.rpc("heartbeat_activity_session", {
         p_session_id: sessionId,
-        p_is_visible: visible,
+        p_is_visible: visibleForInterval,
         p_is_active: active,
       });
       if (error) console.error("[Kalexi activity heartbeat failed]", error);
