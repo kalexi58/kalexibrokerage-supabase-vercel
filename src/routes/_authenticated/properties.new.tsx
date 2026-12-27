@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { ImagePlus, UsersRound } from "lucide-react";
+import { ImagePlus, Ruler, UsersRound } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { ErrorState, FormSubmissionState } from "@/components/LoadingStates";
 import { NoAccess } from "@/components/records";
@@ -61,6 +61,9 @@ const schema = z.object({
   floors: z.string().refine((v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 99), "Enter a number from 0 to 99."),
   parking_spaces: z.string().refine((v) => !v || (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 999), "Enter a number from 0 to 999."),
   land_size: z.string().refine((v) => !v || (Number.isFinite(Number(v)) && Number(v) >= 0), "Enter a valid land size."),
+  land_length: z.string().refine((v) => !v || (Number.isFinite(Number(v)) && Number(v) > 0), "Enter a positive length."),
+  land_width: z.string().refine((v) => !v || (Number.isFinite(Number(v)) && Number(v) > 0), "Enter a positive width."),
+  land_dimension_unit: z.enum(["ft", "m"]),
   building_size: z.string().refine((v) => !v || (Number.isFinite(Number(v)) && Number(v) >= 0), "Enter a valid building size."),
   size_unit: z.enum(["decimal", "acre", "hectare", "sqm", "sqft"]),
   property_condition: z.string(),
@@ -83,7 +86,7 @@ function NewPropertyPage() {
     currency: "UGX",
     assigned_to: "",
     bedrooms: "", bathrooms: "", rooms: "", toilets: "", floors: "", parking_spaces: "",
-    land_size: "", building_size: "", size_unit: "decimal", property_condition: "", furnishing: "",
+    land_size: "", land_length: "", land_width: "", land_dimension_unit: "ft", building_size: "", size_unit: "decimal", property_condition: "", furnishing: "",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
@@ -169,9 +172,12 @@ function NewPropertyPage() {
           toilets: value.toilets === "" ? null : Number(value.toilets),
           floors: value.floors === "" ? null : Number(value.floors),
           parking_spaces: value.parking_spaces === "" ? null : Number(value.parking_spaces),
-          land_size: value.land_size === "" ? null : Number(value.land_size),
+          land_size: values.category === "land" && calculatedLandAreaSqft !== null ? calculatedLandAreaSqft : value.land_size === "" ? null : Number(value.land_size),
+          land_length: value.land_length === "" ? null : Number(value.land_length),
+          land_width: value.land_width === "" ? null : Number(value.land_width),
+          land_dimension_unit: value.land_length && value.land_width ? value.land_dimension_unit : null,
           building_size: value.building_size === "" ? null : Number(value.building_size),
-          size_unit: value.land_size || value.building_size ? value.size_unit : null,
+          size_unit: values.category === "land" && calculatedLandAreaSqft !== null ? "sqft" : value.land_size || value.building_size ? value.size_unit : null,
           property_condition: value.property_condition || null,
           furnishing: value.furnishing || null,
           created_by: session.userId,
@@ -255,6 +261,9 @@ function NewPropertyPage() {
     );
   }
 
+  const calculatedLandAreaSqft = values.land_length && values.land_width
+    ? Number(values.land_length) * Number(values.land_width) * (values.land_dimension_unit === "m" ? 10.7639104167 : 1)
+    : null;
   const fieldError = (key: string) =>
     errors[key] ? <p className="text-xs text-destructive">{errors[key]}</p> : null;
 
@@ -340,15 +349,46 @@ function NewPropertyPage() {
               <p className="text-xs text-muted-foreground">Used for district-level property market analysis.</p>
             </div>
             <div className="space-y-3 sm:col-span-2 rounded-lg border p-4">
-              <div><h3 className="text-sm font-semibold">Property specifications</h3><p className="text-xs text-muted-foreground">Enter details where applicable. Leave unknown or irrelevant fields blank.</p></div>
-              <div className="grid gap-4 sm:grid-cols-3">
-                {([["bedrooms","Bedrooms",99],["bathrooms","Bathrooms",99],["rooms","Total rooms",999],["toilets","Toilets",99],["floors","Floors / levels",99],["parking_spaces","Parking spaces",999]] as const).map(([key,label,max]) => <div className="space-y-2" key={key}><Label htmlFor={`property-${key}`}>{label}</Label><Input id={`property-${key}`} type="number" min="0" max={max} step="1" value={values[key]} onChange={(event) => update(key)(event.target.value)} placeholder="Not specified" />{fieldError(key)}</div>)}
-                <div className="space-y-2"><Label htmlFor="property-land-size">Land size</Label><Input id="property-land-size" type="number" min="0" step="0.01" value={values.land_size} onChange={(event) => update("land_size")(event.target.value)} placeholder="e.g. 25" />{fieldError("land_size")}</div>
-                <div className="space-y-2"><Label htmlFor="property-building-size">Building size</Label><Input id="property-building-size" type="number" min="0" step="0.01" value={values.building_size} onChange={(event) => update("building_size")(event.target.value)} placeholder="e.g. 180" />{fieldError("building_size")}</div>
-                <div className="space-y-2"><Label>Size unit</Label><Select value={values.size_unit} onValueChange={update("size_unit")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="decimal">Decimals</SelectItem><SelectItem value="acre">Acres</SelectItem><SelectItem value="hectare">Hectares</SelectItem><SelectItem value="sqm">Square metres</SelectItem><SelectItem value="sqft">Square feet</SelectItem></SelectContent></Select></div>
-                <div className="space-y-2"><Label>Property condition</Label><Select value={values.property_condition || "not_set"} onValueChange={(v) => update("property_condition")(v === "not_set" ? "" : v)}><SelectTrigger><SelectValue placeholder="Select condition" /></SelectTrigger><SelectContent><SelectItem value="not_set">Not specified</SelectItem><SelectItem value="new">New</SelectItem><SelectItem value="excellent">Excellent</SelectItem><SelectItem value="good">Good</SelectItem><SelectItem value="fair">Fair</SelectItem><SelectItem value="needs_renovation">Needs renovation</SelectItem></SelectContent></Select></div>
-                <div className="space-y-2"><Label>Furnishing</Label><Select value={values.furnishing || "not_set"} onValueChange={(v) => update("furnishing")(v === "not_set" ? "" : v)}><SelectTrigger><SelectValue placeholder="Select furnishing" /></SelectTrigger><SelectContent><SelectItem value="not_set">Not specified</SelectItem><SelectItem value="furnished">Furnished</SelectItem><SelectItem value="semi_furnished">Semi-furnished</SelectItem><SelectItem value="unfurnished">Unfurnished</SelectItem></SelectContent></Select></div>
+              <div>
+                <h3 className="text-sm font-semibold">Property specifications</h3>
+                <p className="text-xs text-muted-foreground">
+                  {values.category === "land" ? "Land listings use plot dimensions and area. Building facilities are not required." : "Fields adapt to the selected property category. Leave unknown details blank."}
+                </p>
               </div>
+              {values.category === "land" ? (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 text-sm font-medium"><Ruler className="h-4 w-4 text-primary" aria-hidden="true" /> Plot dimensions</div>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="space-y-2"><Label htmlFor="land-length">Length</Label><Input id="land-length" type="number" min="0" step="0.01" value={values.land_length} onChange={(event) => update("land_length")(event.target.value)} placeholder="e.g. 100" />{fieldError("land_length")}</div>
+                    <div className="space-y-2"><Label htmlFor="land-width">Width</Label><Input id="land-width" type="number" min="0" step="0.01" value={values.land_width} onChange={(event) => update("land_width")(event.target.value)} placeholder="e.g. 50" />{fieldError("land_width")}</div>
+                    <div className="space-y-2"><Label>Measurement unit</Label><Select value={values.land_dimension_unit} onValueChange={update("land_dimension_unit")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ft">Feet (ft)</SelectItem><SelectItem value="m">Metres (m)</SelectItem></SelectContent></Select></div>
+                  </div>
+                  {calculatedLandAreaSqft !== null ? (
+                    <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
+                      <p className="text-xs font-medium text-muted-foreground">Automatically calculated plot area</p>
+                      <p className="mt-1 text-xl font-semibold tabular-nums">{calculatedLandAreaSqft.toLocaleString(undefined,{maximumFractionDigits:2})} sq ft</p>
+                      <div className="mt-2 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                        <div><p className="text-xs text-muted-foreground">Acres</p><p className="font-medium tabular-nums">{(calculatedLandAreaSqft/43560).toFixed(4)}</p></div>
+                        <div><p className="text-xs text-muted-foreground">Decimals</p><p className="font-medium tabular-nums">{(calculatedLandAreaSqft/435.6).toFixed(2)}</p></div>
+                        <div><p className="text-xs text-muted-foreground">Square metres</p><p className="font-medium tabular-nums">{(calculatedLandAreaSqft/10.7639104167).toLocaleString(undefined,{maximumFractionDigits:2})}</p></div>
+                        <div><p className="text-xs text-muted-foreground">Hectares</p><p className="font-medium tabular-nums">{(calculatedLandAreaSqft/107639.104167).toFixed(4)}</p></div>
+                      </div>
+                      <p className="mt-2 text-xs text-muted-foreground">Saved as square feet, with the original length and width retained.</p>
+                    </div>
+                  ) : <p className="text-xs text-muted-foreground">Enter both length and width to calculate the plot area automatically.</p>}
+                  <div className="space-y-2"><Label htmlFor="property-land-size">Or enter a known land area if dimensions are unavailable</Label><Input id="property-land-size" type="number" min="0" step="0.01" value={values.land_size} onChange={(event) => update("land_size")(event.target.value)} placeholder="Optional area" />{fieldError("land_size")}</div>
+                  <div className="space-y-2"><Label>Known area unit</Label><Select value={values.size_unit} onValueChange={update("size_unit")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="decimal">Decimals</SelectItem><SelectItem value="acre">Acres</SelectItem><SelectItem value="hectare">Hectares</SelectItem><SelectItem value="sqm">Square metres</SelectItem><SelectItem value="sqft">Square feet</SelectItem></SelectContent></Select></div>
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-3">
+                  {([["bedrooms","Bedrooms",99],["bathrooms","Bathrooms",99],["rooms","Total rooms",999],["toilets","Toilets",99],["floors","Floors / levels",99],["parking_spaces","Parking spaces",999]] as const).map(([key,label,max]) => <div className="space-y-2" key={key}><Label htmlFor={`property-${key}`}>{label}</Label><Input id={`property-${key}`} type="number" min="0" max={max} step="1" value={values[key]} onChange={(event) => update(key)(event.target.value)} placeholder="Not specified" />{fieldError(key)}</div>)}
+                  <div className="space-y-2"><Label htmlFor="property-land-size">Land size</Label><Input id="property-land-size" type="number" min="0" step="0.01" value={values.land_size} onChange={(event) => update("land_size")(event.target.value)} placeholder="e.g. 25" />{fieldError("land_size")}</div>
+                  <div className="space-y-2"><Label htmlFor="property-building-size">Building size</Label><Input id="property-building-size" type="number" min="0" step="0.01" value={values.building_size} onChange={(event) => update("building_size")(event.target.value)} placeholder="e.g. 180" />{fieldError("building_size")}</div>
+                  <div className="space-y-2"><Label>Size unit</Label><Select value={values.size_unit} onValueChange={update("size_unit")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="decimal">Decimals</SelectItem><SelectItem value="acre">Acres</SelectItem><SelectItem value="hectare">Hectares</SelectItem><SelectItem value="sqm">Square metres</SelectItem><SelectItem value="sqft">Square feet</SelectItem></SelectContent></Select></div>
+                  <div className="space-y-2"><Label>Property condition</Label><Select value={values.property_condition || "not_set"} onValueChange={(v) => update("property_condition")(v === "not_set" ? "" : v)}><SelectTrigger><SelectValue placeholder="Select condition" /></SelectTrigger><SelectContent><SelectItem value="not_set">Not specified</SelectItem><SelectItem value="new">New</SelectItem><SelectItem value="excellent">Excellent</SelectItem><SelectItem value="good">Good</SelectItem><SelectItem value="fair">Fair</SelectItem><SelectItem value="needs_renovation">Needs renovation</SelectItem></SelectContent></Select></div>
+                  <div className="space-y-2"><Label>Furnishing</Label><Select value={values.furnishing || "not_set"} onValueChange={(v) => update("furnishing")(v === "not_set" ? "" : v)}><SelectTrigger><SelectValue placeholder="Select furnishing" /></SelectTrigger><SelectContent><SelectItem value="not_set">Not specified</SelectItem><SelectItem value="furnished">Furnished</SelectItem><SelectItem value="semi_furnished">Semi-furnished</SelectItem><SelectItem value="unfurnished">Unfurnished</SelectItem></SelectContent></Select></div>
+                </div>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="property-owner-price">Owner’s actual price (private)</Label>
