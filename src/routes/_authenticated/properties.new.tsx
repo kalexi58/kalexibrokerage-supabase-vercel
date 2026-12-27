@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { ImagePlus } from "lucide-react";
+import { ImagePlus, UsersRound } from "lucide-react";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { ErrorState, FormSubmissionState } from "@/components/LoadingStates";
 import { NoAccess } from "@/components/records";
@@ -109,13 +109,23 @@ function NewPropertyPage() {
     queryKey: ["property-assignee-options"],
     enabled: allows(access, "properties.create"),
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("id, full_name, department")
-        .eq("status", "active")
-        .order("full_name");
-      if (error) throw error;
-      return data ?? [];
+      const [{ data: profiles, error: profilesError }, { data: agents, error: agentsError }] =
+        await Promise.all([
+          supabase
+            .from("profiles")
+            .select("id, full_name, department")
+            .eq("status", "active")
+            .order("full_name"),
+          supabase.from("agents").select("user_id").not("user_id", "is", null),
+        ]);
+      if (profilesError) throw profilesError;
+      if (agentsError) throw agentsError;
+
+      // Agent login profiles belong to the separate agent directory, not the employee roster.
+      const agentUserIds = new Set(
+        (agents ?? []).map((agent) => agent.user_id).filter((id): id is string => Boolean(id)),
+      );
+      return (profiles ?? []).filter((profile) => !agentUserIds.has(profile.id));
     },
   });
 
@@ -409,7 +419,15 @@ function NewPropertyPage() {
               {fieldError("media")}
             </div>
             <div className="space-y-2 sm:col-span-2">
-              <Label>Assigned officer (optional)</Label>
+              <div className="flex items-center gap-2">
+                <span className="grid h-8 w-8 place-items-center rounded-lg border border-primary/15 bg-primary/10 text-primary">
+                  <UsersRound aria-hidden="true" className="h-4 w-4" />
+                </span>
+                <div>
+                  <Label>Assigned employee (optional)</Label>
+                  <p className="text-xs text-muted-foreground">Only active Kalexi employees appear here. Agents are managed separately.</p>
+                </div>
+              </div>
               <Select
                 value={values.assigned_to || "unassigned"}
                 onValueChange={(value) =>
@@ -417,7 +435,7 @@ function NewPropertyPage() {
                 }
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select an officer" />
+                  <SelectValue placeholder="Select an employee" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="unassigned">Unassigned</SelectItem>
