@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, Phone, Mail, MessageCircle } from "lucide-react";
@@ -24,6 +24,7 @@ function WebsiteEnquiries() {
   const queryClient = useQueryClient();
   const canView = allows(session?.access, "website_enquiries.view");
   const canEdit = allows(session?.access, "website_enquiries.edit");
+  const canConvert = canEdit && allows(session?.access, "clients.create");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [service, setService] = useState("all");
@@ -84,6 +85,24 @@ function WebsiteEnquiries() {
   const selected = filtered.find((item: any) => item.id === selectedId) ??
     (enquiries.data ?? []).find((item: any) => item.id === selectedId);
 
+  const convertToClient = useMutation({
+    mutationFn: async (enquiryId: string) => {
+      const { data, error } = await (supabase as any).rpc("convert_website_enquiry_to_client", { p_enquiry_id: enquiryId });
+      if (error) throw error;
+      if (!data) throw new Error("The client record was not returned.");
+      return data as string;
+    },
+    onSuccess: async (clientId) => {
+      toast.success("Enquiry linked to the Client Register. Its initial requirement has been created where a new client was registered.");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["website-enquiries"] }),
+        queryClient.invalidateQueries({ queryKey: ["clients"] }),
+        queryClient.invalidateQueries({ queryKey: ["client", clientId] }),
+      ]);
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
   const update = useMutation({
     mutationFn: async (patch: Record<string, unknown>) => {
       if (!selectedId) throw new Error("Select an enquiry first.");
@@ -134,6 +153,18 @@ function WebsiteEnquiries() {
           <div className="flex flex-wrap gap-2">
             {selected.phone ? <><a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" href={`tel:${selected.phone}`}><Phone className="h-4 w-4" />Call</a><a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" target="_blank" rel="noreferrer" href={`https://wa.me/${String(selected.phone).replace(/\D/g,"").replace(/^0/,"256")}`}><MessageCircle className="h-4 w-4" />WhatsApp</a></> : null}
             {selected.email ? <a className="inline-flex items-center gap-1 text-sm text-primary hover:underline" href={`mailto:${selected.email}`}><Mail className="h-4 w-4" />Email</a> : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/20 p-3">
+            {selected.client_id ? (
+              <Button asChild size="sm"><Link to="/clients/$clientId" params={{ clientId: selected.client_id }}>Open linked client record</Link></Button>
+            ) : canConvert ? (
+              <Button size="sm" disabled={convertToClient.isPending || !selected.phone} onClick={() => convertToClient.mutate(selected.id)}>
+                {convertToClient.isPending ? "Creating client record…" : "Convert to client record"}
+              </Button>
+            ) : null}
+            <span className="text-xs text-muted-foreground">
+              {selected.client_id ? "This enquiry is now connected to the Client Register." : !selected.phone ? "A valid phone number is required before conversion." : canConvert ? "Creates or links a client record and carries the enquiry into the client workflow." : "You need client creation permission to convert this enquiry."}
+            </span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 text-sm">
             <div><Label>Email</Label><p>{selected.email || "Not supplied"}</p></div><div><Label>Phone</Label><p>{selected.phone || "Not supplied"}</p></div>
