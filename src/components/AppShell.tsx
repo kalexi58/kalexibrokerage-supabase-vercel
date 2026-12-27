@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   Archive,
@@ -161,6 +161,8 @@ function iconForPage(title: string): LucideIcon {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const activitySessionId = useRef<string | null>(null);
+  const lastActivityAt = useRef(Date.now());
   const { data: session } = useSession();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -170,6 +172,80 @@ export function AppShell({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    const userId = session?.userId;
+    if (!userId) return;
+
+    let mounted = true;
+    let interval: ReturnType<typeof setInterval> | undefined;
+    let sessionId: string | null = null;
+
+    const recordInteraction = () => {
+      lastActivityAt.current = Date.now();
+    };
+
+    const heartbeat = async () => {
+      if (!sessionId) return;
+      const visible = document.visibilityState === "visible";
+      const active = Date.now() - lastActivityAt.current < 5 * 60 * 1000;
+      const { error } = await supabase.rpc("heartbeat_activity_session", {
+        p_session_id: sessionId,
+        p_is_visible: visible,
+        p_is_active: active,
+      });
+      if (error) console.error("[Kalexi activity heartbeat failed]", error);
+    };
+
+    const closeSession = async () => {
+      if (!sessionId) return;
+      const id = sessionId;
+      sessionId = null;
+      if (activitySessionId.current === id) activitySessionId.current = null;
+      const visible = document.visibilityState === "visible";
+      const active = Date.now() - lastActivityAt.current < 5 * 60 * 1000;
+      const { error } = await supabase.rpc("end_activity_session", {
+        p_session_id: id,
+        p_is_visible: visible,
+        p_is_active: active,
+      });
+      if (error) console.error("[Kalexi activity session could not be closed]", error);
+    };
+
+    const startSession = async () => {
+      const { data, error } = await supabase.rpc("start_activity_session");
+      if (error) {
+        console.error("[Kalexi activity session could not be started]", error);
+        return;
+      }
+      if (!mounted) {
+        await supabase.rpc("end_activity_session", {
+          p_session_id: data,
+          p_is_visible: document.visibilityState === "visible",
+          p_is_active: false,
+        });
+        return;
+      }
+      sessionId = data;
+      activitySessionId.current = data;
+      interval = setInterval(() => void heartbeat(), 60_000);
+    };
+
+    const onVisibilityChange = () => void heartbeat();
+    const events = ["pointerdown", "keydown", "scroll", "touchstart"];
+    events.forEach((event) => window.addEventListener(event, recordInteraction, { passive: true }));
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    void startSession();
+
+    return () => {
+      mounted = false;
+      if (interval) clearInterval(interval);
+      events.forEach((event) => window.removeEventListener(event, recordInteraction));
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      void closeSession();
+    };
+  }, [session?.userId]);
+
 
 
   useEffect(() => {
@@ -188,6 +264,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const role = primaryRole(roles);
 
   async function signOut() {
+    if (activitySessionId.current) {
+      const id = activitySessionId.current;
+      activitySessionId.current = null;
+      await supabase.rpc("end_activity_session", {
+        p_session_id: id,
+        p_is_visible: document.visibilityState === "visible",
+        p_is_active: Date.now() - lastActivityAt.current < 5 * 60 * 1000,
+      });
+    }
     await queryClient.cancelQueries();
     queryClient.clear();
     await supabase.auth.signOut();
