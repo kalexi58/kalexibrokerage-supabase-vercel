@@ -390,10 +390,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             @media (prefers-reduced-motion:reduce) { .kalexi-seasonal-christmas::before { animation:none; } }
             @keyframes kalexi-workspace-float { 0%,100% { transform:translate3d(0,0,0) scale(1); } 50% { transform:translate3d(18px,-18px,0) scale(1.05); } }
             @keyframes kalexi-workspace-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+            @keyframes kalexi-icon-sheen { from { transform:translateX(-160%) rotate(18deg); } to { transform:translateX(180%) rotate(18deg); } }
             .kalexi-workspace-content { animation:kalexi-workspace-enter .42s cubic-bezier(.2,.7,.2,1) both; perspective:1400px; transform-style:preserve-3d; }
+            .kalexi-workspace-content .page-header > div:first-child > div:first-child { position:relative; overflow:hidden; isolation:isolate; }
+            .kalexi-workspace-content .page-header > div:first-child > div:first-child::after { content:""; position:absolute; inset:-45% auto -45% -35%; width:32%; background:linear-gradient(90deg,transparent,rgba(255,255,255,.72),transparent); transform:translateX(-160%) rotate(18deg); pointer-events:none; }
+            .kalexi-workspace-content .page-header:hover > div:first-child > div:first-child::after { animation:kalexi-icon-sheen .85s ease-out both; }
+            .kalexi-workspace-content button svg, .kalexi-workspace-content a svg { transition:transform .2s ease, filter .2s ease; }
+            .kalexi-workspace-content button:hover svg, .kalexi-workspace-content a:hover svg { transform:translateY(-1px) scale(1.08); filter:drop-shadow(0 2px 3px rgba(13,148,136,.18)); }
             .kalexi-workspace-content [data-slot="card"], .kalexi-workspace-content .rounded-2xl.border, .kalexi-workspace-content .rounded-xl.border { transition:transform .24s ease, box-shadow .24s ease, border-color .24s ease; transform-style:preserve-3d; }
             .kalexi-workspace-content [data-slot="card"]:hover, .kalexi-workspace-content .rounded-2xl.border:hover { transform:translateY(-2px) translateZ(4px) rotateX(.18deg); box-shadow:0 16px 36px rgba(15,47,70,.09); border-color:rgba(13,148,136,.24); }
-            @media (prefers-reduced-motion:reduce) { .kalexi-workspace-content, .kalexi-workspace-content [data-slot="card"], .kalexi-workspace-content .rounded-2xl.border, .kalexi-workspace-content .rounded-xl.border { animation:none !important; transition:none !important; transform:none !important; } }
+            @media (prefers-reduced-motion:reduce) { .kalexi-workspace-content, .kalexi-workspace-content [data-slot="card"], .kalexi-workspace-content .rounded-2xl.border, .kalexi-workspace-content .rounded-xl.border, .kalexi-workspace-content button svg, .kalexi-workspace-content a svg { animation:none !important; transition:none !important; transform:none !important; filter:none !important; } }
           `}</style>
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
             <div className="absolute -right-32 -top-32 h-[28rem] w-[28rem] rounded-full bg-cyan-300/10 blur-3xl animate-[kalexi-workspace-float_19s_ease-in-out_infinite]" />
