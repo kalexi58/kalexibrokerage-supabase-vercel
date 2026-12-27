@@ -105,6 +105,21 @@ function ClientDetail() {
     },
   });
 
+  const propertyMatches = useQuery({
+    queryKey: ["client-property-matches", clientId, requirements.data?.map(item => item.id).join(",")],
+    enabled: !!client.data && allows(access, "requirements.view") && allows(access, "properties.view") && Boolean(requirements.data?.length),
+    queryFn: async () => {
+      const requirementIds = (requirements.data ?? []).map(item => item.id);
+      if (!requirementIds.length) return [];
+      const { data, error } = await (supabase as any).from("property_requirement_matches")
+        .select("id, requirement_id, property_id, score, reasons, status, properties(id, property_ref, name, category, location, asking_price, currency, verification_status)")
+        .in("requirement_id", requirementIds)
+        .order("score", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const websiteEnquiries = useQuery({
     queryKey: ["client-website-enquiries", clientId],
     enabled: !!client.data && allows(access, "website_enquiries.view"),
@@ -475,6 +490,15 @@ function ClientDetail() {
           {!requirements.isLoading && !requirements.isError && !requirements.data?.length ? <Empty label="No structured requirements linked to this client." /> : null}
           <div className="space-y-3">{requirements.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><Link to="/requirements/$requirementId" params={{ requirementId: item.id }} className="break-words font-semibold text-primary hover:underline">{item.title}</Link><span className="ref-mono text-xs text-muted-foreground">{item.requirement_ref}</span></div><DetailGrid items={[["Sector", item.sector], ["Budget minimum", item.budget_min === null ? "—" : formatMoney(item.budget_min, item.currency)], ["Budget maximum", item.budget_max === null ? "—" : formatMoney(item.budget_max, item.currency)], ["Location", item.location], ["Quantity", item.quantity], ["Deadline", item.deadline], ["Priority", item.priority], ["Status", item.status]]} />{item.description ? <p className="mt-3 whitespace-pre-wrap break-words text-sm">{item.description}</p> : null}{item.specifications ? <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.specifications}</p> : null}</div>)}</div>
         </Section>
+
+        {allows(access, "properties.view") ? <Section title="Matched registered properties" description="Property listings that fit the client's real-estate requirements" count={propertyMatches.data?.length}>
+          <LoadingOrError query={propertyMatches} label="property matches" />
+          {!propertyMatches.isLoading && !propertyMatches.isError && !propertyMatches.data?.length ? <Empty label="No registered property matches are linked to this client's requirements yet." /> : null}
+          <div className="space-y-2">{propertyMatches.data?.map((match: any) => <div key={match.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+            <div className="min-w-0"><Link to="/properties/$propertyId" params={{ propertyId: match.property_id }} className="font-medium text-primary hover:underline">{match.properties?.name || "Registered property"}</Link><p className="ref-mono text-xs text-muted-foreground">{match.properties?.property_ref} · {match.properties?.category} · {match.properties?.location}</p><p className="mt-1 text-xs text-muted-foreground">{Array.isArray(match.reasons) ? match.reasons.join(" · ") : fmt(match.reasons)}</p></div>
+            <div className="flex items-center gap-2"><span className="text-xs font-semibold">{match.score}% match</span><StatusPill value={match.status}/></div>
+          </div>)}</div>
+        </Section> : null}
 
         <Section title="Matched opportunities" description="Opportunities suggested from the client's structured requirements" count={opportunityMatches.data?.length}>
           <LoadingOrError query={opportunityMatches} label="opportunity matches" />
