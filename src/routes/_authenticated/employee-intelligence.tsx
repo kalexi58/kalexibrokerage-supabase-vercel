@@ -95,6 +95,65 @@ function withinPeriod(value: string, start: string, end: string) {
   return timestamp >= new Date(start).getTime() && timestamp <= new Date(end).getTime();
 }
 
+type ActivitySession = {
+  user_id: string;
+  started_at: string;
+  last_seen_at: string;
+  ended_at: string | null;
+  online_seconds: number;
+  active_seconds: number;
+};
+type ActivityPerson = { id: string; name: string; type: "Employee" | "Agent"; department: string | null };
+
+async function fetchActivityTime(period: Period) {
+  const { start, end } = periodBounds(period);
+  const [sessionsResult, profilesResult, agentsResult] = await Promise.all([
+    supabase.from("user_activity_sessions").select("user_id, started_at, last_seen_at, ended_at, online_seconds, active_seconds").gte("started_at", start).lte("started_at", end),
+    supabase.from("profiles").select("id, full_name, department"),
+    supabase.from("agents").select("user_id, full_name, status"),
+  ]);
+  if (sessionsResult.error) throw sessionsResult.error;
+  if (profilesResult.error) throw profilesResult.error;
+  if (agentsResult.error) throw agentsResult.error;
+
+  const agentIds = new Set((agentsResult.data ?? []).map((agent) => agent.user_id).filter(Boolean));
+  const people = new Map<string, ActivityPerson>();
+  for (const profile of profilesResult.data ?? []) {
+    people.set(profile.id, {
+      id: profile.id,
+      name: profile.full_name,
+      type: agentIds.has(profile.id) ? "Agent" : "Employee",
+      department: profile.department,
+    });
+  }
+  for (const agent of agentsResult.data ?? []) {
+    if (agent.user_id && !people.has(agent.user_id)) {
+      people.set(agent.user_id, { id: agent.user_id, name: agent.full_name, type: "Agent", department: null });
+    }
+  }
+
+  const totals = new Map<string, { online: number; active: number; sessions: number; lastSeen: string; currentlyOnline: boolean }>();
+  for (const item of (sessionsResult.data ?? []) as ActivitySession[]) {
+    const current = totals.get(item.user_id) ?? { online: 0, active: 0, sessions: 0, lastSeen: item.last_seen_at, currentlyOnline: false };
+    current.online += item.online_seconds;
+    current.active += item.active_seconds;
+    current.sessions += 1;
+    if (new Date(item.last_seen_at) > new Date(current.lastSeen)) current.lastSeen = item.last_seen_at;
+    if (!item.ended_at && Date.now() - new Date(item.last_seen_at).getTime() < 150_000) current.currentlyOnline = true;
+    totals.set(item.user_id, current);
+  }
+  return Array.from(totals.entries()).map(([userId, totals]) => ({
+    ...(people.get(userId) ?? { id: userId, name: "Unknown account", type: "Employee" as const, department: null }),
+    ...totals,
+  })).sort((a, b) => b.active - a.active);
+}
+
+function formatHours(seconds: number) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return `${hours}h ${minutes.toString().padStart(2, "0")}m`;
+}
+
 async function fetchEmployeeMetrics(
   permissions: { clients: boolean; properties: boolean; finance: boolean; tasks: boolean },
   period: Period,
@@ -238,6 +297,16 @@ function EmployeeIntelligence() {
   const canViewFinance = allows(access, "finance.view");
   const canViewTasks = allows(access, "tasks.view");
 
+  const activityTimeQuery = useQuery({
+    queryKey: ["employee-activity-time", period, session?.userId],
+    enabled: authorized,
+    refetchInterval: 60_000,
+    queryFn: () => fetchActivityTime(period),
+  });
+  const activityRankings = activityTimeQuery.data ?? [];
+  const totalOnlineSeconds = activityRankings.reduce((sum, item) => sum + item.online, 0);
+  const totalActiveSeconds = activityRankings.reduce((sum, item) => sum + item.active, 0);
+
   const query = useQuery({
     queryKey: [
       "employee-intelligence",
@@ -366,6 +435,52 @@ function EmployeeIntelligence() {
           icon={ClipboardCheck}
         />
       </div>
+
+
+      <Card className="mb-5 shadow-[var(--shadow-panel)]">
+        <CardContent className="p-5">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-semibold">Staff & agent time in system</h2>
+              <p className="text-sm text-muted-foreground">
+                Automatic login sessions · online time and active time · {PERIOD_LABEL[period]}
+              </p>
+            </div>
+            <div className="flex gap-4 text-right text-sm">
+              <div><p className="text-xs text-muted-foreground">Online time</p><p className="font-semibold">{formatHours(totalOnlineSeconds)}</p></div>
+              <div><p className="text-xs text-muted-foreground">Active time</p><p className="font-semibold">{formatHours(totalActiveSeconds)}</p></div>
+            </div>
+          </div>
+          {activityTimeQuery.isLoading ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">Loading recorded sessions…</p>
+          ) : activityTimeQuery.isError ? (
+            <p className="py-6 text-center text-sm text-destructive">Activity time could not be loaded. Check the activity-session database setup and permissions.</p>
+          ) : activityRankings.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] text-sm">
+                <thead className="text-left text-xs text-muted-foreground">
+                  <tr><th className="py-2 pr-3">Rank / Account</th><th className="py-2 pr-3">Type</th><th className="py-2 pr-3">Online time</th><th className="py-2 pr-3">Active time</th><th className="py-2 pr-3">Sessions</th><th className="py-2">Status</th></tr>
+                </thead>
+                <tbody>
+                  {activityRankings.map((item, index) => (
+                    <tr key={item.id} className="border-t">
+                      <td className="py-3 pr-3"><span className="mr-2 text-muted-foreground">#{index + 1}</span><span className="font-medium">{item.name}</span><span className="block pl-8 text-xs text-muted-foreground">{item.department || "Department not set"}</span></td>
+                      <td className="py-3 pr-3">{item.type}</td>
+                      <td className="py-3 pr-3 tabular-nums">{formatHours(item.online)}</td>
+                      <td className="py-3 pr-3 font-semibold tabular-nums">{formatHours(item.active)}</td>
+                      <td className="py-3 pr-3 tabular-nums">{item.sessions}</td>
+                      <td className="py-3">{item.currentlyOnline ? <span className="text-emerald-600">Online</span> : <span className="text-muted-foreground">Offline</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="py-8 text-center text-sm text-muted-foreground">No login sessions have been recorded for this period yet. New sessions will appear automatically as users open their workspace.</p>
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">Active time counts visible workspace use with recent interaction. Online time counts the workspace tab while it is visible. This is a system-usage measure, not proof of work performed.</p>
+        </CardContent>
+      </Card>
 
       {query.isError ? (
         <ErrorState
