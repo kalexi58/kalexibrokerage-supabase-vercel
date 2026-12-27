@@ -89,6 +89,22 @@ function ClientDetail() {
     },
   });
 
+  const opportunityMatches = useQuery({
+    queryKey: ["client-opportunity-matches", clientId, requirements.data?.map(item => item.id).join(",")],
+    enabled: !!client.data && allows(access, "requirements.view") && Boolean(requirements.data?.length),
+    queryFn: async () => {
+      const requirementIds = (requirements.data ?? []).map(item => item.id);
+      if (!requirementIds.length) return [];
+      const { data, error } = await supabase.from("opportunity_matches")
+        .select("id, requirement_id, opportunity_id, score, status, created_at, opportunities(opportunity_ref, title, status)")
+        .in("requirement_id", requirementIds)
+        .is("archived_at", null)
+        .order("score", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const communications = useQuery({
     queryKey: ["client-communications", clientId],
     enabled: !!client.data && allows(access, "clients.view"),
@@ -257,6 +273,29 @@ function ClientDetail() {
   const kycVerified = ["verified", "approved", "complete", "completed"].includes(String(c.kyc_status ?? "").toLowerCase());
   const completenessFields = [c.full_name, c.phone, c.email, c.company_name, c.address, c.id_type, c.id_number, c.sector, c.client_type, c.requirement];
   const completeness = Math.round((completenessFields.filter((value) => String(value ?? "").trim().length > 0).length / completenessFields.length) * 100);
+
+  const activeRequirements = (requirements.data ?? []).filter((item) => !["closed", "fulfilled", "cancelled"].includes(item.status.toLowerCase()));
+  const activeDeals = (deals.data ?? []).filter((item) => !["closed", "cancelled", "completed"].includes(item.status.toLowerCase()));
+  const acceptedMatches = (opportunityMatches.data ?? []).filter((item) => !["rejected", "dismissed", "archived"].includes(String(item.status).toLowerCase()));
+  const hasFinancialRecord = Boolean((transactions.data?.length ?? 0) + (invoices.data?.length ?? 0));
+  const journeySteps = [
+    { title: "Client registered", state: "complete", detail: `Official record ${c.client_ref} created.` },
+    { title: "Identity & due diligence", state: kycVerified ? "complete" : openVerifications.length ? "progress" : "attention", detail: kycVerified ? "KYC is marked verified." : openVerifications.length ? `${openVerifications.length} verification case(s) remain open.` : "Identity verification still needs to be recorded." },
+    { title: "Requirements captured", state: requirements.data?.length ? "complete" : "attention", detail: requirements.data?.length ? `${activeRequirements.length} active requirement(s) linked.` : "Record what the client wants to buy, sell, lease or source." },
+    { title: "Matching & property review", state: acceptedMatches.length ? "complete" : requirements.data?.length ? "progress" : "waiting", detail: acceptedMatches.length ? `${acceptedMatches.length} opportunity match(es) are linked.` : requirements.data?.length ? "No active opportunity matches are recorded yet." : "This follows requirement capture." },
+    { title: "Negotiation & deal", state: deals.data?.length ? "complete" : requirements.data?.length ? "progress" : "waiting", detail: deals.data?.length ? `${activeDeals.length} active deal(s) in the pipeline.` : "Create a deal when the client and opportunity are ready for negotiation." },
+    { title: "Financial records & close", state: hasFinancialRecord ? "complete" : deals.data?.length ? "progress" : "waiting", detail: hasFinancialRecord ? "Client-linked transactions or invoices are recorded." : "Record invoices and payments against the client or deal when applicable." },
+  ] as const;
+  const nextJourneyStep = journeySteps.find((step) => step.state !== "complete");
+  const journeyEvents: { id: string; label: string; detail: string; date: string; href?: string }[] = [];
+  for (const item of requirements.data ?? []) journeyEvents.push({ id: `req-${item.id}`, label: "Requirement recorded", detail: `${item.requirement_ref} · ${item.title}`, date: item.created_at, href: `/requirements/${item.id}` });
+  for (const item of properties.data ?? []) journeyEvents.push({ id: `property-${item.id}`, label: "Property registered", detail: `${item.property_ref} · ${item.name}`, date: item.created_at, href: `/properties/${item.id}` });
+  for (const item of deals.data ?? []) journeyEvents.push({ id: `deal-${item.id}`, label: "Deal opened", detail: `${item.deal_ref} · ${item.title}`, date: item.created_at, href: `/deals/${item.id}` });
+  for (const item of communications.data ?? []) journeyEvents.push({ id: `communication-${item.id}`, label: "Client interaction", detail: `${item.channel} · ${item.subject || item.body.slice(0, 100)}`, date: item.occurred_at });
+  for (const item of verifications.data ?? []) journeyEvents.push({ id: `verification-${item.id}`, label: "Verification case opened", detail: `${item.case_ref} · ${item.subject}`, date: item.created_at });
+  for (const item of transactions.data ?? []) journeyEvents.push({ id: `transaction-${item.id}`, label: "Financial transaction recorded", detail: `${item.transaction_ref} · ${formatMoney(item.amount, item.currency)}`, date: item.created_at });
+  for (const item of tasks.data ?? []) journeyEvents.push({ id: `task-${item.id}`, label: "Follow-up task created", detail: item.title, date: item.created_at });
+  journeyEvents.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   const assessment: { level: "Attention" | "In progress" | "Recorded"; message: string; detail: string }[] = [];
   if (!kycVerified) assessment.push({ level: "Attention", message: "Identity / KYC is not marked verified", detail: "Review identity information and complete the required verification checks before relying on this client record." });
   if (!risks.isLoading && activeRisks.some((item) => ["high", "critical"].includes(item.severity.toLowerCase()))) assessment.push({ level: "Attention", message: "High-severity risk case remains open", detail: "A risk officer should review the open case and record a documented outcome." });
@@ -300,6 +339,48 @@ function ClientDetail() {
         description={`${c.client_ref} · ${c.client_type} · ${c.sector}`}
         actions={<div className="flex w-full flex-wrap gap-2 sm:w-auto">{allows(access, "clients.edit") ? <ClientEditor client={c} /> : null}<Button asChild variant="outline"><Link to="/clients/$clientId/acknowledgement" params={{ clientId }}>Registration acknowledgement</Link></Button></div>}
       />
+
+
+      <Section title="Client journey" description="A single operational view from registration through verification, requirements, matching, negotiation and payment">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {journeySteps.map((step, index) => (
+            <div key={step.title} className="flex min-w-0 gap-3 rounded-xl border bg-muted/20 p-3">
+              <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-bold ${step.state === "complete" ? "bg-emerald-100 text-emerald-700" : step.state === "attention" ? "bg-amber-100 text-amber-800" : step.state === "progress" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
+                {step.state === "complete" ? "✓" : index + 1}
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{step.title}</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{step.detail}</p>
+                <p className={`mt-2 text-[10px] font-semibold uppercase tracking-wide ${step.state === "complete" ? "text-emerald-700" : step.state === "attention" ? "text-amber-700" : "text-muted-foreground"}`}>
+                  {step.state === "complete" ? "Recorded" : step.state === "attention" ? "Action required" : step.state === "progress" ? "In progress" : "Waiting"}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+        {nextJourneyStep ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/[0.04] p-4">
+            <div><p className="text-[10px] font-semibold uppercase tracking-wide text-primary">Next workflow step</p><p className="mt-1 font-semibold">{nextJourneyStep.title}</p><p className="mt-1 text-xs text-muted-foreground">{nextJourneyStep.detail}</p></div>
+            <span className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">Continue client journey</span>
+          </div>
+        ) : null}
+      </Section>
+
+      <Section title="Recent client activity" description="A combined timeline of linked records and interactions" count={journeyEvents.length}>
+        {!journeyEvents.length ? <Empty label="New client activity will appear here as requirements, properties, deals, tasks and communications are recorded." /> : (
+          <div className="space-y-0">
+            {journeyEvents.slice(0, 12).map((event, index) => (
+              <div key={event.id} className="relative flex gap-3 pb-4 last:pb-0">
+                <div className="relative flex w-4 shrink-0 justify-center"><span className="mt-1.5 h-2.5 w-2.5 rounded-full bg-primary"/>{index < Math.min(journeyEvents.length, 12) - 1 ? <span className="absolute top-4 h-full w-px bg-border"/> : null}</div>
+                <div className="min-w-0 flex-1 rounded-lg border bg-card px-3 py-2.5">
+                  <div className="flex flex-wrap items-start justify-between gap-2"><p className="text-sm font-semibold">{event.href ? <Link to={event.href as any} className="text-primary hover:underline">{event.label}</Link> : event.label}</p><time className="text-[10px] text-muted-foreground">{fmtDate(event.date)}</time></div>
+                  <p className="mt-1 break-words text-xs text-muted-foreground">{event.detail}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
 
       <div className="mb-5 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
@@ -378,7 +459,7 @@ function ClientDetail() {
         <Section title="Structured requirements" description="Budget, location, specifications and delivery expectations" count={requirements.data?.length}>
           <LoadingOrError query={requirements} label="requirements" />
           {!requirements.isLoading && !requirements.isError && !requirements.data?.length ? <Empty label="No structured requirements linked to this client." /> : null}
-          <div className="space-y-3">{requirements.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="break-words">{item.title}</strong><span className="ref-mono text-xs text-muted-foreground">{item.requirement_ref}</span></div><DetailGrid items={[["Sector", item.sector], ["Budget minimum", item.budget_min === null ? "—" : formatMoney(item.budget_min, item.currency)], ["Budget maximum", item.budget_max === null ? "—" : formatMoney(item.budget_max, item.currency)], ["Location", item.location], ["Quantity", item.quantity], ["Deadline", item.deadline], ["Priority", item.priority], ["Status", item.status]]} />{item.description ? <p className="mt-3 whitespace-pre-wrap break-words text-sm">{item.description}</p> : null}{item.specifications ? <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.specifications}</p> : null}</div>)}</div>
+          <div className="space-y-3">{requirements.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><Link to="/requirements/$requirementId" params={{ requirementId: item.id }} className="break-words font-semibold text-primary hover:underline">{item.title}</Link><span className="ref-mono text-xs text-muted-foreground">{item.requirement_ref}</span></div><DetailGrid items={[["Sector", item.sector], ["Budget minimum", item.budget_min === null ? "—" : formatMoney(item.budget_min, item.currency)], ["Budget maximum", item.budget_max === null ? "—" : formatMoney(item.budget_max, item.currency)], ["Location", item.location], ["Quantity", item.quantity], ["Deadline", item.deadline], ["Priority", item.priority], ["Status", item.status]]} />{item.description ? <p className="mt-3 whitespace-pre-wrap break-words text-sm">{item.description}</p> : null}{item.specifications ? <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.specifications}</p> : null}</div>)}</div>
         </Section>
 
         {allows(access, "properties.view") ? <Section title="Linked properties and assets" description="Property records linked to this client" count={properties.data?.length}>
@@ -390,7 +471,7 @@ function ClientDetail() {
         <Section title="Deal history" description="Pipeline stage, value and closing information" count={deals.data?.length}>
           <LoadingOrError query={deals} label="deal history" />
           {!deals.isLoading && !deals.isError && !deals.data?.length ? <Empty label="No deals are linked to this client." /> : null}
-          <div className="space-y-3">{deals.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><p className="font-semibold">{item.title}</p><p className="ref-mono text-xs text-muted-foreground">{item.deal_ref}</p></div><StatusPill value={item.status} /></div><DetailGrid items={[["Sector", item.sector], ["Stage", item.stage], ["Value", item.value === null ? "—" : formatMoney(item.value, item.currency)], ["Commission rate", item.commission_rate === null ? "—" : `${item.commission_rate}%`], ["Expected close", item.expected_close], ["Closed at", fmtDate(item.closed_at)], ["Outcome", item.close_outcome]]} />{item.notes ? <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.notes}</p> : null}</div>)}</div>
+          <div className="space-y-3">{deals.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><Link to="/deals/$dealId" params={{ dealId: item.id }} className="font-semibold text-primary hover:underline">{item.title}</Link><p className="ref-mono text-xs text-muted-foreground">{item.deal_ref}</p></div><StatusPill value={item.status} /></div><DetailGrid items={[["Sector", item.sector], ["Stage", item.stage], ["Value", item.value === null ? "—" : formatMoney(item.value, item.currency)], ["Commission rate", item.commission_rate === null ? "—" : `${item.commission_rate}%`], ["Expected close", item.expected_close], ["Closed at", fmtDate(item.closed_at)], ["Outcome", item.close_outcome]]} />{item.notes ? <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.notes}</p> : null}</div>)}</div>
         </Section>
 
         <Section title="Verification and KYC cases" description="Due diligence cases and recorded findings" count={verifications.data?.length}>
