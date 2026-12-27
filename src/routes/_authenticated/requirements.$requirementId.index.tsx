@@ -499,7 +499,8 @@ function RequirementDetail() {
         </Panel>
 
         {allows(access, "properties.view") ? (
-          <Panel title="Matched registered properties" description="Available property records scored against the client's real-estate requirement">
+          <Panel title="Matched registered properties">
+            <p className="mb-3 text-xs text-muted-foreground">Available property records scored against the client's real-estate requirement.</p>
             {propertyMatches.isLoading ? <p className="text-sm text-muted-foreground">Loading property matches…</p> : propertyMatches.isError ? <p className="text-sm text-destructive">Property matches could not be loaded.</p> : propertyMatches.data?.length ? (
               <div className="space-y-3">
                 {propertyMatches.data.map((match: any) => (
@@ -515,7 +516,7 @@ function RequirementDetail() {
                       <p className="text-xs text-muted-foreground">{match.properties?.asking_price == null ? "Price not recorded" : formatMoney(match.properties.asking_price, match.properties.currency ?? "UGX")} · {match.properties?.verification_status ?? "Verification pending"}</p>
                       <StatusPill value={match.status}/>
                     </div>
-                    <ul className="mt-2 list-disc pl-4 text-xs text-muted-foreground">{(match.reasons as string[] ?? []).map((reason, index) => <li key={index}>{reason}</li>)}</ul>
+                    <ul className="mt-2 list-disc pl-4 text-xs text-muted-foreground">{((match.reasons as string[]) ?? []).map((reason, index) => <li key={index}>{reason}</li>)}</ul>
                   </div>
                 ))}
               </div>
