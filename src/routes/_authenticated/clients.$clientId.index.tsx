@@ -105,6 +105,19 @@ function ClientDetail() {
     },
   });
 
+  const websiteEnquiries = useQuery({
+    queryKey: ["client-website-enquiries", clientId],
+    enabled: !!client.data && allows(access, "website_enquiries.view"),
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("website_enquiries")
+        .select("id, reference, service, status, received_at, converted_at")
+        .eq("client_id", clientId)
+        .order("received_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const communications = useQuery({
     queryKey: ["client-communications", clientId],
     enabled: !!client.data && allows(access, "clients.view"),
@@ -289,6 +302,7 @@ function ClientDetail() {
   const nextJourneyStep = journeySteps.find((step) => step.state !== "complete");
   const journeyEvents: { id: string; label: string; detail: string; date: string; href?: string }[] = [];
   for (const item of requirements.data ?? []) journeyEvents.push({ id: `req-${item.id}`, label: "Requirement recorded", detail: `${item.requirement_ref} · ${item.title}`, date: item.created_at, href: `/requirements/${item.id}` });
+  for (const item of websiteEnquiries.data ?? []) journeyEvents.push({ id: `enquiry-${item.id}`, label: "Website enquiry received", detail: `${item.reference || "Website enquiry"} · ${item.service || item.status}`, date: item.received_at || item.converted_at || c.created_at });
   for (const item of properties.data ?? []) journeyEvents.push({ id: `property-${item.id}`, label: "Property registered", detail: `${item.property_ref} · ${item.name}`, date: item.created_at, href: `/properties/${item.id}` });
   for (const item of deals.data ?? []) journeyEvents.push({ id: `deal-${item.id}`, label: "Deal opened", detail: `${item.deal_ref} · ${item.title}`, date: item.created_at, href: `/deals/${item.id}` });
   for (const item of communications.data ?? []) journeyEvents.push({ id: `communication-${item.id}`, label: "Client interaction", detail: `${item.channel} · ${item.subject || item.body?.slice(0, 100) || "Client interaction"}`, date: item.occurred_at });
@@ -460,6 +474,18 @@ function ClientDetail() {
           <LoadingOrError query={requirements} label="requirements" />
           {!requirements.isLoading && !requirements.isError && !requirements.data?.length ? <Empty label="No structured requirements linked to this client." /> : null}
           <div className="space-y-3">{requirements.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><Link to="/requirements/$requirementId" params={{ requirementId: item.id }} className="break-words font-semibold text-primary hover:underline">{item.title}</Link><span className="ref-mono text-xs text-muted-foreground">{item.requirement_ref}</span></div><DetailGrid items={[["Sector", item.sector], ["Budget minimum", item.budget_min === null ? "—" : formatMoney(item.budget_min, item.currency)], ["Budget maximum", item.budget_max === null ? "—" : formatMoney(item.budget_max, item.currency)], ["Location", item.location], ["Quantity", item.quantity], ["Deadline", item.deadline], ["Priority", item.priority], ["Status", item.status]]} />{item.description ? <p className="mt-3 whitespace-pre-wrap break-words text-sm">{item.description}</p> : null}{item.specifications ? <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.specifications}</p> : null}</div>)}</div>
+        </Section>
+
+        <Section title="Matched opportunities" description="Opportunities suggested from the client's structured requirements" count={opportunityMatches.data?.length}>
+          <LoadingOrError query={opportunityMatches} label="opportunity matches" />
+          {!opportunityMatches.isLoading && !opportunityMatches.isError && !opportunityMatches.data?.length ? <Empty label="No opportunity matches are recorded yet. Matches are generated when requirements are captured or refreshed." /> : null}
+          <div className="space-y-2">{opportunityMatches.data?.map((item) => {
+            const opportunity = item.opportunities as { opportunity_ref?: string; title?: string; status?: string } | null;
+            return <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+              <div className="min-w-0"><Link to="/opportunities/$opportunityId" params={{ opportunityId: item.opportunity_id }} className="font-medium text-primary hover:underline">{opportunity?.title || "Matched opportunity"}</Link><p className="ref-mono text-xs text-muted-foreground">{opportunity?.opportunity_ref || item.opportunity_id}</p><p className="mt-1 text-xs text-muted-foreground">{Array.isArray(item.reasons) ? item.reasons.join(" · ") : fmt(item.reasons)}</p></div>
+              <div className="flex items-center gap-2"><span className="text-xs font-semibold tabular-nums">{item.score}% match</span><StatusPill value={item.status}/></div>
+            </div>;
+          })}</div>
         </Section>
 
         {allows(access, "properties.view") ? <Section title="Linked properties and assets" description="Property records linked to this client" count={properties.data?.length}>
