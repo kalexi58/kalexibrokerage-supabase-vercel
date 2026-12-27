@@ -204,13 +204,22 @@ function NewRequirement() {
         if (matchError) throw matchError;
       }
 
+      let propertyMatchesCount = 0;
+      if (allows(access, "properties.view")) {
+        const { data: propertyMatchCount, error: propertyMatchError } = await (supabase as any).rpc("match_requirement_properties", {
+          p_requirement_id: reqRow.id,
+        });
+        if (propertyMatchError) throw propertyMatchError;
+        propertyMatchesCount = Number(propertyMatchCount ?? 0);
+      }
+
       await logAudit({
         actorId: session!.userId,
         actorEmail: session!.email,
         action: "requirement.created",
         entityType: "client_requirements",
         entityId: reqRow.id,
-        newValue: { title: v.title, sector: v.sector, matches: matches.length },
+        newValue: { title: v.title, sector: v.sector, opportunity_matches: matches.length, property_matches: propertyMatchesCount },
       });
 
       return reqRow;
@@ -235,7 +244,7 @@ function NewRequirement() {
     <AppShell>
       <PageHeader
         title="New client requirement"
-        description="Capture what the client needs — matching opportunities will be generated automatically."
+        description="Capture what the client needs — matching registered properties and opportunities will be generated automatically."
       />
 
       <Card className="max-w-3xl shadow-[var(--shadow-panel)]">
