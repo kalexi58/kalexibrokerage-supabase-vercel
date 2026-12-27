@@ -34,6 +34,8 @@ import {
   TrendingUp,
   UserPlus,
   Users,
+  Volume2,
+  VolumeX,
   Wallet,
   Wrench,
   X,
@@ -49,6 +51,7 @@ import { Button } from "@/components/ui/button";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { APP_VERSION_DISPLAY } from "@/lib/app-version";
 import { getMaintenanceStatus } from "@/lib/maintenance.functions";
+import { disableNotificationSound, enableNotificationSound, isNotificationSoundEnabled, playNotificationSound } from "@/lib/notification-sound";
 
 const NAV_ICONS: Record<string, LucideIcon> = {
   "/my-availability": CalendarDays,
@@ -161,6 +164,7 @@ function iconForPage(title: string): LucideIcon {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [messageSoundEnabled, setMessageSoundEnabled] = useState(false);
   const activitySessionId = useRef<string | null>(null);
   const lastActivityAt = useRef(Date.now());
   const { data: session } = useSession();
@@ -172,6 +176,39 @@ export function AppShell({ children }: { children: ReactNode }) {
     staleTime: 60_000,
   });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    setMessageSoundEnabled(isNotificationSoundEnabled());
+  }, [session?.userId]);
+
+  useEffect(() => {
+    if (!session?.userId) return;
+    const channel = supabase
+      .channel(`workspace-message-alerts-${session.userId}`)
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "staff_messages",
+      }, (payload) => {
+        const incoming = payload.new as { sender_id?: string };
+        if (incoming.sender_id && incoming.sender_id !== session.userId) {
+          playNotificationSound();
+        }
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [session?.userId]);
+
+  function toggleMessageSound() {
+    if (messageSoundEnabled) {
+      disableNotificationSound();
+      setMessageSoundEnabled(false);
+      return;
+    }
+    enableNotificationSound();
+    setMessageSoundEnabled(true);
+  }
+
 
   useEffect(() => {
     const userId = session?.userId;
@@ -401,10 +438,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             <KalexiMark className="h-7 w-7" />
             <span className="font-display text-sm font-semibold">Kalexi</span>
           </div>
-          <Button variant="outline" size="sm" onClick={signOut}>
-            <LogOut aria-hidden="true" className="mr-1.5 h-4 w-4" />
-            Sign out
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" aria-label={messageSoundEnabled ? "Turn message sounds off" : "Turn message sounds on"} title={messageSoundEnabled ? "Message sounds on" : "Message sounds off"} onClick={toggleMessageSound}>
+              {messageSoundEnabled ? <Volume2 className="h-4 w-4 text-primary"/> : <VolumeX className="h-4 w-4 text-muted-foreground"/>}
+            </Button>
+            <Button variant="outline" size="sm" onClick={signOut}>
+              <LogOut aria-hidden="true" className="mr-1.5 h-4 w-4" />
+              Sign out
+            </Button>
+          </div>
         </header>
 
         <header className="no-print relative z-[90] hidden h-[62px] shrink-0 items-center justify-between gap-5 border-b border-border/80 bg-card/90 px-6 backdrop-blur-xl md:flex">
@@ -414,6 +456,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <div className="flex min-w-0 flex-1 items-center justify-end gap-4">
             <div className="w-full max-w-[340px]"><GlobalSearch /></div>
+            <Button variant="ghost" size="icon" aria-label={messageSoundEnabled ? "Turn message sounds off" : "Turn message sounds on"} title={messageSoundEnabled ? "Message sounds on" : "Message sounds off"} onClick={toggleMessageSound}>
+              {messageSoundEnabled ? <Volume2 className="h-4 w-4 text-primary"/> : <VolumeX className="h-4 w-4 text-muted-foreground"/>}
+            </Button>
             <div className="hidden items-center gap-2 rounded-full border border-border/80 bg-background px-3 py-1.5 xl:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               <span className="text-xs font-medium text-muted-foreground">Secure workspace</span>
