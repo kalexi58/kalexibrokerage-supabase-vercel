@@ -39,19 +39,25 @@ export function playNotificationSound(): void {
     if (!AudioContextClass) return;
 
     const context = new AudioContextClass();
-    const start = context.currentTime;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = 880;
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.08, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.24);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start(start);
-    oscillator.stop(start + 0.26);
-    window.setTimeout(() => void context.close(), 400);
+    const notes = [
+      { frequency: 784, start: 0, duration: 0.14 },
+      { frequency: 988, start: 0.13, duration: 0.22 },
+    ];
+    for (const note of notes) {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      const startAt = context.currentTime + note.start;
+      oscillator.type = "sine";
+      oscillator.frequency.value = note.frequency;
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.exponentialRampToValueAtTime(0.065, startAt + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + note.duration);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(startAt);
+      oscillator.stop(startAt + note.duration + 0.02);
+    }
+    window.setTimeout(() => void context.close(), 650);
   } catch (error) {
     console.warn("[notifications] The browser could not play the notification sound.", error);
   }
