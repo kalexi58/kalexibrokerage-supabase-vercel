@@ -8,6 +8,12 @@ export type Database = {
   };
   public: {
     Tables: {
+      user_activity_sessions: {
+        Row: { id: string; user_id: string; started_at: string; last_seen_at: string; ended_at: string | null; online_seconds: number; active_seconds: number; created_at: string };
+        Insert: { id?: string; user_id: string; started_at?: string; last_seen_at?: string; ended_at?: string | null; online_seconds?: number; active_seconds?: number; created_at?: string };
+        Update: { id?: string; user_id?: string; started_at?: string; last_seen_at?: string; ended_at?: string | null; online_seconds?: number; active_seconds?: number; created_at?: string };
+        Relationships: [];
+      };
       company_branding: {
         Row: {
           accent_color: string;
@@ -3548,6 +3554,9 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      start_activity_session: { Args: Record<PropertyKey, never>; Returns: string };
+      heartbeat_activity_session: { Args: { p_session_id: string; p_is_visible?: boolean; p_is_active?: boolean }; Returns: undefined };
+      end_activity_session: { Args: { p_session_id: string; p_is_visible?: boolean; p_is_active?: boolean }; Returns: undefined };
       get_intelligence_reports: {
         Args: { p_limit?: number };
         Returns: {
