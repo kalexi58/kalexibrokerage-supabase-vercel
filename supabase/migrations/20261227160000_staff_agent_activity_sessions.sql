@@ -27,6 +27,7 @@ using (
   or public.has_role(auth.uid(),'super_admin')
   or public.has_role(auth.uid(),'management')
   or public.has_role(auth.uid(),'auditor')
+  or public.has_permission(auth.uid(),'admin.users')
 );
 
 create or replace function public.start_activity_session()
