@@ -21,6 +21,13 @@ export function rememberNotificationSoundPreference(): void {
     console.warn("[notifications] Could not save the sound preference.", error);
   }
 }
+export function disableNotificationSound(): void {
+  try {
+    window.localStorage.setItem(SOUND_PREFERENCE_KEY, "false");
+  } catch (error) {
+    console.warn("[notifications] Could not save the sound preference.", error);
+  }
+}
 
 export function playNotificationSound(): void {
   if (!isNotificationSoundEnabled()) return;
