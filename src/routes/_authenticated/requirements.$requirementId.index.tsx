@@ -100,6 +100,19 @@ function RequirementDetail() {
     },
   });
 
+  const propertyMatches = useQuery({
+    queryKey: ["requirement-property-matches", requirementId],
+    enabled: allows(access, "requirements.view") && allows(access, "properties.view"),
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("property_requirement_matches")
+        .select("id, property_id, score, reasons, status, properties(id, property_ref, name, category, location, district, asking_price, currency, verification_status)")
+        .eq("requirement_id", requirementId)
+        .order("score", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const matches = useQuery({
     queryKey: ["requirement-matches", requirementId],
     queryFn: async () => {
@@ -212,18 +225,28 @@ function RequirementDetail() {
         );
         if (error) throw error;
       }
+      let propertyMatchCount = 0;
+      if (allows(access, "properties.view")) {
+        const { data: count, error: propertyError } = await (supabase as any).rpc("match_requirement_properties", {
+          p_requirement_id: requirementId,
+        });
+        if (propertyError) throw propertyError;
+        propertyMatchCount = Number(count ?? 0);
+      }
+
       await logAudit({
         actorId: session!.userId,
         actorEmail: session!.email,
         action: "requirement.matches_rerun",
         entityType: "client_requirements",
         entityId: requirementId,
-        newValue: { matches: computed.length },
+        newValue: { opportunity_matches: computed.length, property_matches: propertyMatchCount },
       });
     },
     onSuccess: () => {
       toast.success("Matching re-run");
       queryClient.invalidateQueries({ queryKey: ["requirement-matches", requirementId] });
+      queryClient.invalidateQueries({ queryKey: ["requirement-property-matches", requirementId] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -474,6 +497,31 @@ function RequirementDetail() {
             <p className="text-sm text-muted-foreground">No matching opportunities yet.</p>
           )}
         </Panel>
+
+        {allows(access, "properties.view") ? (
+          <Panel title="Matched registered properties" description="Available property records scored against the client's real-estate requirement">
+            {propertyMatches.isLoading ? <p className="text-sm text-muted-foreground">Loading property matches…</p> : propertyMatches.isError ? <p className="text-sm text-destructive">Property matches could not be loaded.</p> : propertyMatches.data?.length ? (
+              <div className="space-y-3">
+                {propertyMatches.data.map((match: any) => (
+                  <div key={match.id} className="rounded-md border p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link to="/properties/$propertyId" params={{ propertyId: match.property_id }} className="text-sm font-medium text-primary hover:underline">{match.properties?.name ?? "Registered property"}</Link>
+                        <p className="text-xs text-muted-foreground">{match.properties?.property_ref} · {match.properties?.category} · {match.properties?.location}</p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">{match.score}%</span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-muted-foreground">{match.properties?.asking_price == null ? "Price not recorded" : formatMoney(match.properties.asking_price, match.properties.currency ?? "UGX")} · {match.properties?.verification_status ?? "Verification pending"}</p>
+                      <StatusPill value={match.status}/>
+                    </div>
+                    <ul className="mt-2 list-disc pl-4 text-xs text-muted-foreground">{(match.reasons as string[] ?? []).map((reason, index) => <li key={index}>{reason}</li>)}</ul>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-sm text-muted-foreground">No registered property matches yet. Run matching again after new properties are registered or verified.</p>}
+          </Panel>
+        ) : null}
       </div>
     </AppShell>
   );
