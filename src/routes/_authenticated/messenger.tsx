@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, FileText, Hash, Image as ImageIcon, MessageCircle, Mic, Paperclip, Play, Plus, Send, ShieldCheck, Trash2, Users, Video, X } from "lucide-react";
+import { Activity, FileText, Hash, MessageCircle, Mic, Paperclip, Play, Plus, Send, ShieldCheck, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader } from "@/components/AppShell";
@@ -131,7 +131,7 @@ function StaffMessengerPage() {
   const visibleChannels = useMemo(() => channels.filter(channel => {
     const directName = channel.channel_type === "direct" ? staffById.get(directContactFor(channel.id) ?? "")?.full_name ?? "Direct message" : "";
     return `${channel.name} ${channel.department ?? ""} ${directName}`.toLowerCase().includes(search.toLowerCase());
-  }), [channels, search, staffQuery.data, directMembersQuery.data, session?.userId]);
+  }), [channels, search, staff, directMembers, session?.userId]);
 
   if (!session || !canView) {
     return <AppShell><PageHeader title="Staff Messenger" /><div className="rounded-xl border bg-card p-8 text-sm text-muted-foreground">You do not have permission to access internal staff messaging.</div></AppShell>;
