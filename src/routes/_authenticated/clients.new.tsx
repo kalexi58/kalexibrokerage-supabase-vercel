@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { lookupReferral } from "@/lib/agents.functions";
 import { AppShell, PageHeader } from "@/components/AppShell";
 import { logAudit, useSession } from "@/hooks/useSession";
-import { formatMoney } from "@/lib/records";
+import { formatMoney, SECTORS } from "@/lib/records";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,14 +34,6 @@ export const Route = createFileRoute("/_authenticated/clients/new")({
 });
 
 const CLIENT_TYPES = ["Buyer", "Seller", "Supplier", "Investor", "Landlord", "Tenant", "Other"];
-const SECTORS = [
-  "Real Estate",
-  "Petroleum & Energy",
-  "Agriculture",
-  "Commercial",
-  "Other",
-];
-
 const schema = z.object({
   full_name: z.string().trim().min(2, "Enter the client's full name").max(120),
   phone: z.string().trim().min(6, "Enter a valid phone number").max(30),
@@ -164,6 +156,15 @@ function RegisterClient() {
         }
         throw error;
       }
+      const { data: initialRequirementId, error: requirementError } = await (supabase as any).rpc("create_initial_requirement_for_client", {
+        p_client_id: data.id,
+        p_title: v.requirement.trim().slice(0, 160),
+        p_description: v.requirement.trim(),
+      });
+      if (requirementError) {
+        console.error("[clients] Initial structured requirement could not be created.", requirementError);
+      }
+
       if (selectedServiceId) {
         const selected = (serviceCatalog.data ?? []).find((item) => item.id === selectedServiceId);
         if (!selected) {
@@ -190,12 +191,13 @@ function RegisterClient() {
         action: "client.created",
         entityType: "client",
         entityId: data.client_ref,
-        newValue: { full_name: v.full_name, sector: v.sector, client_type: v.client_type },
+        newValue: { full_name: v.full_name, sector: v.sector, client_type: v.client_type, initial_requirement_id: initialRequirementId ?? null },
       });
-      return data;
+      return { ...data, initialRequirementId: initialRequirementId ?? null, requirementWarning: requirementError?.message ?? null };
     },
     onSuccess: (data) => {
-      toast.success(`Client registered as ${data.client_ref}`);
+      if (data.requirementWarning) toast.warning(`Client ${data.client_ref} was registered, but the structured requirement needs to be added manually.`);
+      else toast.success(`Client ${data.client_ref} and its initial requirement have been registered.`);
       navigate({ to: "/clients/$clientId/acknowledgement", params: { clientId: data.id } });
     },
     onError: (error: Error) => {
