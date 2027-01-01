@@ -25,7 +25,7 @@ jobs:
           npx tsc --noEmit --pretty false > /tmp/tsc.log 2>&1
           cat /tmp/tsc.log
           set -e
-          git fetch origin main --depth=1
+          git fetch --deepen=100 origin main
           changed_files="$(git diff --name-only origin/main...HEAD -- '*.ts' '*.tsx')"
           if [ -z "$changed_files" ]; then
             echo "No TypeScript source files changed."
