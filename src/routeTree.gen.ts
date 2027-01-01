@@ -24,7 +24,6 @@ import { Route as AuthenticatedHolidaysRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedIntelligenceRouteImport } from './routes/_authenticated/intelligence'
 import { Route as AuthenticatedIntelligenceMonitorRouteImport } from './routes/_authenticated/intelligence-monitor'
 import { Route as AuthenticatedMyAvailabilityRouteImport } from './routes/_authenticated/my-availability'
-import { Route as AuthenticatedPageDirectoryRouteImport } from './routes/_authenticated/page-directory'
 import { Route as AuthenticatedWebsiteManagementRouteImport } from './routes/_authenticated/website-management'
 import { Route as ApiContactRouteImport } from './routes/api.contact'
 import { Route as ApiWebsiteRouteImport } from './routes/api.website'
@@ -162,12 +161,6 @@ const AuthenticatedMyAvailabilityRoute =
   AuthenticatedMyAvailabilityRouteImport.update({
     id: '/my-availability',
     path: '/my-availability',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedPageDirectoryRoute =
-  AuthenticatedPageDirectoryRouteImport.update({
-    id: '/page-directory',
-    path: '/page-directory',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedWebsiteManagementRoute =
@@ -515,7 +508,6 @@ export interface FileRoutesByFullPath {
   '/intelligence': typeof AuthenticatedIntelligenceRoute
   '/intelligence-monitor': typeof AuthenticatedIntelligenceMonitorRoute
   '/my-availability': typeof AuthenticatedMyAvailabilityRoute
-  '/page-directory': typeof AuthenticatedPageDirectoryRoute
   '/website-management': typeof AuthenticatedWebsiteManagementRoute
   '/api/contact': typeof ApiContactRoute
   '/api/website': typeof ApiWebsiteRoute
@@ -590,7 +582,6 @@ export interface FileRoutesByTo {
   '/intelligence': typeof AuthenticatedIntelligenceRoute
   '/intelligence-monitor': typeof AuthenticatedIntelligenceMonitorRoute
   '/my-availability': typeof AuthenticatedMyAvailabilityRoute
-  '/page-directory': typeof AuthenticatedPageDirectoryRoute
   '/website-management': typeof AuthenticatedWebsiteManagementRoute
   '/api/contact': typeof ApiContactRoute
   '/api/website': typeof ApiWebsiteRoute
@@ -667,7 +658,6 @@ export interface FileRoutesById {
   '/_authenticated/intelligence': typeof AuthenticatedIntelligenceRoute
   '/_authenticated/intelligence-monitor': typeof AuthenticatedIntelligenceMonitorRoute
   '/_authenticated/my-availability': typeof AuthenticatedMyAvailabilityRoute
-  '/_authenticated/page-directory': typeof AuthenticatedPageDirectoryRoute
   '/_authenticated/website-management': typeof AuthenticatedWebsiteManagementRoute
   '/api/contact': typeof ApiContactRoute
   '/api/website': typeof ApiWebsiteRoute
@@ -744,7 +734,6 @@ export interface FileRouteTypes {
     | '/intelligence'
     | '/intelligence-monitor'
     | '/my-availability'
-    | '/page-directory'
     | '/website-management'
     | '/api/contact'
     | '/api/website'
@@ -819,7 +808,6 @@ export interface FileRouteTypes {
     | '/intelligence'
     | '/intelligence-monitor'
     | '/my-availability'
-    | '/page-directory'
     | '/website-management'
     | '/api/contact'
     | '/api/website'
@@ -895,7 +883,6 @@ export interface FileRouteTypes {
     | '/_authenticated/intelligence'
     | '/_authenticated/intelligence-monitor'
     | '/_authenticated/my-availability'
-    | '/_authenticated/page-directory'
     | '/_authenticated/website-management'
     | '/api/contact'
     | '/api/website'
@@ -1076,13 +1063,6 @@ declare module '@tanstack/react-router' {
       path: '/my-availability'
       fullPath: '/my-availability'
       preLoaderRoute: typeof AuthenticatedMyAvailabilityRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/page-directory': {
-      id: '/_authenticated/page-directory'
-      path: '/page-directory'
-      fullPath: '/page-directory'
-      preLoaderRoute: typeof AuthenticatedPageDirectoryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/website-management': {
@@ -1506,7 +1486,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIntelligenceRoute: typeof AuthenticatedIntelligenceRoute
   AuthenticatedIntelligenceMonitorRoute: typeof AuthenticatedIntelligenceMonitorRoute
   AuthenticatedMyAvailabilityRoute: typeof AuthenticatedMyAvailabilityRoute
-  AuthenticatedPageDirectoryRoute: typeof AuthenticatedPageDirectoryRoute
   AuthenticatedWebsiteManagementRoute: typeof AuthenticatedWebsiteManagementRoute
   AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminMaintenanceRoute: typeof AuthenticatedAdminMaintenanceRoute
@@ -1572,7 +1551,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIntelligenceRoute: AuthenticatedIntelligenceRoute,
   AuthenticatedIntelligenceMonitorRoute: AuthenticatedIntelligenceMonitorRoute,
   AuthenticatedMyAvailabilityRoute: AuthenticatedMyAvailabilityRoute,
-  AuthenticatedPageDirectoryRoute: AuthenticatedPageDirectoryRoute,
   AuthenticatedWebsiteManagementRoute: AuthenticatedWebsiteManagementRoute,
   AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
   AuthenticatedAdminMaintenanceRoute: AuthenticatedAdminMaintenanceRoute,

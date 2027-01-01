@@ -11,6 +11,7 @@ import { useSession } from "@/hooks/useSession";
 import { allows } from "@/lib/rbac";
 import { StatusPill } from "@/components/records";
 import { formatMoney } from "@/lib/records";
+import { ClientWorkflowPanel } from "@/components/ClientWorkflowPanel";
 
 export const Route = createFileRoute("/_authenticated/clients/$clientId/")({
   head: () => ({
@@ -157,7 +158,7 @@ function ClientDetail() {
     queryKey: ["client-properties", clientId],
     enabled: !!client.data && allows(access, "properties.view"),
     queryFn: async () => {
-      const { data, error } = await supabase.from("properties").select("id, property_ref, name, category, location, asking_price, currency, status").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("properties").select("id, property_ref, name, category, location, asking_price, currency, status, created_at").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },
@@ -182,7 +183,7 @@ function ClientDetail() {
       const rows = data ?? [];
       const officerIds = [...new Set(rows.flatMap((row) => row.officer_id ? [row.officer_id] : []))];
       const officers = officerIds.length
-        ? await supabase.from("profiles").select("id,full_name,email").in("id", officerIds)
+        ? await supabase.from("profiles").select("id, full_name, email").in("id", officerIds)
         : { data: [], error: null };
       if (officers.error) throw officers.error;
       return rows.map((row) => ({ ...row, officer: officers.data?.find((person) => person.id === row.officer_id) ?? null }));
@@ -203,9 +204,15 @@ function ClientDetail() {
     queryKey: ["client-research", clientId],
     enabled: !!client.data && allows(access, "research.view"),
     queryFn: async () => {
-      const { data, error } = await supabase.from("research_cases").select("id, case_ref, subject, research_question, related_party, findings, notes, status, created_at").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("research_cases").select("id, case_ref, subject, research_question, related_party, findings, notes, status, researcher_id, created_at").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
       if (error) throw error;
-      return data ?? [];
+      const rows = data ?? [];
+      const officerIds = [...new Set(rows.flatMap((row) => row.researcher_id ? [row.researcher_id] : []))];
+      const officers = officerIds.length
+        ? await supabase.from("profiles").select("id, full_name, email").in("id", officerIds)
+        : { data: [], error: null };
+      if (officers.error) throw officers.error;
+      return rows.map((row) => ({ ...row, officer_id: row.researcher_id, officer: officers.data?.find((person) => person.id === row.researcher_id) ?? null }));
     },
   });
 
@@ -215,7 +222,7 @@ function ClientDetail() {
     queryFn: async () => {
       const { data, error } = await supabase.from("documents").select("id, document_ref, title, document_type, storage_path, mime_type, size_bytes, verification_status, confidential, version, status, created_at").eq("parent_type", "clients").eq("parent_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
       if (error) throw error;
-      return Promise.all((data ?? []).map(async (item) => {
+      return Promise.all((data ?? []).map(async (item: any) => {
         const { data: signed } = await supabase.storage.from("kalexi-vault").createSignedUrl(item.storage_path, 600);
         return { ...item, signedUrl: signed?.signedUrl ?? null };
       }));
@@ -228,7 +235,7 @@ function ClientDetail() {
     queryFn: async () => {
       const { data, error } = await (supabase as any).from("client_registration_attachments").select("id, file_name, file_path, file_type, file_category, uploaded_at").eq("client_ref", client.data!.client_ref).order("uploaded_at", { ascending: false });
       if (error) throw error;
-      return Promise.all((data ?? []).map(async (item) => {
+      return Promise.all((data ?? []).map(async (item: any) => {
         const { data: signed } = await supabase.storage.from("client-registration-attachments").createSignedUrl(item.file_path, 600);
         return { ...item, signedUrl: signed?.signedUrl ?? null };
       }));
@@ -345,7 +352,7 @@ function ClientDetail() {
     </dl>
   );
 
-  const Section = ({ title, description, count, children }: { title: string; description?: string; count?: number; children: ReactNode }) => (
+  const Section = ({ title, description, count, children }: { title: string; description?: string; count?: number | undefined; children: ReactNode }) => (
     <section className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-panel)]">
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-4 sm:px-5">
         <div className="min-w-0">
@@ -369,6 +376,8 @@ function ClientDetail() {
         actions={<div className="flex w-full flex-wrap gap-2 sm:w-auto">{allows(access, "clients.edit") ? <ClientEditor client={c} /> : null}<Button asChild variant="outline"><Link to="/clients/$clientId/acknowledgement" params={{ clientId }}>Registration acknowledgement</Link></Button></div>}
       />
 
+
+      <ClientWorkflowPanel client={c as any} />
 
       <Section title="Client journey" description="A single operational view from registration through verification, requirements, matching, negotiation and payment">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -476,7 +485,7 @@ function ClientDetail() {
         <Section title="Company affiliations" description="Registered companies, ownership and representatives" count={companies.data?.length}>
           <LoadingOrError query={companies} label="company affiliations" />
           {!companies.isLoading && !companies.isError && !companies.data?.length ? <Empty label="No company affiliation is linked to this client." /> : null}
-          <div className="space-y-3">{companies.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.name}</strong><span className="ref-mono text-xs text-muted-foreground">{item.company_ref}</span></div><DetailGrid items={[["Registration number", item.registration_number], ["Country", item.country], ["Address", item.address], ["Status", item.status], ["Created", fmtDate(item.created_at)]]} />{[["Directors", item.directors], ["Representatives", item.representatives], ["Beneficial owners", item.beneficial_owners], ["Notes", item.notes]].map(([label, value]) => <div key={String(label)} className="mt-3 min-w-0"><p className="text-xs font-semibold text-muted-foreground">{label}</p><pre className="mt-1 whitespace-pre-wrap break-words text-xs">{fmt(value)}</pre></div>)}</div>)}</div>
+          <div className="space-y-3">{companies.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.name}</strong><span className="ref-mono text-xs text-muted-foreground">{item.company_ref}</span></div><DetailGrid items={[["Registration number", item.registration_number], ["Country", item.country], ["Address", item.address], ["Status", item.status], ["Created", fmtDate(item.created_at)]]} />{([["Directors", item.directors], ["Representatives", item.representatives], ["Beneficial owners", item.beneficial_owners], ["Notes", item.notes]] as [string, unknown][]).map(([label, value]) => <div key={String(label)} className="mt-3 min-w-0"><p className="text-xs font-semibold text-muted-foreground">{label}</p><pre className="mt-1 whitespace-pre-wrap break-words text-xs">{fmt(value)}</pre></div>)}</div>)}</div>
         </Section>
 
         <Section title="Associated contacts" description="People connected to this client" count={contacts.data?.length}>
@@ -503,7 +512,7 @@ function ClientDetail() {
         <Section title="Matched opportunities" description="Opportunities suggested from the client's structured requirements" count={opportunityMatches.data?.length}>
           <LoadingOrError query={opportunityMatches} label="opportunity matches" />
           {!opportunityMatches.isLoading && !opportunityMatches.isError && !opportunityMatches.data?.length ? <Empty label="No opportunity matches are recorded yet. Matches are generated when requirements are captured or refreshed." /> : null}
-          <div className="space-y-2">{opportunityMatches.data?.map((item) => {
+          <div className="space-y-2">{opportunityMatches.data?.map((item: any) => {
             const opportunity = item.opportunities as { opportunity_ref?: string; title?: string; status?: string } | null;
             return <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
               <div className="min-w-0"><Link to="/opportunities/$opportunityId" params={{ opportunityId: item.opportunity_id }} className="font-medium text-primary hover:underline">{opportunity?.title || "Matched opportunity"}</Link><p className="ref-mono text-xs text-muted-foreground">{opportunity?.opportunity_ref || item.opportunity_id}</p><p className="mt-1 text-xs text-muted-foreground">{Array.isArray(item.reasons) ? item.reasons.join(" · ") : fmt(item.reasons)}</p></div>
@@ -539,7 +548,7 @@ function ClientDetail() {
         <Section title="Research and intelligence files" description="Research questions, sources and findings attached to the client" count={research.data?.length}>
           <LoadingOrError query={research} label="research files" />
           {!research.isLoading && !research.isError && !research.data?.length ? <Empty label="No research cases are linked to this client." /> : null}
-          <div className="space-y-3">{research.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.subject}</strong><StatusPill value={item.status} /></div><p className="ref-mono text-xs text-muted-foreground">{item.case_ref} · {fmtDate(item.created_at)}</p>{item.research_question ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.research_question}</p> : null}{item.related_party ? <p className="mt-2 text-xs">Related party: {item.related_party}</p> : null}{item.officer ? <p className="mt-2 text-xs text-muted-foreground">Reviewed by: {item.officer.full_name} · {item.officer.email}</p> : item.officer_id ? <p className="mt-2 text-xs text-muted-foreground">Reviewer ID: {item.officer_id}</p> : null}{item.decided_at ? <p className="text-xs text-muted-foreground">Decision date: {fmtDate(item.decided_at)}</p> : null}{item.findings ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.findings}</p> : null}{item.notes ? <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.notes}</p> : null}</div>)}</div>
+          <div className="space-y-3">{research.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.subject}</strong><StatusPill value={item.status} /></div><p className="ref-mono text-xs text-muted-foreground">{item.case_ref} · {fmtDate(item.created_at)}</p>{item.research_question ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.research_question}</p> : null}{item.related_party ? <p className="mt-2 text-xs">Related party: {item.related_party}</p> : null}{item.officer ? <p className="mt-2 text-xs text-muted-foreground">Reviewed by: {item.officer.full_name} · {item.officer.email}</p> : item.officer_id ? <p className="mt-2 text-xs text-muted-foreground">Reviewer ID: {item.officer_id}</p> : null}{item.findings ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.findings}</p> : null}{item.notes ? <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.notes}</p> : null}</div>)}</div>
         </Section>
 
         <Section title="Registration attachments" description="Private files uploaded during client registration" count={registrationFiles.data?.length}>

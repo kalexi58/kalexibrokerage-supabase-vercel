@@ -65,7 +65,6 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   "/research/rio-times-ddr": FlaskConical,
   "/intelligence-monitor": Activity,
   "/website-management": Building2,
-  "/page-directory": Compass,
   "/calendar": CalendarDays,
   "/reception/scheduling": CalendarDays,
   "/dashboard": LayoutDashboard,

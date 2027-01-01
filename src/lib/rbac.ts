@@ -264,16 +264,32 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [{ to: "/verification", label: "Verification & KYC", permission: "verification.view" }],
   },
   {
-    label: "Risk & Intelligence",
+    label: "Risk & Investigation",
     items: [
       { to: "/risk", label: "Risk & Investigations", permission: "risk.view" },
       { to: "/risk/search", label: "Internal Search", permission: "risk.view" },
-      { to: "/research", label: "Research", permission: "research.view" },
+    ],
+  },
+  {
+    label: "Research",
+    items: [
+      { to: "/research", label: "Research Cases", permission: "research.view" },
       { to: "/research/ubc", label: "UBC Research", permission: "research.view" },
       { to: "/research/rio-times", label: "Rio Times Research", permission: "research.view" },
       { to: "/research/rio-times-ddr", label: "Rio Times Due Diligence", permission: "research.view" },
+    ],
+  },
+  {
+    label: "Intelligence",
+    items: [
       { to: "/intelligence-monitor", label: "Intelligence Monitor", permission: "research.view" },
       { to: "/intelligence", label: "Intelligence & Analytics", permission: "research.view" },
+    ],
+  },
+  {
+    label: "Partnerships",
+    items: [
+      { to: "/partnerships", label: "Partnership Register", permission: "partnerships.view" },
     ],
   },
   {
@@ -316,7 +332,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/admin", label: "Control Centre", permission: "admin.users" },
       { to: "/website-management", label: "Website Management", permission: "website_properties.manage" },
-      { to: "/page-directory", label: "All Module Directory", permission: "admin.users" },
+
       { to: "/employee-intelligence", label: "Employee Intelligence", permission: "admin.users" },
       { to: "/brand", label: "Brand Centre", permission: "admin.users" },
       { to: "/admin/maintenance", label: "System Maintenance", permission: "admin.settings" },

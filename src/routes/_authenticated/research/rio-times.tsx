@@ -3,16 +3,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import RioTimesResearchPanel from "@/components/RioTimesResearchPanel";
 
 export const Route = createFileRoute("/_authenticated/research/rio-times")({
-  component: () => <AppShell><UbcResearchPage /></AppShell>,
+  component: () => <AppShell><RioTimesResearchPage /></AppShell>,
 });
 
-function UbcResearchPage() {
+function RioTimesResearchPage() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-8">
       <header>
-        <h1 className="text-3xl font-semibold">External Research</h1>
+        <h1 className="text-3xl font-semibold">Rio Times Research</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Public-source search and evidence collection for Kalexi Brokerage.
+          Research and evidence workspace for Rio Times source material and related findings.
         </p>
       </header>
       <RioTimesResearchPanel />
