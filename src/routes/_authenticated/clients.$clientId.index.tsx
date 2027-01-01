@@ -158,7 +158,7 @@ function ClientDetail() {
     queryKey: ["client-properties", clientId],
     enabled: !!client.data && allows(access, "properties.view"),
     queryFn: async () => {
-      const { data, error } = await supabase.from("properties").select("id, property_ref, name, category, location, asking_price, currency, status").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("properties").select("id, property_ref, name, category, location, asking_price, currency, status, created_at").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },
@@ -204,9 +204,15 @@ function ClientDetail() {
     queryKey: ["client-research", clientId],
     enabled: !!client.data && allows(access, "research.view"),
     queryFn: async () => {
-      const { data, error } = await supabase.from("research_cases").select("id, case_ref, subject, research_question, related_party, findings, notes, status, created_at").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("research_cases").select("id, case_ref, subject, research_question, related_party, findings, notes, status, officer_id, decided_at, created_at").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
       if (error) throw error;
-      return data ?? [];
+      const rows = data ?? [];
+      const officerIds = [...new Set(rows.flatMap((row) => row.officer_id ? [row.officer_id] : []))];
+      const officers = officerIds.length
+        ? await supabase.from("profiles").select("id, full_name, email").in("id", officerIds)
+        : { data: [], error: null };
+      if (officers.error) throw officers.error;
+      return rows.map((row) => ({ ...row, officer: officers.data?.find((person) => person.id === row.officer_id) ?? null }));
     },
   });
 
@@ -216,7 +222,7 @@ function ClientDetail() {
     queryFn: async () => {
       const { data, error } = await supabase.from("documents").select("id, document_ref, title, document_type, storage_path, mime_type, size_bytes, verification_status, confidential, version, status, created_at").eq("parent_type", "clients").eq("parent_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
       if (error) throw error;
-      return Promise.all((data ?? []).map(async (item) => {
+      return Promise.all((data ?? []).map(async (item: any) => {
         const { data: signed } = await supabase.storage.from("kalexi-vault").createSignedUrl(item.storage_path, 600);
         return { ...item, signedUrl: signed?.signedUrl ?? null };
       }));
@@ -346,7 +352,7 @@ function ClientDetail() {
     </dl>
   );
 
-  const Section = ({ title, description, count, children }: { title: string; description?: string; count?: number; children: ReactNode }) => (
+  const Section = ({ title, description, count, children }: { title: string; description?: string; count?: number | undefined; children: ReactNode }) => (
     <section className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-panel)]">
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-4 sm:px-5">
         <div className="min-w-0">
@@ -479,7 +485,7 @@ function ClientDetail() {
         <Section title="Company affiliations" description="Registered companies, ownership and representatives" count={companies.data?.length}>
           <LoadingOrError query={companies} label="company affiliations" />
           {!companies.isLoading && !companies.isError && !companies.data?.length ? <Empty label="No company affiliation is linked to this client." /> : null}
-          <div className="space-y-3">{companies.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.name}</strong><span className="ref-mono text-xs text-muted-foreground">{item.company_ref}</span></div><DetailGrid items={[["Registration number", item.registration_number], ["Country", item.country], ["Address", item.address], ["Status", item.status], ["Created", fmtDate(item.created_at)]]} />{[["Directors", item.directors], ["Representatives", item.representatives], ["Beneficial owners", item.beneficial_owners], ["Notes", item.notes]].map(([label, value]) => <div key={String(label)} className="mt-3 min-w-0"><p className="text-xs font-semibold text-muted-foreground">{label}</p><pre className="mt-1 whitespace-pre-wrap break-words text-xs">{fmt(value)}</pre></div>)}</div>)}</div>
+          <div className="space-y-3">{companies.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.name}</strong><span className="ref-mono text-xs text-muted-foreground">{item.company_ref}</span></div><DetailGrid items={[["Registration number", item.registration_number], ["Country", item.country], ["Address", item.address], ["Status", item.status], ["Created", fmtDate(item.created_at)]]} />{([["Directors", item.directors], ["Representatives", item.representatives], ["Beneficial owners", item.beneficial_owners], ["Notes", item.notes]] as [string, unknown][]).map(([label, value]) => <div key={String(label)} className="mt-3 min-w-0"><p className="text-xs font-semibold text-muted-foreground">{label}</p><pre className="mt-1 whitespace-pre-wrap break-words text-xs">{fmt(value)}</pre></div>)}</div>)}</div>
         </Section>
 
         <Section title="Associated contacts" description="People connected to this client" count={contacts.data?.length}>
@@ -506,7 +512,7 @@ function ClientDetail() {
         <Section title="Matched opportunities" description="Opportunities suggested from the client's structured requirements" count={opportunityMatches.data?.length}>
           <LoadingOrError query={opportunityMatches} label="opportunity matches" />
           {!opportunityMatches.isLoading && !opportunityMatches.isError && !opportunityMatches.data?.length ? <Empty label="No opportunity matches are recorded yet. Matches are generated when requirements are captured or refreshed." /> : null}
-          <div className="space-y-2">{opportunityMatches.data?.map((item) => {
+          <div className="space-y-2">{opportunityMatches.data?.map((item: any) => {
             const opportunity = item.opportunities as { opportunity_ref?: string; title?: string; status?: string } | null;
             return <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
               <div className="min-w-0"><Link to="/opportunities/$opportunityId" params={{ opportunityId: item.opportunity_id }} className="font-medium text-primary hover:underline">{opportunity?.title || "Matched opportunity"}</Link><p className="ref-mono text-xs text-muted-foreground">{opportunity?.opportunity_ref || item.opportunity_id}</p><p className="mt-1 text-xs text-muted-foreground">{Array.isArray(item.reasons) ? item.reasons.join(" · ") : fmt(item.reasons)}</p></div>
