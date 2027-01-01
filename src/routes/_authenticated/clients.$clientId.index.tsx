@@ -181,12 +181,12 @@ function ClientDetail() {
       const { data, error } = await supabase.from("verifications").select("id, case_ref, case_kind, subject, sector, summary, findings, status, officer_id, decided_at, created_at").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
       if (error) throw error;
       const rows = data ?? [];
-      const officerIds = [...new Set(rows.flatMap((row) => row.researcher_id ? [row.researcher_id] : []))];
+      const officerIds = [...new Set(rows.flatMap((row) => row.officer_id ? [row.officer_id] : []))];
       const officers = officerIds.length
-        ? await supabase.from("profiles").select("id,full_name,email").in("id", officerIds)
+        ? await supabase.from("profiles").select("id, full_name, email").in("id", officerIds)
         : { data: [], error: null };
       if (officers.error) throw officers.error;
-      return rows.map((row) => ({ ...row, officer_id: row.researcher_id, officer: officers.data?.find((person) => person.id === row.researcher_id) ?? null }));
+      return rows.map((row) => ({ ...row, officer: officers.data?.find((person) => person.id === row.officer_id) ?? null }));
     },
   });
 
@@ -207,12 +207,12 @@ function ClientDetail() {
       const { data, error } = await supabase.from("research_cases").select("id, case_ref, subject, research_question, related_party, findings, notes, status, researcher_id, created_at").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
       if (error) throw error;
       const rows = data ?? [];
-      const officerIds = [...new Set(rows.flatMap((row) => row.officer_id ? [row.officer_id] : []))];
+      const officerIds = [...new Set(rows.flatMap((row) => row.researcher_id ? [row.researcher_id] : []))];
       const officers = officerIds.length
         ? await supabase.from("profiles").select("id, full_name, email").in("id", officerIds)
         : { data: [], error: null };
       if (officers.error) throw officers.error;
-      return rows.map((row) => ({ ...row, officer: officers.data?.find((person) => person.id === row.officer_id) ?? null }));
+      return rows.map((row) => ({ ...row, officer_id: row.researcher_id, officer: officers.data?.find((person) => person.id === row.researcher_id) ?? null }));
     },
   });
 
