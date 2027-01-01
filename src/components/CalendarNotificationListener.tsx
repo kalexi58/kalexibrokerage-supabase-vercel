@@ -14,7 +14,7 @@ type CalendarNotification = {
 export function CalendarNotificationListener() {
   const processedIds = useRef(new Set<string>());
   const notifications = useQuery({
-    queryKey: ["calendar-event-notifications"],
+    queryKey: ["unread-notifications"],
     queryFn: async () => {
       const { data: userResult, error: userError } = await supabase.auth.getUser();
       if (userError) throw userError;
@@ -24,7 +24,6 @@ export function CalendarNotificationListener() {
         .from("notifications")
         .select("id,title,body,link")
         .is("read_at", null)
-        .like("link", "/calendar?event=%")
         .order("created_at", { ascending: true })
         .limit(10);
       if (error) throw error;
@@ -62,7 +61,7 @@ export function CalendarNotificationListener() {
           description: notification.body ?? undefined,
           action: notification.link
             ? {
-                label: "View calendar",
+                label: notification.link.startsWith("/clients/") ? "Open client" : notification.link.startsWith("/calendar") ? "View calendar" : "Open",
                 onClick: () => window.location.assign(notification.link!),
               }
             : undefined,
