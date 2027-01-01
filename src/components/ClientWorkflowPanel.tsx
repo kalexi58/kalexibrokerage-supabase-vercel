@@ -157,8 +157,7 @@ export function ClientWorkflowPanel({ client }: { client: ClientWorkflowRecord }
   });
 
   const closeClient = useMutation({
-    mutationFn: async () => {
-      const notes = window.prompt("Closure summary (optional):") ?? "";
+    mutationFn: async (notes: string) => {
       const { error } = await (supabase as any).rpc("close_client_record", {
         p_client_id: client.id,
         p_closure_notes: notes,
@@ -182,8 +181,7 @@ export function ClientWorkflowPanel({ client }: { client: ClientWorkflowRecord }
             <p className="mt-1 text-sm text-muted-foreground">Manage ownership, follow-ups and the full client relationship from this record.</p>
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
-            <span className="rounded-full border px-3 py-1.5">{openTasks.length} open follow-ups</span>
-            <span className={`rounded-full border px-3 py-1.5 ${overdueTasks.length ? "border-destructive/40 text-destructive" : ""}`}>{overdueTasks.length} overdue</span>
+            {allows(access, "tasks.view") ? <><span className="rounded-full border px-3 py-1.5">{openTasks.length} open follow-ups</span><span className={`rounded-full border px-3 py-1.5 ${overdueTasks.length ? "border-destructive/40 text-destructive" : ""}`}>{overdueTasks.length} overdue</span></> : null}
             {isClosed ? <span className="rounded-full border border-emerald-500/40 px-3 py-1.5 text-emerald-700">Closed</span> : <span className="rounded-full border px-3 py-1.5">Active client</span>}
           </div>
         </div>
@@ -254,7 +252,7 @@ export function ClientWorkflowPanel({ client }: { client: ClientWorkflowRecord }
         {allows(access, "clients.edit") && !isClosed ? (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
             <div><p className="text-sm font-semibold">Close this client file</p><p className="mt-1 max-w-2xl text-xs text-muted-foreground">Closure is blocked until KYC, tasks, requirements, deals, verification, risk cases and any invoices are settled.</p></div>
-            <Button type="button" variant="outline" disabled={closeClient.isPending} onClick={() => { if (window.confirm("Close this client file? Kalexi will check all outstanding work first.")) closeClient.mutate(); }}>{closeClient.isPending ? "Checking…" : "Close client file"}</Button>
+            <Button type="button" variant="outline" disabled={closeClient.isPending} onClick={() => { if (!window.confirm("Close this client file? Kalexi will check all outstanding work first.")) return; const notes = window.prompt("Closure summary (optional):"); if (notes === null) return; closeClient.mutate(notes); }}>{closeClient.isPending ? "Checking…" : "Close client file"}</Button>
           </div>
         ) : null}
       </CardContent>
