@@ -181,12 +181,12 @@ function ClientDetail() {
       const { data, error } = await supabase.from("verifications").select("id, case_ref, case_kind, subject, sector, summary, findings, status, officer_id, decided_at, created_at").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
       if (error) throw error;
       const rows = data ?? [];
-      const officerIds = [...new Set(rows.flatMap((row) => row.officer_id ? [row.officer_id] : []))];
+      const officerIds = [...new Set(rows.flatMap((row) => row.researcher_id ? [row.researcher_id] : []))];
       const officers = officerIds.length
         ? await supabase.from("profiles").select("id,full_name,email").in("id", officerIds)
         : { data: [], error: null };
       if (officers.error) throw officers.error;
-      return rows.map((row) => ({ ...row, officer: officers.data?.find((person) => person.id === row.officer_id) ?? null }));
+      return rows.map((row) => ({ ...row, officer_id: row.researcher_id, officer: officers.data?.find((person) => person.id === row.researcher_id) ?? null }));
     },
   });
 
@@ -204,7 +204,7 @@ function ClientDetail() {
     queryKey: ["client-research", clientId],
     enabled: !!client.data && allows(access, "research.view"),
     queryFn: async () => {
-      const { data, error } = await supabase.from("research_cases").select("id, case_ref, subject, research_question, related_party, findings, notes, status, officer_id, decided_at, created_at").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("research_cases").select("id, case_ref, subject, research_question, related_party, findings, notes, status, researcher_id, created_at").eq("client_id", clientId).is("archived_at", null).order("created_at", { ascending: false });
       if (error) throw error;
       const rows = data ?? [];
       const officerIds = [...new Set(rows.flatMap((row) => row.officer_id ? [row.officer_id] : []))];
@@ -548,7 +548,7 @@ function ClientDetail() {
         <Section title="Research and intelligence files" description="Research questions, sources and findings attached to the client" count={research.data?.length}>
           <LoadingOrError query={research} label="research files" />
           {!research.isLoading && !research.isError && !research.data?.length ? <Empty label="No research cases are linked to this client." /> : null}
-          <div className="space-y-3">{research.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.subject}</strong><StatusPill value={item.status} /></div><p className="ref-mono text-xs text-muted-foreground">{item.case_ref} · {fmtDate(item.created_at)}</p>{item.research_question ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.research_question}</p> : null}{item.related_party ? <p className="mt-2 text-xs">Related party: {item.related_party}</p> : null}{item.officer ? <p className="mt-2 text-xs text-muted-foreground">Reviewed by: {item.officer.full_name} · {item.officer.email}</p> : item.officer_id ? <p className="mt-2 text-xs text-muted-foreground">Reviewer ID: {item.officer_id}</p> : null}{item.decided_at ? <p className="text-xs text-muted-foreground">Decision date: {fmtDate(item.decided_at)}</p> : null}{item.findings ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.findings}</p> : null}{item.notes ? <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.notes}</p> : null}</div>)}</div>
+          <div className="space-y-3">{research.data?.map((item) => <div key={item.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{item.subject}</strong><StatusPill value={item.status} /></div><p className="ref-mono text-xs text-muted-foreground">{item.case_ref} · {fmtDate(item.created_at)}</p>{item.research_question ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.research_question}</p> : null}{item.related_party ? <p className="mt-2 text-xs">Related party: {item.related_party}</p> : null}{item.officer ? <p className="mt-2 text-xs text-muted-foreground">Reviewed by: {item.officer.full_name} · {item.officer.email}</p> : item.officer_id ? <p className="mt-2 text-xs text-muted-foreground">Reviewer ID: {item.officer_id}</p> : null}{item.findings ? <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.findings}</p> : null}{item.notes ? <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.notes}</p> : null}</div>)}</div>
         </Section>
 
         <Section title="Registration attachments" description="Private files uploaded during client registration" count={registrationFiles.data?.length}>
