@@ -11,6 +11,7 @@ import { useSession } from "@/hooks/useSession";
 import { allows } from "@/lib/rbac";
 import { StatusPill } from "@/components/records";
 import { formatMoney } from "@/lib/records";
+import { ClientWorkflowPanel } from "@/components/ClientWorkflowPanel";
 
 export const Route = createFileRoute("/_authenticated/clients/$clientId/")({
   head: () => ({
@@ -369,6 +370,8 @@ function ClientDetail() {
         actions={<div className="flex w-full flex-wrap gap-2 sm:w-auto">{allows(access, "clients.edit") ? <ClientEditor client={c} /> : null}<Button asChild variant="outline"><Link to="/clients/$clientId/acknowledgement" params={{ clientId }}>Registration acknowledgement</Link></Button></div>}
       />
 
+
+      <ClientWorkflowPanel client={c as any} />
 
       <Section title="Client journey" description="A single operational view from registration through verification, requirements, matching, negotiation and payment">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
