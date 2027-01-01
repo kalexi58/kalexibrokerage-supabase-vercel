@@ -206,7 +206,7 @@ export function ClientWorkflowPanel({ client }: { client: ClientWorkflowRecord }
           <form className="space-y-3 rounded-xl border p-4" onSubmit={(event) => { event.preventDefault(); createTask.mutate(); }}>
             <div>
               <h3 className="font-semibold">Schedule a follow-up</h3>
-              <p className="mt-1 text-xs text-muted-foreground">Every conversation should end with a clear owner and next action. Humans are surprisingly bad at remembering those.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Assign an owner and due date so the next action is visible and accountable.</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="workflow-task-title">Action required</Label><Input id="workflow-task-title" value={taskTitle} onChange={(event) => setTaskTitle(event.target.value)} placeholder="Call client, arrange inspection, send proposal…" required maxLength={160}/></div>
