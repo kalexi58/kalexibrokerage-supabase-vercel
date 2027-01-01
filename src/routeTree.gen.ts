@@ -1065,8 +1065,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMyAvailabilityRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/website-management': {
       id: '/_authenticated/website-management'
       path: '/website-management'
