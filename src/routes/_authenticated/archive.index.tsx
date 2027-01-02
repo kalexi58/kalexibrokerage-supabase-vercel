@@ -7,7 +7,7 @@ import { AppShell, PageHeader } from "@/components/AppShell";
 import { useSession, logAudit } from "@/hooks/useSession";
 import { allows } from "@/lib/rbac";
 import { EmptyState, NoAccess, StatusPill } from "@/components/records";
-import { formatDateTime, titleCase, type ArchivableTable } from "@/lib/records";
+import { formatDateTime, titleCase } from "@/lib/records";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -97,29 +97,10 @@ function ArchivePage() {
       if (!session) throw new Error("No session.");
       const reason = window.prompt("Reason for restoring this record?");
       if (!reason) throw new Error("Restore cancelled.");
-      const restoreValues = row.entity_type === "property_files"
-        ? { archived_at: null, archived_by: null }
-        : {
-            archived_at: null,
-            archived_by: null,
-            archive_reason: null,
-            ...(row.entity_type === "clients" ? { status: row.previous_status ?? "registered" } : {}),
-            ...(row.entity_type === "brand_templates" ? { status: row.previous_status ?? "active" } : {}),
-          };
-      const { error: srcError } = await supabase
-        .from(row.entity_type as ArchivableTable)
-        .update(restoreValues as never)
-        .eq("id", row.entity_id);
-      if (srcError) throw srcError;
-      const { error } = await supabase
-        .from("archive_records")
-        .update({
-          state: "restored",
-          restored_by: session.userId,
-          restored_at: new Date().toISOString(),
-          restore_reason: reason,
-        })
-        .eq("id", row.id);
+      const { error } = await (supabase as any).rpc("restore_archived_record", {
+        _archive_id: row.id,
+        _reason: reason.trim(),
+      });
       if (error) throw error;
       await logAudit({
         actorId: session.userId,

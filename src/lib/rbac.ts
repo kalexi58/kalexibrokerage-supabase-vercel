@@ -115,6 +115,7 @@ export const PERMISSION_GROUPS: { module: string; label: string; actions: string
     ],
   },
   { module: "agents", label: "Digital Agents", actions: ["view", "manage"] },
+  { module: "founder", label: "Founder & Co-founder Centre", actions: ["view", "create", "approve"] },
   { module: "messenger", label: "Staff Messenger", actions: ["view", "create"] },
   { module: "forms", label: "Forms", actions: ["view", "create", "edit", "archive"] },
   { module: "tasks", label: "Tasks", actions: ["view", "create", "edit"] },
@@ -122,6 +123,11 @@ export const PERMISSION_GROUPS: { module: string; label: string; actions: string
     module: "objectives",
     label: "Objectives",
     actions: ["view", "create", "edit", "archive", "export"],
+  },
+  {
+    module: "founder",
+    label: "Founder & Co-founder Centre",
+    actions: ["view", "create", "edit", "approve", "archive"],
   },
   { module: "archive", label: "Archive", actions: ["view", "restore"] },
   { module: "audit", label: "Audit", actions: ["view"] },
@@ -205,16 +211,21 @@ export interface NavGroup {
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Company",
+    label: "Company & Office",
     items: [
-      { to: "/calendar", label: "Company Calendar", permission: "clients.view" },
-      { to: "/holidays", label: "Company Holidays", permission: "clients.view" },
+      { to: "/calendar", label: "Office Calendar & Events", permission: "clients.view" },
+      { to: "/company-strategy", label: "Company Profile, Vision & Strategy", permission: "objectives.view" },
+      { to: "/objectives", label: "Company Objectives & Key Results", permission: "objectives.view" },
+      { to: "/founder-centre", label: "Founder & Co-founder Centre", permission: "founder.view" },
       { to: "/website-enquiries", label: "Company Website Enquiries", permission: "website_enquiries.view" },
     ],
   },
   {
     label: "Reception",
-    items: [{ to: "/reception/scheduling", label: "Appointments & Officer Schedule", permission: "clients.view" }],
+    items: [
+      { to: "/reception/scheduling", label: "Appointments & Officer Schedule", permission: "clients.view" },
+      { to: "/follow-up-centre", label: "Follow-up & Responsibility Centre", permission: "tasks.view" },
+    ],
   },
   {
     label: "My Workspace",
@@ -240,6 +251,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Properties",
     items: [
+      { to: "/land-watch", label: "Kalexi Land Watch", permission: "land_watch.view" },
       { to: "/properties", label: "Property Register", permission: "properties.view" },
       { to: "/properties/new", label: "Register Property", permission: "properties.create" },
     ],
@@ -282,6 +294,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Intelligence",
     items: [
+      { to: "/knowledge-graph", label: "Knowledge Graph", permission: "research.view" },
       { to: "/intelligence-monitor", label: "Intelligence Monitor", permission: "research.view" },
       { to: "/intelligence", label: "Intelligence & Analytics", permission: "research.view" },
     ],
@@ -295,6 +308,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Documents",
     items: [
+      { to: "/document-studio", label: "Document Studio", permission: "documents.view" },
       { to: "/document/templates", label: "Document Templates", permission: "documents.view" },
       { to: "/documents", label: "Document Vault", permission: "documents.view" },
       { to: "/media", label: "Media Archive", permission: "documents.view" },
@@ -303,6 +317,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Finance & Accounts",
     items: [
+      { to: "/investments", label: "Company Investments", permission: "finance.view" },
       { to: "/finance", label: "Financial Command Centre", permission: "finance.view" },
       { to: "/finance/approvals", label: "Approvals", permission: "finance.view" },
 
@@ -315,12 +330,6 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/agents", label: "Agent Programme", permission: "agents.view" },
       { to: "/agents/redemptions", label: "Token Redemptions", permission: "agents.view" },
-    ],
-  },
-  {
-    label: "Objectives",
-    items: [
-      { to: "/objectives", label: "Company Objectives", permission: "objectives.view" },
     ],
   },
   {

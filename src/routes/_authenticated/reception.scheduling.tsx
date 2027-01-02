@@ -35,6 +35,7 @@ export const Route = createFileRoute("/_authenticated/reception/scheduling")({
 
 type Officer = {
   id: string;
+  employee_ref: string;
   full_name: string;
   department: string | null;
   job_title: string | null;
@@ -158,10 +159,11 @@ function ReceptionSchedulingPage() {
     setError("");
 
     const [staffResult, programmeResult, appointmentResult] = await Promise.all([
-      supabase
+      db
         .from("profiles")
-        .select("id,full_name,department,job_title")
+        .select("id,employee_ref,full_name,department,job_title")
         .eq("status", "active")
+        .not("employee_ref", "is", null)
         .order("full_name"),
 
       db
@@ -186,6 +188,8 @@ function ReceptionSchedulingPage() {
         appointmentResult.error?.message,
       ].filter(Boolean).join(" | "));
     } else {
+      // Employee reference is mandatory for staff scheduling; this excludes
+      // client records and agent-only records from the appointment officer list.
       setOfficers((staffResult.data ?? []) as Officer[]);
 
       const programmes = (
@@ -662,7 +666,7 @@ function ReceptionSchedulingPage() {
                 <option value="">Select officer</option>
                 {officers.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.full_name}
+                    {o.full_name} · {o.employee_ref}
                     {o.job_title ? ` · ${o.job_title}` : ""}
                     {o.department ? ` · ${o.department}` : ""}
                   </option>
