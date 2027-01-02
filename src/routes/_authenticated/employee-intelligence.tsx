@@ -38,7 +38,7 @@ type Period = "day" | "week" | "month" | "quarter" | "year";
 type Profile = Pick<
   Database["public"]["Tables"]["profiles"]["Row"],
   "id" | "full_name" | "email" | "department" | "job_title" | "photo_url" | "status" | "created_at"
->;
+> & { employee_ref: string };
 type Role = Pick<Database["public"]["Tables"]["user_roles"]["Row"], "user_id" | "role">;
 type ClientActivity = Pick<
   Database["public"]["Tables"]["clients"]["Row"],
@@ -162,7 +162,7 @@ async function fetchEmployeeMetrics(
   const results = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, full_name, email, department, job_title, photo_url, status, created_at")
+      .select("id, employee_ref, full_name, email, department, job_title, photo_url, status, created_at")
       .order("full_name"),
     supabase.from("user_roles").select("user_id, role"),
     permissions.clients
@@ -591,7 +591,7 @@ function EmployeeIntelligence() {
                 <dl className="grid grid-cols-2 gap-3 text-sm">
                   <Metric
                     label="Employee ID"
-                    value={`KBL-${selected.id.slice(0, 8).toUpperCase()}`}
+                    value={selected.employee_ref}
                   />
                   <Metric label="Department" value={selected.department || "Not set"} />
                   <Metric
