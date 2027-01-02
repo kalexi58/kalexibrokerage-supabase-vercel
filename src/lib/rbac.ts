@@ -123,6 +123,11 @@ export const PERMISSION_GROUPS: { module: string; label: string; actions: string
     label: "Objectives",
     actions: ["view", "create", "edit", "archive", "export"],
   },
+  {
+    module: "founder",
+    label: "Founder & Co-founder Centre",
+    actions: ["view", "create", "edit", "approve", "archive"],
+  },
   { module: "archive", label: "Archive", actions: ["view", "restore"] },
   { module: "audit", label: "Audit", actions: ["view"] },
   { module: "admin", label: "Administration", actions: ["users", "roles", "settings"] },
@@ -211,12 +216,16 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/holidays", label: "Company Holidays", permission: "clients.view" },
       { to: "/company-strategy", label: "Company Profile, Vision & Strategy", permission: "objectives.view" },
       { to: "/objectives", label: "Company Objectives & Key Results", permission: "objectives.view" },
+      { to: "/founder-centre", label: "Founder & Co-founder Centre", permission: "founder.view" },
       { to: "/website-enquiries", label: "Company Website Enquiries", permission: "website_enquiries.view" },
     ],
   },
   {
     label: "Reception",
-    items: [{ to: "/reception/scheduling", label: "Appointments & Officer Schedule", permission: "clients.view" }],
+    items: [
+      { to: "/reception/scheduling", label: "Appointments & Officer Schedule", permission: "clients.view" },
+      { to: "/follow-up-centre", label: "Follow-up & Responsibility Centre", permission: "tasks.view" },
+    ],
   },
   {
     label: "My Workspace",
