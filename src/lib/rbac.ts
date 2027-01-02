@@ -115,6 +115,7 @@ export const PERMISSION_GROUPS: { module: string; label: string; actions: string
     ],
   },
   { module: "agents", label: "Digital Agents", actions: ["view", "manage"] },
+  { module: "founder", label: "Founder & Co-founder Centre", actions: ["view", "create", "approve"] },
   { module: "messenger", label: "Staff Messenger", actions: ["view", "create"] },
   { module: "forms", label: "Forms", actions: ["view", "create", "edit", "archive"] },
   { module: "tasks", label: "Tasks", actions: ["view", "create", "edit"] },
