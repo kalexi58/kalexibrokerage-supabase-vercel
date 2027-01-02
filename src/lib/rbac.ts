@@ -211,6 +211,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/holidays", label: "Company Holidays", permission: "clients.view" },
       { to: "/company-strategy", label: "Company Profile, Vision & Strategy", permission: "objectives.view" },
       { to: "/objectives", label: "Company Objectives & Key Results", permission: "objectives.view" },
+      { to: "/company-strategy", label: "Company Profile, Vision & Strategy", permission: "objectives.view" },
+      { to: "/objectives", label: "Company Objectives & Key Results", permission: "objectives.view" },
       { to: "/website-enquiries", label: "Company Website Enquiries", permission: "website_enquiries.view" },
     ],
   },
@@ -242,6 +244,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Properties",
     items: [
+      { to: "/land-watch", label: "Kalexi Land Watch", permission: "land_watch.view" },
       { to: "/properties", label: "Property Register", permission: "properties.view" },
       { to: "/properties/new", label: "Register Property", permission: "properties.create" },
     ],
@@ -284,6 +287,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Intelligence",
     items: [
+      { to: "/knowledge-graph", label: "Knowledge Graph", permission: "research.view" },
       { to: "/intelligence-monitor", label: "Intelligence Monitor", permission: "research.view" },
       { to: "/intelligence", label: "Intelligence & Analytics", permission: "research.view" },
     ],
@@ -297,6 +301,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Documents",
     items: [
+      { to: "/document-studio", label: "Document Studio", permission: "documents.view" },
       { to: "/document/templates", label: "Document Templates", permission: "documents.view" },
       { to: "/documents", label: "Document Vault", permission: "documents.view" },
       { to: "/media", label: "Media Archive", permission: "documents.view" },
@@ -305,6 +310,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Finance & Accounts",
     items: [
+      { to: "/investments", label: "Company Investments", permission: "finance.view" },
       { to: "/finance", label: "Financial Command Centre", permission: "finance.view" },
       { to: "/finance/approvals", label: "Approvals", permission: "finance.view" },
 
