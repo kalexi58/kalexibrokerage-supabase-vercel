@@ -211,8 +211,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/holidays", label: "Company Holidays", permission: "clients.view" },
       { to: "/company-strategy", label: "Company Profile, Vision & Strategy", permission: "objectives.view" },
       { to: "/objectives", label: "Company Objectives & Key Results", permission: "objectives.view" },
-      { to: "/company-strategy", label: "Company Profile, Vision & Strategy", permission: "objectives.view" },
-      { to: "/objectives", label: "Company Objectives & Key Results", permission: "objectives.view" },
       { to: "/website-enquiries", label: "Company Website Enquiries", permission: "website_enquiries.view" },
     ],
   },
