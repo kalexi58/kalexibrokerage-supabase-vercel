@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { StrategicIdeas } from "@/components/StrategicIdeas";
+import { GlobalHolidaysPage } from "@/components/GlobalHolidaysPage";
 
 export const Route = createFileRoute("/_authenticated/company-strategy/")({
   head: () => ({ meta: [{ title: "Company Strategy — Kalexi" }, { name: "robots", content: "noindex" }] }),
@@ -30,6 +31,7 @@ function CompanyStrategyPage() {
   const canEdit = allows(access, "objectives.edit");
   const [form, setForm] = useState<Strategy>(empty);
   const [loaded, setLoaded] = useState(false);
+  const [activeTab, setActiveTab] = useState<"content" | "holidays">("content");
   const profile = useQuery({
     queryKey: ["company-strategy-profile"], enabled: canView,
     queryFn: async () => {
@@ -52,8 +54,12 @@ function CompanyStrategyPage() {
   });
   if (!canView) return <AppShell><PageHeader title="Company strategy" /><NoAccess module="Objectives" /></AppShell>;
   return <AppShell>
-    <PageHeader title="Strategic Command Centre" description="Set the company direction, capture future opportunities and turn approved ideas into measurable objectives." actions={canEdit ? <Button onClick={() => save.mutate()} disabled={save.isPending || !loaded}><Save className="mr-2 h-4 w-4"/>{save.isPending ? "Saving…" : "Save strategy"}</Button> : undefined}/>
-    {profile.isLoading ? <p className="text-sm text-muted-foreground">Loading company strategy…</p> : <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
+    <PageHeader title="Company Content & Holidays" description="Manage the company's identity, vision, mission, strategy and holiday calendar in one place." actions={canEdit ? <Button onClick={() => save.mutate()} disabled={save.isPending || !loaded}><Save className="mr-2 h-4 w-4"/>{save.isPending ? "Saving…" : "Save strategy"}</Button> : undefined}/>
+    <div className="mb-5 flex flex-wrap gap-2">
+      <Button size="sm" variant={activeTab === "content" ? "default" : "outline"} onClick={() => setActiveTab("content")}>Company content & strategy</Button>
+      <Button size="sm" variant={activeTab === "holidays" ? "default" : "outline"} onClick={() => setActiveTab("holidays")}>Company holidays</Button>
+    </div>
+    {activeTab === "content" ? (profile.isLoading ? <p className="text-sm text-muted-foreground">Loading company strategy…</p> : <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
       <div className="space-y-5">
         <Panel title="Corporate identity"><div className="grid gap-4">
           <div className="space-y-1.5"><Label>Company name</Label><Input disabled={!canEdit} value={form.company_name} onChange={e => setForm({...form,company_name:e.target.value})}/></div>
@@ -75,6 +81,6 @@ function CompanyStrategyPage() {
         <div className="rounded-xl border border-primary/15 bg-primary/[0.04] p-4 text-sm text-muted-foreground">Company objectives and key results measure delivery against this strategy. Keep the vision stable and update measurable objectives as priorities change.</div>
       </div>
     </div>}
-    <StrategicIdeas />
+    <StrategicIdeas />) : <GlobalHolidaysPage />}
   </AppShell>;
 }
