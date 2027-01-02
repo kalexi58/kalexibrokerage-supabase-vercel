@@ -87,13 +87,13 @@ function FounderCentrePage() {
   return <AppShell>
     <PageHeader title="Founder Centre" description="Record founder contributions, attach evidence and verify the contribution history." />
     <div className="mb-5 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm">
-      **Governance note:** Contributions recorded here are not proof of legal shareholding and do not automatically create or change ownership. Shareholding must be documented separately through the company's legal records.
+      <strong>Governance note:</strong> Contributions recorded here are not proof of legal shareholding and do not automatically create or change ownership. Shareholding must be documented separately through the company's legal records.
     </div>
     <div className="mb-5 grid gap-3 sm:grid-cols-2">
       {totals.length ? totals.map(([currency, amount]) => <div key={currency} className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">Verified contributions · {currency}</p><p className="mt-1 text-2xl font-semibold">{money(amount, currency)}</p></div>) : <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">No verified contributions have been recorded yet.</div>}
       <div className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">Pending verification</p><p className="mt-1 text-2xl font-semibold">{(rows.data ?? []).filter(r => r.verification_status === "pending").length}</p></div>
     </div>
-    {(canCreate || canEdit) && <section className="mb-6 rounded-xl border bg-card p-4">
+    {canCreate && <section className="mb-6 rounded-xl border bg-card p-4">
       <h2 className="mb-3 font-semibold">Record a contribution</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <Input placeholder="Contributor name" value={form.contributor_name} onChange={e=>setForm({...form,contributor_name:e.target.value})}/>
