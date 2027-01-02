@@ -7,7 +7,7 @@ import { AppShell, PageHeader } from "@/components/AppShell";
 import { useSession, logAudit } from "@/hooks/useSession";
 import { allows } from "@/lib/rbac";
 import { EmptyState, NoAccess, StatusPill } from "@/components/records";
-import { formatDateTime, titleCase, type ArchivableTable } from "@/lib/records";
+import { formatDateTime, titleCase } from "@/lib/records";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -97,7 +97,7 @@ function ArchivePage() {
       if (!session) throw new Error("No session.");
       const reason = window.prompt("Reason for restoring this record?");
       if (!reason) throw new Error("Restore cancelled.");
-      const { error } = await supabase.rpc("restore_archived_record", {
+      const { error } = await (supabase as any).rpc("restore_archived_record", {
         _archive_id: row.id,
         _reason: reason.trim(),
       });
