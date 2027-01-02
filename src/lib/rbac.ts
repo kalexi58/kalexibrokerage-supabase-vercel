@@ -205,10 +205,12 @@ export interface NavGroup {
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Company",
+    label: "Company & Office",
     items: [
-      { to: "/calendar", label: "Company Calendar", permission: "clients.view" },
+      { to: "/calendar", label: "Office Calendar & Events", permission: "clients.view" },
       { to: "/holidays", label: "Company Holidays", permission: "clients.view" },
+      { to: "/company-strategy", label: "Company Profile, Vision & Strategy", permission: "objectives.view" },
+      { to: "/objectives", label: "Company Objectives & Key Results", permission: "objectives.view" },
       { to: "/website-enquiries", label: "Company Website Enquiries", permission: "website_enquiries.view" },
     ],
   },
@@ -315,12 +317,6 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/agents", label: "Agent Programme", permission: "agents.view" },
       { to: "/agents/redemptions", label: "Token Redemptions", permission: "agents.view" },
-    ],
-  },
-  {
-    label: "Objectives",
-    items: [
-      { to: "/objectives", label: "Company Objectives", permission: "objectives.view" },
     ],
   },
   {
