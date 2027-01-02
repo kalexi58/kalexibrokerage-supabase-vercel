@@ -159,7 +159,7 @@ function ReceptionSchedulingPage() {
     setError("");
 
     const [staffResult, agentResult, programmeResult, appointmentResult] = await Promise.all([
-      supabase
+      db
         .from("profiles")
         .select("id,employee_ref,full_name,department,job_title")
         .eq("status", "active")
