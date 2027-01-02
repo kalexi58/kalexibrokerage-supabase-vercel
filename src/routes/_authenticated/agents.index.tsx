@@ -771,7 +771,7 @@ function AgentList() {
     queryKey: ["agents"],
     queryFn: async () => {
       const [agentsResult, registryResult] = await Promise.all([
-        supabase.from("agents").select("*").order("created_at", { ascending: false }),
+        supabase.from("agents").select("*").is("archived_at", null).order("created_at", { ascending: false }),
         supabase.from("agent_registry").select("*").order("created_at", { ascending: false }),
       ]);
 
@@ -936,6 +936,31 @@ function AgentList() {
       toast.success("New referral code issued.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Referral code could not be reset.");
+    }
+  }
+
+  async function archiveAgentRecord() {
+    if (!selected || selected.recordType !== "official") return;
+    const reason = window.prompt("Reason for archiving this agent record? It will disappear from active records and remain recoverable for 30 days.");
+    if (!reason || reason.trim().length < 5) {
+      if (reason !== null) toast.error("Enter an archive reason of at least 5 characters.");
+      return;
+    }
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error("Your session has expired.");
+      const { error } = await supabase.from("agents").update({
+        archived_at: new Date().toISOString(),
+        archived_by: auth.user.id,
+        archive_reason: reason.trim(),
+      }).eq("id", selected.id);
+      if (error) throw error;
+      toast.success("Agent record archived. It is hidden from active operations and retained for 30 days.");
+      setSelectedKey(null);
+      await qc.invalidateQueries({ queryKey: ["agents"] });
+      await qc.invalidateQueries({ queryKey: ["archive-records"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Agent record could not be archived.");
     }
   }
 
@@ -1152,7 +1177,8 @@ function AgentList() {
                 {selected.status === "active" ? <Button size="sm" variant="outline" onClick={() => void changeAgentStatus("suspended")}>Suspend access</Button> : <Button size="sm" variant="outline" onClick={() => void changeAgentStatus("active")}>Reactivate</Button>}
                 <Button size="sm" variant="outline" disabled={!selected.user_id} onClick={() => void resetPassword()}>Reset password</Button>
                 <Button size="sm" variant="outline" onClick={() => void regenerateReferral()}>Reset referral code</Button>
-                <Button size="sm" variant="destructive" onClick={() => void removeAgent()}>Delete agent</Button>
+                <Button size="sm" variant="outline" onClick={() => void archiveAgentRecord()}>Archive record</Button>
+                <Button size="sm" variant="destructive" onClick={() => void removeAgent()}>Revoke agent access</Button>
               </div>
               {temporaryPassword ? (
                 <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
@@ -1161,7 +1187,7 @@ function AgentList() {
                   <p className="mt-2 text-xs text-muted-foreground">The agent must change this password after signing in. Do not send it in a public group.</p>
                 </div>
               ) : null}
-              <p className="text-xs text-muted-foreground">Delete revokes login access and removes the agent from active operations. Historical transactions, commissions and audit records remain preserved.</p>
+              <p className="text-xs text-muted-foreground">Archiving removes the agent from active lists while preserving the record and audit history for 30 days. Revoking access disables sign-in without deleting historical transactions or commissions.</p>
             </section>
           ) : null}
           {!canManage ? (
