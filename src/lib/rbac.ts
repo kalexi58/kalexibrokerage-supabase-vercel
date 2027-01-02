@@ -117,7 +117,8 @@ export const PERMISSION_GROUPS: { module: string; label: string; actions: string
   { module: "agents", label: "Digital Agents", actions: ["view", "manage"] },
   { module: "messenger", label: "Staff Messenger", actions: ["view", "create"] },
   { module: "forms", label: "Forms", actions: ["view", "create", "edit", "archive"] },
-  { module: "tasks", label: "Tasks", actions: ["view", "create", "edit"] },
+  { module: "tasks", label: "Tasks & Follow-ups", actions: ["view", "create", "edit"] },
+  { module: "founder", label: "Founder Contributions", actions: ["view", "create", "edit", "approve", "export"] },
   {
     module: "objectives",
     label: "Objectives",
@@ -159,6 +160,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "tax.view": "View tax obligations",
   "tax.manage": "Manage tax obligations and payments",
   "reports.view": "View financial performance reports",
+  "approve": "Approve",
 };
 
 export interface AccessState {
@@ -208,8 +210,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Company & Office",
     items: [
       { to: "/calendar", label: "Office Calendar & Events", permission: "clients.view" },
-      { to: "/holidays", label: "Company Holidays", permission: "clients.view" },
-      { to: "/company-strategy", label: "Company Profile, Vision & Strategy", permission: "objectives.view" },
+      
+      { to: "/company-strategy", label: "Company Content & Holidays", permission: "objectives.view" },
       { to: "/objectives", label: "Company Objectives & Key Results", permission: "objectives.view" },
       { to: "/website-enquiries", label: "Company Website Enquiries", permission: "website_enquiries.view" },
     ],
@@ -222,6 +224,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "My Workspace",
     items: [
       { to: "/my-availability", label: "My Schedule", permission: "clients.view" },
+      { to: "/my-employee-id", label: "My Employee ID", permission: "clients.view" },
       { to: "/messenger", label: "Staff Messenger", permission: "messenger.view" },
     ],
   },  {
@@ -253,6 +256,14 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/opportunities/new", label: "New Opportunity", permission: "opportunities.create" },
       { to: "/matches", label: "Matches", permission: "requirements.view" },
     ],
+  },
+  {
+    label: "Operations",
+    items: [{ to: "/follow-ups", label: "Follow-up & Responsibility Centre", permission: "tasks.view" }],
+  },
+  {
+    label: "Governance",
+    items: [{ to: "/founder-centre", label: "Founder Centre", permission: "founder.view" }],
   },
   {
     label: "Deals",
