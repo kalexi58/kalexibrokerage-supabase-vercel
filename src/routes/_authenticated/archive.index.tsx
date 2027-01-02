@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader } from "@/components/AppShell";
-import { useSession, logAudit } from "@/hooks/useSession";
+import { useSession } from "@/hooks/useSession";
 import { allows } from "@/lib/rbac";
 import { EmptyState, NoAccess, StatusPill } from "@/components/records";
 import { formatDateTime, titleCase, type ArchivableTable } from "@/lib/records";
@@ -102,14 +102,6 @@ function ArchivePage() {
         _reason: reason,
       });
       if (error) throw error;
-      await logAudit({
-        actorId: session.userId,
-        actorEmail: session.email,
-        action: "archive.restored",
-        entityType: row.entity_type,
-        entityId: row.entity_id,
-        newValue: { entity_ref: row.entity_ref, reason },
-      });
     },
     onSuccess: () => {
       toast.success("Record restored.");
