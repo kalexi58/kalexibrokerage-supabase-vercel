@@ -771,7 +771,7 @@ function AgentList() {
     queryKey: ["agents"],
     queryFn: async () => {
       const [agentsResult, registryResult] = await Promise.all([
-        supabase.from("agents").select("*").is("archived_at", null).order("created_at", { ascending: false }),
+        (supabase as any).from("agents").select("*").is("archived_at", null).order("created_at", { ascending: false }),
         supabase.from("agent_registry").select("*").order("created_at", { ascending: false }),
       ]);
 
@@ -949,7 +949,7 @@ function AgentList() {
     try {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error("Your session has expired.");
-      const { error } = await supabase.from("agents").update({
+      const { error } = await (supabase as any).from("agents").update({
         archived_at: new Date().toISOString(),
         archived_by: auth.user.id,
         archive_reason: reason.trim(),
