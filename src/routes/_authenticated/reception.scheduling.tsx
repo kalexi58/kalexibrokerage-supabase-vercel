@@ -35,6 +35,7 @@ export const Route = createFileRoute("/_authenticated/reception/scheduling")({
 
 type Officer = {
   id: string;
+  employee_ref: string;
   full_name: string;
   department: string | null;
   job_title: string | null;
@@ -157,12 +158,14 @@ function ReceptionSchedulingPage() {
     setLoading(true);
     setError("");
 
-    const [staffResult, programmeResult, appointmentResult] = await Promise.all([
+    const [staffResult, agentResult, programmeResult, appointmentResult] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id,full_name,department,job_title")
+        .select("id,employee_ref,full_name,department,job_title")
         .eq("status", "active")
         .order("full_name"),
+
+      db.from("agents").select("user_id").not("user_id", "is", null),
 
       db
         .from("officer_programmes")
@@ -179,14 +182,18 @@ function ReceptionSchedulingPage() {
         .limit(500),
     ]);
 
-    if (staffResult.error || programmeResult.error || appointmentResult.error) {
+    if (staffResult.error || agentResult.error || programmeResult.error || appointmentResult.error) {
       setError([
         staffResult.error?.message,
+        agentResult.error?.message,
         programmeResult.error?.message,
         appointmentResult.error?.message,
       ].filter(Boolean).join(" | "));
     } else {
-      setOfficers((staffResult.data ?? []) as Officer[]);
+      // Reception appointments are assigned to employees only. Agent accounts are
+      // stored separately, but exclude any linked auth profile as a defensive rule.
+      const agentUserIds = new Set((agentResult.data ?? []).map((agent: { user_id: string }) => agent.user_id));
+      setOfficers(((staffResult.data ?? []) as Officer[]).filter((profile) => !agentUserIds.has(profile.id)));
 
       const programmes = (
         (programmeResult.data ?? []) as Omit<ScheduleRow, "kind">[]
@@ -662,7 +669,7 @@ function ReceptionSchedulingPage() {
                 <option value="">Select officer</option>
                 {officers.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.full_name}
+                    {o.full_name} · {o.employee_ref}
                     {o.job_title ? ` · ${o.job_title}` : ""}
                     {o.department ? ` · ${o.department}` : ""}
                   </option>
