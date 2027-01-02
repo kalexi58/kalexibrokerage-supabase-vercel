@@ -104,7 +104,8 @@ export type ArchivableTable =
   | "tasks"
   | "brand_templates"
   | "property_files"
-  | "founder_contributions";
+  | "founder_contributions"
+  | "agents";
 
 /** Archive a record. A database trigger atomically records the pre-archive snapshot for every module. */
 export async function archiveRecord(input: {
