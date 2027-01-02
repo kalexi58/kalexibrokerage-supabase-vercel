@@ -158,14 +158,13 @@ function ReceptionSchedulingPage() {
     setLoading(true);
     setError("");
 
-    const [staffResult, agentResult, programmeResult, appointmentResult] = await Promise.all([
+    const [staffResult, programmeResult, appointmentResult] = await Promise.all([
       db
         .from("profiles")
         .select("id,employee_ref,full_name,department,job_title")
         .eq("status", "active")
+        .not("employee_ref", "is", null)
         .order("full_name"),
-
-      db.from("agents").select("user_id").not("user_id", "is", null),
 
       db
         .from("officer_programmes")
@@ -182,18 +181,16 @@ function ReceptionSchedulingPage() {
         .limit(500),
     ]);
 
-    if (staffResult.error || agentResult.error || programmeResult.error || appointmentResult.error) {
+    if (staffResult.error || programmeResult.error || appointmentResult.error) {
       setError([
         staffResult.error?.message,
-        agentResult.error?.message,
         programmeResult.error?.message,
         appointmentResult.error?.message,
       ].filter(Boolean).join(" | "));
     } else {
-      // Reception appointments are assigned to employees only. Agent accounts are
-      // stored separately, but exclude any linked auth profile as a defensive rule.
-      const agentUserIds = new Set((agentResult.data ?? []).map((agent: { user_id: string }) => agent.user_id));
-      setOfficers(((staffResult.data ?? []) as Officer[]).filter((profile) => !agentUserIds.has(profile.id)));
+      // Employee reference is mandatory for staff scheduling; this excludes
+      // client records and agent-only records from the appointment officer list.
+      setOfficers((staffResult.data ?? []) as Officer[]);
 
       const programmes = (
         (programmeResult.data ?? []) as Omit<ScheduleRow, "kind">[]
