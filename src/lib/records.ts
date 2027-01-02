@@ -125,7 +125,7 @@ export async function archiveRecord(input: {
   if (readError || !original) throw readError ?? new Error("Record not found.");
 
   const now = new Date().toISOString();
-  const { error: updateError } = await supabase
+  const { error: updateError } = await (supabase as any)
     .from(input.table)
     .update({
       archived_at: now,
