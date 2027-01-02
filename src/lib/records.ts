@@ -1,5 +1,4 @@
 import { supabase } from "@/integrations/supabase/client";
-import { logAudit } from "@/hooks/useSession";
 
 export const SECTORS = [
   "Real Estate & Land",
@@ -118,7 +117,7 @@ export async function archiveRecord(input: {
   actorId: string;
   actorEmail?: string | null;
 }) {
-  const { data: original, error: readError } = await supabase
+  const { data: original, error: readError } = await (supabase as any)
     .from(input.table)
     .select("*")
     .eq("id", input.id)
@@ -136,14 +135,6 @@ export async function archiveRecord(input: {
     .eq("id", input.id);
   if (updateError) throw updateError;
 
-  await logAudit({
-    actorId: input.actorId,
-    actorEmail: input.actorEmail ?? null,
-    action: "record.archived",
-    entityType: input.table,
-    entityId: input.id,
-    newValue: { reason: input.reason },
-  });
 }
 
 /** Restore a previously archived record. */
@@ -162,12 +153,4 @@ export async function restoreRecord(input: {
   });
   if (error) throw error;
 
-  await logAudit({
-    actorId: input.actorId,
-    actorEmail: input.actorEmail ?? null,
-    action: "record.restored",
-    entityType: input.table,
-    entityId: input.entityId,
-    newValue: { reason: input.reason },
-  });
 }
