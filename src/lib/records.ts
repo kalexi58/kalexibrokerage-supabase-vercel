@@ -132,7 +132,6 @@ export async function archiveRecord(input: {
       archived_at: now,
       archived_by: input.actorId,
       archive_reason: input.reason,
-      status: "archived",
     } as never)
     .eq("id", input.id);
   if (updateError) throw updateError;
