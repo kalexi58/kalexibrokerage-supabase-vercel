@@ -13,6 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { StrategicIdeas } from "@/components/StrategicIdeas";
+import { GlobalHolidaysPage } from "./holidays";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const Route = createFileRoute("/_authenticated/company-strategy/")({
   head: () => ({ meta: [{ title: "Company Strategy — Kalexi" }, { name: "robots", content: "noindex" }] }),
@@ -53,6 +55,12 @@ function CompanyStrategyPage() {
   if (!canView) return <AppShell><PageHeader title="Company strategy" /><NoAccess module="Objectives" /></AppShell>;
   return <AppShell>
     <PageHeader title="Strategic Command Centre" description="Set the company direction, capture future opportunities and turn approved ideas into measurable objectives." actions={canEdit ? <Button onClick={() => save.mutate()} disabled={save.isPending || !loaded}><Save className="mr-2 h-4 w-4"/>{save.isPending ? "Saving…" : "Save strategy"}</Button> : undefined}/>
+    <Tabs defaultValue="profile" className="space-y-4">
+      <TabsList className="grid w-full max-w-md grid-cols-2">
+        <TabsTrigger value="profile">Company Content & Strategy</TabsTrigger>
+        <TabsTrigger value="holidays">Company Holidays</TabsTrigger>
+      </TabsList>
+      <TabsContent value="profile" className="space-y-5">
     {profile.isLoading ? <p className="text-sm text-muted-foreground">Loading company strategy…</p> : <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
       <div className="space-y-5">
         <Panel title="Corporate identity"><div className="grid gap-4">
@@ -76,5 +84,10 @@ function CompanyStrategyPage() {
       </div>
     </div>}
     <StrategicIdeas />
+      </TabsContent>
+      <TabsContent value="holidays">
+        <GlobalHolidaysPage />
+      </TabsContent>
+    </Tabs>
   </AppShell>;
 }
