@@ -3,6 +3,9 @@ name: Kalexi System build check
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 jobs:
   verify:
@@ -25,10 +28,10 @@ jobs:
           npx tsc --noEmit --pretty false > /tmp/tsc.log 2>&1
           cat /tmp/tsc.log
           set -e
-          base_sha="${{ github.event.pull_request.base.sha }}"
-          if [ -z "$base_sha" ]; then
-            echo "Pull request base SHA is unavailable."
-            exit 1
+          base_sha="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$base_sha" ] || [ "$base_sha" = "0000000000000000000000000000000000000000" ]; then
+            echo "No comparison base supplied; production bundle build remains the required validation."
+            exit 0
           fi
           git fetch origin "$base_sha" --depth=1
           changed_files="$(git diff --name-only "$base_sha" HEAD -- '*.ts' '*.tsx')"
