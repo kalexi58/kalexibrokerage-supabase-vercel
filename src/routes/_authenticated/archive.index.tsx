@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AppShell, PageHeader } from "@/components/AppShell";
-import { useSession, logAudit } from "@/hooks/useSession";
+import { useSession } from "@/hooks/useSession";
 import { allows } from "@/lib/rbac";
 import { EmptyState, NoAccess, StatusPill } from "@/components/records";
 import { formatDateTime, titleCase } from "@/lib/records";
@@ -102,14 +102,6 @@ function ArchivePage() {
         _reason: reason.trim(),
       });
       if (error) throw error;
-      await logAudit({
-        actorId: session.userId,
-        actorEmail: session.email,
-        action: "archive.restored",
-        entityType: row.entity_type,
-        entityId: row.entity_id,
-        newValue: { entity_ref: row.entity_ref, reason },
-      });
     },
     onSuccess: () => {
       toast.success("Record restored.");
@@ -211,7 +203,7 @@ function ArchivePage() {
                     <Button size="sm" variant="ghost" onClick={() => setDetail(r)}>
                       View
                     </Button>
-                    {canRestore && r.state === "archived" ? (
+                    {canRestore && r.state === "archived" && r.archived_at && new Date(r.archived_at).getTime() > Date.now() - 30 * 24 * 60 * 60 * 1000 ? (
                       <Button size="sm" variant="outline" onClick={() => restore.mutate(r)}>
                         Restore
                       </Button>
