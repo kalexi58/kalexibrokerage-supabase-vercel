@@ -54,7 +54,7 @@ function CompanyStrategyPage() {
   });
   if (!canView) return <AppShell><PageHeader title="Company strategy" /><NoAccess module="Objectives" /></AppShell>;
   return <AppShell>
-    <PageHeader title="Strategic Command Centre" description="Set the company direction, capture future opportunities and turn approved ideas into measurable objectives." actions={canEdit ? <Button onClick={() => save.mutate()} disabled={save.isPending || !loaded}><Save className="mr-2 h-4 w-4"/>{save.isPending ? "Saving…" : "Save strategy"}</Button> : undefined}/>
+    <PageHeader title="Company Content & Holidays" description="Manage company identity, vision, mission, strategy, objectives and official holidays in one module." actions={canEdit ? <Button onClick={() => save.mutate()} disabled={save.isPending || !loaded}><Save className="mr-2 h-4 w-4"/>{save.isPending ? "Saving…" : "Save strategy"}</Button> : undefined}/>
     <Tabs defaultValue="profile" className="space-y-4">
       <TabsList className="grid w-full max-w-md grid-cols-2">
         <TabsTrigger value="profile">Company Content & Strategy</TabsTrigger>
