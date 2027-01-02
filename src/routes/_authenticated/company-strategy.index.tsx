@@ -59,7 +59,8 @@ function CompanyStrategyPage() {
       <Button size="sm" variant={activeTab === "content" ? "default" : "outline"} onClick={() => setActiveTab("content")}>Company content & strategy</Button>
       <Button size="sm" variant={activeTab === "holidays" ? "default" : "outline"} onClick={() => setActiveTab("holidays")}>Company holidays</Button>
     </div>
-    {activeTab === "content" ? (profile.isLoading ? <p className="text-sm text-muted-foreground">Loading company strategy…</p> : <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
+    {activeTab === "content" ? <>
+    {profile.isLoading ? <p className="text-sm text-muted-foreground">Loading company strategy…</p> : <div className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
       <div className="space-y-5">
         <Panel title="Corporate identity"><div className="grid gap-4">
           <div className="space-y-1.5"><Label>Company name</Label><Input disabled={!canEdit} value={form.company_name} onChange={e => setForm({...form,company_name:e.target.value})}/></div>
@@ -81,6 +82,7 @@ function CompanyStrategyPage() {
         <div className="rounded-xl border border-primary/15 bg-primary/[0.04] p-4 text-sm text-muted-foreground">Company objectives and key results measure delivery against this strategy. Keep the vision stable and update measurable objectives as priorities change.</div>
       </div>
     </div>}
-    <StrategicIdeas />) : <GlobalHolidaysPage />}
+    <StrategicIdeas />
+    </> : <GlobalHolidaysPage />}
   </AppShell>;
 }
