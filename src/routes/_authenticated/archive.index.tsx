@@ -97,29 +97,10 @@ function ArchivePage() {
       if (!session) throw new Error("No session.");
       const reason = window.prompt("Reason for restoring this record?");
       if (!reason) throw new Error("Restore cancelled.");
-      const restoreValues = row.entity_type === "property_files"
-        ? { archived_at: null, archived_by: null }
-        : {
-            archived_at: null,
-            archived_by: null,
-            archive_reason: null,
-            ...(row.entity_type === "clients" ? { status: row.previous_status ?? "registered" } : {}),
-            ...(row.entity_type === "brand_templates" ? { status: row.previous_status ?? "active" } : {}),
-          };
-      const { error: srcError } = await supabase
-        .from(row.entity_type as ArchivableTable)
-        .update(restoreValues as never)
-        .eq("id", row.entity_id);
-      if (srcError) throw srcError;
-      const { error } = await supabase
-        .from("archive_records")
-        .update({
-          state: "restored",
-          restored_by: session.userId,
-          restored_at: new Date().toISOString(),
-          restore_reason: reason,
-        })
-        .eq("id", row.id);
+      const { error } = await (supabase as any).rpc("restore_archived_record", {
+        _archive_id: row.id,
+        _reason: reason,
+      });
       if (error) throw error;
       await logAudit({
         actorId: session.userId,
@@ -230,7 +211,7 @@ function ArchivePage() {
                     <Button size="sm" variant="ghost" onClick={() => setDetail(r)}>
                       View
                     </Button>
-                    {canRestore && r.state === "archived" ? (
+                    {canRestore && r.state === "archived" && r.archived_at && new Date(r.archived_at).getTime() > Date.now() - 30 * 24 * 60 * 60 * 1000 ? (
                       <Button size="sm" variant="outline" onClick={() => restore.mutate(r)}>
                         Restore
                       </Button>
