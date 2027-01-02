@@ -160,7 +160,7 @@ async function fetchEmployeeMetrics(
 ): Promise<EmployeeMetrics[]> {
   const { start, end } = periodBounds(period);
   const results = await Promise.all([
-    supabase
+    (supabase as any)
       .from("profiles")
       .select("id, employee_ref, full_name, email, department, job_title, photo_url, status, created_at")
       .order("full_name"),
