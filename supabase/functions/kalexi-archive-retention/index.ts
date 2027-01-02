@@ -8,7 +8,7 @@ const ARCHIVABLE_TABLES = new Set([
   "negotiations", "objective_progress", "objectives", "offers", "opportunities",
   "opportunity_matches", "projects", "properties", "property_files", "receipts",
   "research_cases", "risk_cases", "strategic_ideas", "tasks", "transactions",
-  "verification_items", "verifications", "founder_contributions",
+  "verification_items", "verifications", "founder_contributions", "agents",
 ]);
 const ALLOWED_BUCKETS = new Set([
   "kalexi-vault", "client-photos", "property-files", "kalexi-property-public",
