@@ -213,7 +213,6 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Company & Office",
     items: [
       { to: "/calendar", label: "Office Calendar & Events", permission: "clients.view" },
-      { to: "/holidays", label: "Company Holidays", permission: "clients.view" },
       { to: "/company-strategy", label: "Company Profile, Vision & Strategy", permission: "objectives.view" },
       { to: "/objectives", label: "Company Objectives & Key Results", permission: "objectives.view" },
       { to: "/founder-centre", label: "Founder & Co-founder Centre", permission: "founder.view" },
