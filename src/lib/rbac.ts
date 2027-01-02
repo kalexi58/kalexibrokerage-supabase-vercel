@@ -231,6 +231,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "My Workspace",
     items: [
       { to: "/my-availability", label: "My Schedule", permission: "clients.view" },
+      { to: "/my-employee-id", label: "My Employee ID", permission: "clients.view" },
       { to: "/messenger", label: "Staff Messenger", permission: "messenger.view" },
     ],
   },  {
