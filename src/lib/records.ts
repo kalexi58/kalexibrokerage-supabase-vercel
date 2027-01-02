@@ -104,41 +104,10 @@ export type ArchivableTable =
   | "communications"
   | "tasks"
   | "brand_templates"
-  | "property_files";
+  | "property_files"
+  | "founder_contributions";
 
-type StoredObject = { bucket: string; path: string };
-
-async function archiveStorageObjects(table: ArchivableTable, id: string, row: Record<string, unknown>) {
-  const objects: StoredObject[] = [];
-  const add = (bucket: string, value: unknown) => {
-    if (typeof value === "string" && value.trim()) objects.push({ bucket, path: value });
-  };
-
-  if (table === "documents") {
-    add("kalexi-vault", row.storage_path);
-    const { data, error } = await supabase
-      .from("document_versions")
-      .select("storage_path")
-      .eq("document_id", id);
-    if (error) throw error;
-    for (const version of data ?? []) add("kalexi-vault", version.storage_path);
-  } else if (table === "media") {
-    add("kalexi-vault", row.storage_path);
-  } else if (table === "clients") {
-    add("client-photos", row.photo_path);
-  } else if (table === "brand_templates") {
-    add("kalexi-vault", row.signature_path);
-  } else if (table === "property_files") {
-    add("property-files", row.storage_path);
-    add("kalexi-property-public", row.website_public_path);
-  }
-
-  return objects.filter(
-    (item, index, all) => all.findIndex((candidate) => candidate.bucket === item.bucket && candidate.path === item.path) === index,
-  );
-}
-
-/** Archive a record with its pre-archive snapshot and Storage object references. */
+/** Archive a record. A database trigger atomically records the pre-archive snapshot for every module. */
 export async function archiveRecord(input: {
   table: ArchivableTable;
   id: string;
@@ -156,10 +125,6 @@ export async function archiveRecord(input: {
     .single();
   if (readError || !original) throw readError ?? new Error("Record not found.");
 
-  const record = original as unknown as Record<string, unknown>;
-  const storageObjects = await archiveStorageObjects(input.table, input.id, record);
-  const snapshot = { record, storage_objects: storageObjects };
-
   const now = new Date().toISOString();
   const { error: updateError } = await supabase
     .from(input.table)
@@ -171,20 +136,6 @@ export async function archiveRecord(input: {
     } as never)
     .eq("id", input.id);
   if (updateError) throw updateError;
-
-  const { error: archiveError } = await supabase.from("archive_records").insert({
-    entity_type: input.table,
-    entity_id: input.id,
-    entity_ref: input.entityRef ?? null,
-    title: input.title ?? null,
-    previous_status: input.previousStatus ?? null,
-    reason: input.reason,
-    archived_by: input.actorId,
-    created_by: input.actorId,
-    state: "archived",
-    snapshot,
-  });
-  if (archiveError) throw archiveError;
 
   await logAudit({
     actorId: input.actorId,
@@ -206,28 +157,11 @@ export async function restoreRecord(input: {
   actorId: string;
   actorEmail?: string | null;
 }) {
-  const now = new Date().toISOString();
-  const { error: updateError } = await supabase
-    .from(input.table)
-    .update({
-      archived_at: null,
-      archived_by: null,
-      archive_reason: null,
-      status: input.restoreStatus ?? "active",
-    } as never)
-    .eq("id", input.entityId);
-  if (updateError) throw updateError;
-
-  const { error: archiveError } = await supabase
-    .from("archive_records")
-    .update({
-      state: "restored",
-      restored_by: input.actorId,
-      restored_at: now,
-      restore_reason: input.reason,
-    })
-    .eq("id", input.archiveId);
-  if (archiveError) throw archiveError;
+  const { error } = await (supabase as any).rpc("restore_archived_record", {
+    _archive_id: input.archiveId,
+    _reason: input.reason,
+  });
+  if (error) throw error;
 
   await logAudit({
     actorId: input.actorId,
